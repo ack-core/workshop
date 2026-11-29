@@ -97,12 +97,14 @@ namespace core {
         void loadResources(util::callback<void(WorldInterface::Object &)> &&completion) override {
             _loadingCompletion = std::move(completion);
             _loading = int(_nodes.size());
+            _resourcesRequested = true;
             const std::weak_ptr<ObjectImpl> weakself = weak_from_this();
             for (std::unique_ptr<ObjectNode> &node : _nodes) {
                 node->loadResources(_owner, weakself);
             }
         }
         void unloadResources() override {
+            _resourcesRequested = false;
             for (std::unique_ptr<ObjectNode> &node : _nodes) {
                 node->unloadResources();
             }
@@ -117,6 +119,7 @@ namespace core {
         }
         
         void setEnabled(const char *nodeName, bool enabled) override;
+        void setResourcePath(const char *nodeName, const char *path) override;
         void setPosition(const math::vector3f &pos) override;
         void setTransform(const math::transform3f &trfm) override;
         void setLocalTransform(const char *nodeName, const math::transform3f &trfm) override;
@@ -141,6 +144,7 @@ namespace core {
         std::unordered_map<std::string, std::size_t> _nameToNodeIndex;
         util::callback<void(WorldInterface::Object &)> _loadingCompletion;
         int _loading = 0;
+        bool _resourcesRequested = false;
         float _animScale = 1.0f;
         CollisionNode *_collisionNode = nullptr;
     };
@@ -159,12 +163,13 @@ namespace core {
         
         void loadResources(const std::shared_ptr<WorldImpl> &world, const std::weak_ptr<ObjectImpl> &objweak) override {
             resource::ResourceProvider &res = world->getResources();
-            res.getOrLoadGround(resourcePath.c_str(), [world, this, objweak](const foundation::RenderDataPtr &msh, const foundation::RenderTexturePtr &t, const resource::GroundMapDescription &desc) {
+            res.getOrLoadGround(resourcePath.c_str(), [world, this, objweak, path = resourcePath](const foundation::RenderDataPtr &msh, const foundation::RenderTexturePtr &t, const resource::GroundMapDescription &desc) {
                 if (auto object = objweak.lock()) {
-                    if (msh) {
+                    if (msh && path == resourcePath) {
                         _objweak = objweak;
                         _mesh = world->getScene().addGroundMesh(msh, t);
-                        
+                        _vegetation.clear();
+
                         if (desc.vegetation.size()) {
                             const math::vector2i msize = math::vector2i(t->getWidth() + 1, t->getHeight() + 1);
                             for (const auto &vg : desc.vegetation) {
@@ -217,15 +222,18 @@ namespace core {
         
         void loadResources(const std::shared_ptr<WorldImpl> &world, const std::weak_ptr<ObjectImpl> &objweak) override {
             resource::ResourceProvider &res = world->getResources();
-            res.getOrLoadVoxelMesh(resourcePath.c_str(), [world, this, objweak](const std::vector<foundation::RenderDataPtr> &data, const util::Description& desc) {
+            res.getOrLoadVoxelMesh(resourcePath.c_str(), [world, this, objweak, path = resourcePath](const std::vector<foundation::RenderDataPtr> &data, const util::Description& desc) {
                 if (auto object = objweak.lock()) {
-                    if (data.size()) {
+                    if (data.size() && path == resourcePath) {
                         _objweak = objweak;
                         _mesh = world->getScene().addVoxelMesh(data, desc);
                         _mesh->setTransform(worldTransform);
-                        
+                        _animations.clear();
+                        _currentAnimation = nullptr;
+                        _animComplete = {};
+                        _animTimeSec = 0.0f;
+
                         if (const util::Description *anims = desc.getDescription("animations")) {
-                            _animations.clear();
                             for (const auto &anim : anims->getVector3is()) {
                                 _animations.emplace(anim.first, Animation { anim.second.x, float(anim.second.y - anim.second.x + 1), anim.second.z / 1000.0f });
                             }
@@ -305,9 +313,9 @@ namespace core {
         
         void loadResources(const std::shared_ptr<WorldImpl> &world, const std::weak_ptr<ObjectImpl> &objweak) override {
             resource::ResourceProvider &res = world->getResources();
-            res.getOrLoadEmitter(resourcePath.c_str(), [world, this, objweak](const util::Description &desc, const foundation::RenderTexturePtr &m, const foundation::RenderTexturePtr &t) {
+            res.getOrLoadEmitter(resourcePath.c_str(), [world, this, objweak, path = resourcePath](const util::Description &desc, const foundation::RenderTexturePtr &m, const foundation::RenderTexturePtr &t) {
                 if (auto object = objweak.lock()) {
-                    if (m && desc.empty() == false) {
+                    if (m && desc.empty() == false && path == resourcePath) {
                         _particles = world->getScene().addParticles(t, m, desc);
                         _particles->setTransform(worldTransform);
                     }
@@ -346,10 +354,10 @@ namespace core {
 
         void loadResources(const std::shared_ptr<WorldImpl> &world, const std::weak_ptr<ObjectImpl> &objweak) override {
             resource::ResourceProvider &res = world->getResources();
-            res.getOrLoadDescription(resourcePath.c_str(), [world, this, objweak](const util::Description &desc) {
+            res.getOrLoadDescription(resourcePath.c_str(), [world, this, objweak, path = resourcePath](const util::Description &desc) {
                 if (auto object = objweak.lock()) {
-                    if (desc.empty() == false) {
-                        _shape = world->getRaycast().addShape(desc, object->getId(), object->getTypeMask());
+                    if (desc.empty() == false && path == resourcePath) {
+                        _shape =world->getRaycast().addShape(desc, object->getId(), object->getTypeMask());
                         _shape->setTransform(worldTransform);
                     }
                     object->nodeLoadingComplete();
@@ -386,11 +394,15 @@ namespace core {
 
         void loadResources(const std::shared_ptr<WorldImpl> &world, const std::weak_ptr<ObjectImpl> &objweak) override {
             resource::ResourceProvider &res = world->getResources();
-            res.getOrLoadDescription(resourcePath.c_str(), [world, this, objweak](const util::Description &desc) {
+            res.getOrLoadDescription(resourcePath.c_str(), [world, this, objweak, path = resourcePath](const util::Description &desc) {
                 if (auto object = objweak.lock()) {
-                    if (desc.empty() == false) {
+                    if (desc.empty() == false && path == resourcePath) {
+                        core::SimulationInterface::BodyPtr old = std::move(body);
                         body = world->getSimulation().addBody(desc);
-                        body->setTransform(worldTransform);
+                        body->setTransform(old ? old->getTransform() : worldTransform);
+                        if (old) {
+                            body->setVelocity(old->getVelocity());
+                        }
                     }
                     object->setCollisionNode(this);
                     object->nodeLoadingComplete();
@@ -459,6 +471,16 @@ namespace core {
         const auto index = _nameToNodeIndex.find(nodeName);
         if (index != _nameToNodeIndex.end()) {
             _nodes[index->second]->setEnabled(enabled);
+        }
+    }
+    void ObjectImpl::setResourcePath(const char *nodeName, const char *path) {
+        const auto index = _nameToNodeIndex.find(nodeName);
+        if (index != _nameToNodeIndex.end()) {
+            _nodes[index->second]->resourcePath = path;
+            if (_resourcesRequested) {
+                _loading++;
+                _nodes[index->second]->loadResources(_owner, weak_from_this());
+            }
         }
     }
     void ObjectImpl::setPosition(const math::vector3f &pos) {
