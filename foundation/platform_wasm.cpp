@@ -32,6 +32,7 @@ void fatal() {
 extern "C" {
     void js_dbg(const void *ptr0, const void *ptr1, const void *ptr2);
     void js_log(const std::uint16_t *ptr, int length);
+    double js_time();
     void js_exit(int code);
     void js_task(const void *ptr);
     void js_fetch(const void *ptr, int pathLen, bool suppressInfo, bool suppressErrors);
@@ -162,7 +163,7 @@ namespace {
 }
 
 namespace foundation {
-    WASMPlatform::WASMPlatform() : _dataPath("data/") {
+    WASMPlatform::WASMPlatform() : _dataPath("data/"), _startTime(js_time()) {
         
     }
     WASMPlatform::~WASMPlatform() {
@@ -445,9 +446,10 @@ namespace foundation {
             return result;
         };
         
-        const std::size_t capacity = msgLength(fmt, arglist);
+        const std::size_t capacity = sizeof("hh:mm:ss.sss - ") + msgLength(fmt, arglist);
         const std::unique_ptr<std::uint16_t[]> logBuffer = std::make_unique<std::uint16_t[]>(capacity);
-        const std::size_t length = msgFormat(logBuffer.get(), fmt, arglist);
+        const std::size_t prefix = util::strstream::mstoa(logBuffer.get(), std::uint64_t(js_time() - _startTime));
+        const std::size_t length = prefix + msgFormat(logBuffer.get() + prefix, fmt, arglist);
         js_log(logBuffer.get(), length - 1); // without null-terminator
     }
 }

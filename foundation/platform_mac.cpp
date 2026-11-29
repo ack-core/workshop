@@ -368,7 +368,7 @@ namespace foundation {
 }
 
 namespace foundation {
-    MacPlatform::MacPlatform() {
+    MacPlatform::MacPlatform() : _startTime(std::chrono::steady_clock::now()) {
         @autoreleasepool {
             const CGFloat scale = NSScreen.mainScreen.backingScaleFactor;
             const NSRect frame = NSMakeRect(0, 0, APP_WIDTH / scale, APP_HEIGHT / scale);
@@ -546,7 +546,8 @@ namespace foundation {
 
         va_list args;
         va_start(args, fmt);
-        vsnprintf(g_buffer, BUFFER_SIZE, fmt, args);
+        const std::size_t prefix = util::strstream::mstoa(g_buffer, std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - _startTime).count());
+        vsnprintf(g_buffer + prefix, BUFFER_SIZE - prefix, fmt, args);
         va_end(args);
 
         printf("%s\n", g_buffer);
@@ -561,7 +562,8 @@ namespace foundation {
 
         va_list args;
         va_start(args, fmt);
-        vsnprintf(g_buffer, BUFFER_SIZE, fmt, args);
+        const std::size_t prefix = util::strstream::mstoa(g_buffer, std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - _startTime).count());
+        vsnprintf(g_buffer + prefix, BUFFER_SIZE - prefix, fmt, args);
         va_end(args);
 
         printf("%s\n", g_buffer);

@@ -54,5 +54,6 @@ namespace foundation {
         std::string _dataPath;
         std::atomic<bool> _suppressInfo{false};
         std::atomic<bool> _suppressErrors{false};
+        double _startTime;
     };
 }

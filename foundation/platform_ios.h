@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <condition_variable>
 #include <thread>
@@ -59,6 +60,7 @@ namespace foundation {
         std::mutex _logMutex;
         std::atomic<bool> _suppressInfo{false};
         std::atomic<bool> _suppressErrors{false};
+        std::chrono::steady_clock::time_point _startTime;
         std::string _executableDirectoryPath;
         std::string _documentsPath;
         float _screenScale;

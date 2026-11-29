@@ -224,6 +224,25 @@ namespace util {
         static std::size_t ltoa(char *p, std::int64_t value);
         static std::string ftos(double f, int precision = 4);
 
+        // Writes 'hh:mm:ss.sss - '
+        template<typename C> static std::size_t mstoa(C *p, std::uint64_t ms) {
+            C *output = p;
+            auto put = [&output](std::uint64_t value, int digits, const char *separator) {
+                for (int i = digits - 1; i >= 0; i--, value /= 10) {
+                    output[i] = C('0' + value % 10);
+                }
+                output += digits;
+                while (*separator) {
+                    *output++ = C(*separator++);
+                }
+            };
+            put(ms / 3600000 % 100, 2, ":");
+            put(ms / 60000 % 60, 2, ":");
+            put(ms / 1000 % 60, 2, ".");
+            put(ms % 1000, 3, " - ");
+            return output - p;
+        }
+
         const char *_end;
         const char *_current;
         bool _error;

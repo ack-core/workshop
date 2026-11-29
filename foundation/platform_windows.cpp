@@ -354,7 +354,7 @@ namespace foundation {
 }
 
 namespace foundation {
-    WindowsPlatform::WindowsPlatform() {
+    WindowsPlatform::WindowsPlatform() : _startTime(std::chrono::steady_clock::now()) {
         ::SetProcessDPIAware();
         ::WNDCLASSW wc;
 
@@ -569,7 +569,8 @@ namespace foundation {
 
         va_list args;
         va_start(args, fmt);
-        vsnprintf(g_buffer, BUFFER_SIZE, fmt, args);
+        const std::size_t prefix = util::strstream::mstoa(g_buffer, std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - _startTime).count());
+        vsnprintf(g_buffer + prefix, BUFFER_SIZE - prefix, fmt, args);
         va_end(args);
 
         OutputDebugStringA(g_buffer);
@@ -587,7 +588,8 @@ namespace foundation {
 
         va_list args;
         va_start(args, fmt);
-        vsnprintf(g_buffer, BUFFER_SIZE, fmt, args);
+        const std::size_t prefix = util::strstream::mstoa(g_buffer, std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - _startTime).count());
+        vsnprintf(g_buffer + prefix, BUFFER_SIZE - prefix, fmt, args);
         va_end(args);
 
         OutputDebugStringA(g_buffer);
