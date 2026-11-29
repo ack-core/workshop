@@ -331,6 +331,28 @@ namespace test {
         EXPECT_EQ_F(staying->getTransform().v3.x, 0.0f);
         return true;
     }
+
+    bool simulationStatistics(const API &api) {
+        const core::SimulationInterface::StatInfo before = api.simulation->getStatistics();
+        {
+            core::SimulationInterface::BodyPtr wall = addTestWall(api);
+            core::SimulationInterface::BodyPtr circle0 = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
+            core::SimulationInterface::BodyPtr circle1 = addTestCircle(api, {-2, 0, 0}, {0, 0, 0});
+            core::SimulationInterface::ConstraintPtr constraint = api.simulation->addConstraint(circle0, circle1, 2.0f);
+
+            const core::SimulationInterface::StatInfo stats = api.simulation->getStatistics();
+            EXPECT_EQ(stats.circlesXZCount, before.circlesXZCount + 2);
+            EXPECT_EQ(stats.obstaclesXZCount, before.obstaclesXZCount + 1);
+            EXPECT_EQ(stats.constraintsCount, before.constraintsCount + 1);
+        }
+        api.simulation->update(0.0f);
+
+        const core::SimulationInterface::StatInfo after = api.simulation->getStatistics();
+        EXPECT_EQ(after.circlesXZCount, before.circlesXZCount);
+        EXPECT_EQ(after.obstaclesXZCount, before.obstaclesXZCount);
+        EXPECT_EQ(after.constraintsCount, before.constraintsCount);
+        return true;
+    }
 }
 
 namespace test {
@@ -350,5 +372,6 @@ namespace test {
         REGISTER_UNIT_TEST(simulationObstacleTransform);
         REGISTER_UNIT_TEST(simulationBodyInitialState);
         REGISTER_UNIT_TEST(simulationReleasedConstraintAndBody);
+        REGISTER_UNIT_TEST(simulationStatistics);
     }
 }
