@@ -58,4 +58,18 @@ module.exports = {
         await ACTION(page, 'inspect_node_x', '5');
         await EXPECT_TRUE(page, () => testing_mtool_position().x == 5);
     },
+    scenario_node_is_renamed_to_child: async page => {
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_10');
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') != '');
+        const first = await page.evaluate(() => testing_value('inspect_node_name'));
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_10');
+        await EXPECT_TRUE(page, `() => !['', '${first}'].includes(testing_value('inspect_node_name'))`);
+        const second = await page.evaluate(() => testing_value('inspect_node_name'));
+        const renamed = first + '.' + second;
+        await ACTION(page, 'inspect_node_name', renamed);
+        await EXPECT_TRUE(page, `() => testing_value('node_tree') == "'${first}' '${renamed}'"`);
+        await EXPECT_TRUE(page, `() => testing_value('inspect_node_name') == '${renamed}'`);
+    },
 };
