@@ -777,6 +777,59 @@ namespace test {
         return true;
     }
 
+    bool util_easing_formulas_test(const API &api) {
+        util::Easing inout1 (util::Easing::Formula::INOUT1, 4.0f);
+        util::Easing inout2 (util::Easing::Formula::INOUT2, 4.0f);
+        util::Easing outcubic (util::Easing::Formula::OUTCUBIC, 4.0f);
+
+        EXPECT_EQ_F(inout1.getKoeff(), 0.0f);
+        EXPECT_EQ_F(inout2.getKoeff(), 0.0f);
+        EXPECT_EQ_F(outcubic.getKoeff(), 0.0f);
+
+        inout1.goTo_1();
+        inout2.goTo_1();
+        outcubic.goTo_1();
+        inout1.update(1.0f);
+        inout2.update(1.0f);
+        outcubic.update(1.0f);
+        EXPECT_EQ_F(inout1.getKoeff(), 0.15625f);
+        EXPECT_EQ_F(inout2.getKoeff(), 0.1f);
+        EXPECT_EQ_F(outcubic.getKoeff(), 0.578125f);
+
+        inout1.update(1.0f);
+        inout2.update(1.0f);
+        outcubic.update(1.0f);
+        EXPECT_EQ_F(inout1.getKoeff(), 0.5f);
+        EXPECT_EQ_F(inout2.getKoeff(), 0.5f);
+        EXPECT_EQ_F(outcubic.getKoeff(), 0.875f);
+
+        inout1.update(2.0f);
+        inout2.update(2.0f);
+        outcubic.update(2.0f);
+        EXPECT_EQ_F(inout1.getKoeff(), 1.0f);
+        EXPECT_EQ_F(inout2.getKoeff(), 1.0f);
+        EXPECT_EQ_F(outcubic.getKoeff(), 1.0f);
+
+        inout1.goTo_0();
+        inout2.goTo_0();
+        outcubic.goTo_0();
+        inout1.update(2.0f);
+        inout2.update(2.0f);
+        outcubic.update(2.0f);
+        EXPECT_EQ_F(inout1.getKoeff(), 0.5f);
+        EXPECT_EQ_F(inout2.getKoeff(), 0.5f);
+        EXPECT_EQ_F(outcubic.getKoeff(), 0.875f);
+
+        inout1.update(2.0f);
+        inout2.update(2.0f);
+        outcubic.update(2.0f);
+        EXPECT_EQ_F(inout1.getKoeff(), 0.0f);
+        EXPECT_EQ_F(inout2.getKoeff(), 0.0f);
+        EXPECT_EQ_F(outcubic.getKoeff(), 0.0f);
+
+        return true;
+    }
+
     bool util_random_source_test(const API &api) {
         util::RandomSource a (42, 7), b (42, 7), otherSeed (43, 7), otherSeq (42, 8);
         int seedDiffs = 0, seqDiffs = 0;
@@ -911,6 +964,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_description_serialize_test);
         REGISTER_UNIT_TEST(util_description_collections_test);
         REGISTER_UNIT_TEST(util_easing_test);
+        REGISTER_UNIT_TEST(util_easing_formulas_test);
         REGISTER_UNIT_TEST(util_random_source_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
         REGISTER_UNIT_TEST(util_write_tga_test);
