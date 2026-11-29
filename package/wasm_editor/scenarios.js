@@ -72,4 +72,18 @@ module.exports = {
         await EXPECT_TRUE(page, `() => testing_value('node_tree') == "'${first}' '${renamed}'"`);
         await EXPECT_TRUE(page, `() => testing_value('inspect_node_name') == '${renamed}'`);
     },
+    scenario_node_invalid_renames: async page => {
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_10');
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_10');
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new1'");
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new1');
+        for (const name of ['new0', 'missing.new1']) {
+            await ACTION(page, 'inspect_node_name', name);
+            await EXPECT_VISIBLE(page, 'editor_message');
+            await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new1');
+            await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new1'");
+        }
+    },
 };
