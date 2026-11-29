@@ -496,7 +496,7 @@ namespace test {
         }
         void init(const API &api) override {
             // Looped emitter: particles rise from 10x10 square outline to the same outline 10 units above
-            // Particles are evenly placed along the perimeter forming hollow square tube walls without particles inside
+            // Particles are evenly placed along the perimeter in birth order forming a square spiral without particles inside
             //
             util::Description desc;
             desc.setInteger("emissionTimeMs", 1000);
