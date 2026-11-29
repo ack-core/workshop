@@ -55,6 +55,56 @@ namespace test {
         EXPECT_EQ(after.objectsCount, before.objectsCount);
         return true;
     }
+
+    bool rendering_shader_getters_test(const API &api) {
+        const char *plainSrc = R"(
+            vssrc {
+                output_position = float4(vertex_position, 0.5, 1.0);
+            }
+            fssrc {
+                output_color[0] = float4(1.0, 1.0, 1.0, 1.0);
+            }
+        )";
+        const char *constSrc = R"(
+            fixed {
+                quad[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+            }
+            const {
+                offset : float4
+                colors[2] : float4
+            }
+            vssrc {
+                output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0) + const_offset;
+            }
+            fssrc {
+                output_color[0] = const_colors[0] + const_colors[1];
+            }
+        )";
+        const foundation::InputLayout plainLayout = foundation::InputLayout {
+            .attributes = {
+                {"position", foundation::InputAttributeFormat::FLOAT2},
+                {"color", foundation::InputAttributeFormat::BYTE4_NRM},
+            }
+        };
+        foundation::RenderShaderPtr plain = api.rendering->createShader(plainSrc, plainLayout);
+        foundation::RenderShaderPtr withConst = api.rendering->createShader(constSrc, foundation::InputLayout { .repeat = 4 });
+        EXPECT_NOT_EQ(plain, nullptr);
+        EXPECT_NOT_EQ(withConst, nullptr);
+
+        const foundation::InputLayout &layout = plain->getInputLayout();
+        EXPECT_EQ(layout.repeat, 1);
+        EXPECT_EQ(layout.attributes.size(), 2);
+        EXPECT_EQ(std::string(layout.attributes[0].name), "position");
+        EXPECT_EQ(layout.attributes[0].format, foundation::InputAttributeFormat::FLOAT2);
+        EXPECT_EQ(std::string(layout.attributes[1].name), "color");
+        EXPECT_EQ(layout.attributes[1].format, foundation::InputAttributeFormat::BYTE4_NRM);
+        EXPECT_EQ(plain->getConstBufferLength(), 0);
+
+        EXPECT_EQ(withConst->getInputLayout().repeat, 4);
+        EXPECT_TRUE(withConst->getInputLayout().attributes.empty());
+        EXPECT_EQ(withConst->getConstBufferLength(), 48);
+        return true;
+    }
 }
 
 namespace test {
@@ -1983,6 +2033,7 @@ namespace test {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
         REGISTER_UNIT_TEST(rendering_statistics_test);
+        REGISTER_UNIT_TEST(rendering_shader_getters_test);
         REGISTER_UNIT_TEST(rendering_vertex_attribute_stride_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_fill_green_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_white_line_on_black_test);
