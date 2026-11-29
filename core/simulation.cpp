@@ -349,6 +349,13 @@ namespace core {
                 constraint->updateVisual();
             }
         }
+        auto getStatistics() const -> StatInfo override {
+            return StatInfo {
+                _circlesXZ.size(),
+                _obstaclesXZ.size(),
+                _constraints.size(),
+            };
+        }
 
     private:
         const foundation::PlatformInterfacePtr _platform;
