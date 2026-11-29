@@ -1187,12 +1187,16 @@ namespace core {
         
         float aspect = _platform->getScreenWidth() / _platform->getScreenHeight();
 
-        math::transform3f mm = math::transform3f::identity().translated(shift);
-        math::transform3f viewMatrix = math::transform3f::lookAtRH(_camera.position, _camera.target, _camera.up) * mm;
+        const float fovY = 50.0f / 180.0f * MATH_PI;
+        const float yS = 1.0f / std::tan(0.5f * fovY);
+        const float depth = (sceneCenter - position).length() - shift.z;
 
-        _camera.position = position - _camera.right * shift.x - _camera.up * shift.y + _camera.forward * shift.z;
-        _camera.plmVPMatrix = viewMatrix * math::transform3f::platformPerspectiveFovRH(50.0f / 180.0f * MATH_PI, aspect, 0.1f, 10000.0f);
-        _camera.stdVPMatrix = viewMatrix * math::transform3f::perspectiveFovRH(50.0f / 180.0f * MATH_PI, aspect, 0.1f, 10000.0f);
+        const math::transform3f viewMatrix = math::transform3f::lookAtRH(position, sceneCenter, _camera.up) * math::transform3f::identity().translated({0, 0, shift.z});
+        const math::transform3f lensShift = math::transform3f::identity().translated({shift.x * yS / (aspect * depth), shift.y * yS / depth, 0});
+
+        _camera.position = position + _camera.forward * shift.z;
+        _camera.plmVPMatrix = viewMatrix * math::transform3f::platformPerspectiveFovRH(fovY, aspect, 0.1f, 10000.0f) * lensShift;
+        _camera.stdVPMatrix = viewMatrix * math::transform3f::perspectiveFovRH(fovY, aspect, 0.1f, 10000.0f) * lensShift;
         _camera.invVPMatrix = _camera.stdVPMatrix.inverted();
     }
     
