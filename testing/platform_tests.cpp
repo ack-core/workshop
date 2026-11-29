@@ -175,6 +175,41 @@ namespace test {
         api.platform->removeEventHandler(receiver);
         return true;
     }
+    bool platform_pointer_cancel_test(const API &api) {
+        using Args = foundation::PlatformPointerEventArgs;
+        std::string calls;
+        Args received {};
+
+        const foundation::EventHandlerToken first = api.platform->addPointerEventHandler([&](const Args &args) {
+            calls += "1";
+            return false;
+        }, true);
+        const foundation::EventHandlerToken second = api.platform->addPointerEventHandler([&](const Args &args) {
+            calls += "2";
+            received = args;
+            return true;
+        }, true);
+
+        Args args {};
+        args.type = Args::EventType::CANCEL;
+        args.pointerID = 1;
+        args.coordinateX = 10.0f;
+        args.coordinateY = 20.0f;
+        api.platform->sendPointerEvent(args);
+        EXPECT_EQ(calls, "2");
+        EXPECT_EQ(received.type, Args::EventType::CANCEL);
+        EXPECT_EQ(received.pointerID, 1u);
+        EXPECT_EQ(received.coordinateX, 10.0f);
+        EXPECT_EQ(received.coordinateY, 20.0f);
+
+        calls.clear();
+        api.platform->removeEventHandler(second);
+        api.platform->sendPointerEvent(args);
+        EXPECT_EQ(calls, "1");
+
+        api.platform->removeEventHandler(first);
+        return true;
+    }
     bool platform_editor_event_handlers_test(const API &api) {
         std::string calls;
         bool consume = false;
@@ -442,6 +477,7 @@ namespace test {
         REGISTER_UNIT_TEST(platform_pointer_event_handlers_test);
         REGISTER_UNIT_TEST(platform_pointer_coordinates_override_test);
         REGISTER_UNIT_TEST(platform_pointer_hover_wheel_test);
+        REGISTER_UNIT_TEST(platform_pointer_cancel_test);
         REGISTER_UNIT_TEST(platform_editor_event_handlers_test);
         REGISTER_UNIT_TEST(platform_handlers_bottom_order_test);
         REGISTER_UNIT_TEST(platform_event_handlers_count_test);
