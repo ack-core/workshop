@@ -1,5 +1,6 @@
 
 #include "runner.h"
+#include "ui/extensions.h"
 
 namespace {
     math::vector2f stage_send_pointer(const test::API &api, foundation::PlatformPointerEventArgs::EventType type, float x, float y) {
@@ -224,6 +225,46 @@ namespace test {
         EXPECT_EQ(tap(48.0f, 38.0f), "");
         return true;
     }
+
+    bool stage_joystick_extension_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        const float u = 1.0f / api.platform->getScreenScale();
+        const float c = std::floor(64.0f / u) * u;
+        std::vector<math::vector2f> directions;
+
+        ui::InteractorPtr joystick = api.stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::JoystickParams {
+            .anchorOffset = {c - 16.0f, c - 16.0f},
+            .textureBackground = "stage_tests/stage_texture",
+            .textureThumb = "stage_tests/stage_texture",
+            .maxThumbOffset = 8.0f,
+            .onChange = [&](const math::vector2f &direction) {
+                directions.push_back(direction);
+            }
+        });
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_NOT_EQ(joystick, nullptr);
+        stage_send_pointer(api, EventType::START, c + u, c - u);
+        EXPECT_EQ(directions.size(), 1);
+        EXPECT_LT(std::fabs(directions[0].x - u / 8.0f), 0.001f);
+        EXPECT_LT(std::fabs(directions[0].y - u / 8.0f), 0.001f);
+        stage_send_pointer(api, EventType::MOVE, c, c + 40.0f * u);
+        EXPECT_EQ(directions.size(), 2);
+        EXPECT_LT(std::fabs(directions[1].x), 0.001f);
+        EXPECT_LT(std::fabs(directions[1].y + 1.0f), 0.001f);
+        stage_send_pointer(api, EventType::FINISH, c, c + 40.0f * u);
+        EXPECT_EQ(directions.size(), 3);
+        EXPECT_EQ_F(directions[2].x, 0.0f);
+        EXPECT_EQ_F(directions[2].y, 0.0f);
+
+        stage_send_pointer(api, EventType::START, c + 60.0f, c);
+        stage_send_pointer(api, EventType::FINISH, c + 60.0f, c);
+        EXPECT_EQ(directions.size(), 3);
+
+        EXPECT_EQ(api.stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::JoystickParams {.textureBackground = "stage_tests/unknown"}), nullptr);
+        return true;
+    }
 }
 
 namespace test {
@@ -424,6 +465,54 @@ namespace test {
 }
 
 namespace test {
+    class stage_joystick_thumb_rendering_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_joystick_thumb_rendering_test>();
+        }
+        void init(const API &api) override {
+            api.resourceProvider->getOrLoadTexture(RED, [this, stage = api.stage, resources = api.resourceProvider](const foundation::RenderTexturePtr &) {
+                resources->getOrLoadTexture(BLUE, [this, stage](const foundation::RenderTexturePtr &) {
+                    _moved = stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::JoystickParams {.anchorOffset = {16.0f, 16.0f}, .textureBackground = RED, .textureThumb = BLUE, .maxThumbOffset = 12.0f});
+                    _released = stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::JoystickParams {.anchorOffset = {96.0f, 16.0f}, .textureBackground = RED, .textureThumb = BLUE, .maxThumbOffset = 12.0f});
+                });
+            });
+        }
+        void updateAndDraw(const API &api) override {
+            stage_send_pointer(api, EventType::START, 112.0f, 32.0f);
+            stage_send_pointer(api, EventType::MOVE, 112.0f, 60.0f);
+            stage_send_pointer(api, EventType::FINISH, 112.0f, 60.0f);
+            stage_send_pointer(api, EventType::START, 32.0f, 32.0f);
+            stage_send_pointer(api, EventType::MOVE, 132.0f, 32.0f);
+            api.stage->updateAndDraw(0.0f);
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            stage_send_pointer(api, EventType::FINISH, 132.0f, 32.0f);
+            const float s = api.platform->getScreenScale();
+            const std::uint8_t RED_COLOR[] = {255, 0, 0}, BLUE_COLOR[] = {0, 0, 255};
+
+            auto is = [&](float x, float y, const std::uint8_t *color) {
+                const std::uint8_t *p = frame + (std::size_t(y * s) * foundation::TESTING_RENDER_WIDTH + std::size_t(x * s)) * 4;
+                return std::abs(p[0] - color[0]) <= 16 && std::abs(p[1] - color[1]) <= 16 && std::abs(p[2] - color[2]) <= 16;
+            };
+
+            EXPECT_TRUE(is(48.0f, 32.0f, BLUE_COLOR));
+            EXPECT_TRUE(is(28.0f, 32.0f, RED_COLOR));
+            EXPECT_TRUE(is(112.0f, 32.0f, BLUE_COLOR));
+            EXPECT_TRUE(is(112.0f, 44.0f, RED_COLOR));
+            return true;
+        }
+
+    private:
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        static constexpr const char *RED = "stage_tests/stage_image_rendering_test_red";
+        static constexpr const char *BLUE = "stage_tests/stage_image_rendering_test_blue";
+
+        ui::InteractorPtr _moved, _released;
+    };
+}
+
+namespace test {
     class stage_text_block_rendering_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -518,11 +607,13 @@ namespace test {
         REGISTER_UNIT_TEST(stage_clear_test);
         REGISTER_UNIT_TEST(stage_interactor_action_handler_test);
         REGISTER_UNIT_TEST(stage_interactor_active_area_test);
+        REGISTER_UNIT_TEST(stage_joystick_extension_test);
         REGISTER_STEP_TEST(stage_pivot_screen_world_position_test);
         REGISTER_STEP_TEST(stage_text_line_empty_size_test);
         REGISTER_STEP_TEST(stage_text_line_size_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_img9slice_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_image_rendering_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_joystick_thumb_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_text_block_rendering_test);
     }
 }
