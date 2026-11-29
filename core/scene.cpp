@@ -682,7 +682,7 @@ namespace core {
         void setGeometry(foundation::RenderTopology tp, const void *data, std::uint32_t vcnt, const std::uint32_t *indexes, std::uint32_t icnt) override {
             if (shader) {
                 topology = tp;
-                mesh = rendering->createData(shader->getInputLayout(), data, vcnt, indexes, icnt);
+                mesh = vcnt ? rendering->createData(shader->getInputLayout(), data, vcnt, indexes, icnt) : nullptr;
             }
         }
         void setShaderConstants(const void *value) override {

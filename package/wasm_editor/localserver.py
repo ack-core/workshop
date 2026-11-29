@@ -2,6 +2,7 @@ import http.server
 from http.server import SimpleHTTPRequestHandler
 import socketserver
 import ssl
+import sys
 import update_resources
 
 class CustomRequestHandler (SimpleHTTPRequestHandler):
@@ -31,6 +32,11 @@ class CustomRequestHandler (SimpleHTTPRequestHandler):
         else: 
             SimpleHTTPRequestHandler.do_GET(self)
 
+class Server (http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exception(), ssl.SSLError):
+            super().handle_error(request, client_address)
+
 def main():
     context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     context.load_cert_chain(certfile='./cert.pem', keyfile='./key.pem')
@@ -41,7 +47,7 @@ def main():
     handler.extensions_map['.wasm'] = 'application/wasm'
 
     http.server.ThreadingHTTPServer.request_queue_size = 128
-    httpd = http.server.ThreadingHTTPServer(("", 9001), handler)
+    httpd = Server(("", 9001), handler)
     httpd.allow_reuse_address = True
     httpd.socket = context.wrap_socket(httpd.socket, server_side=True, do_handshake_on_connect=False)
     httpd.serve_forever()

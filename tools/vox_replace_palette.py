@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 """
-Tool to replace the palette of every *.vox file in tools/tmp,
+Tool to replace the palette of every *.vox file in tools/tmp and its subfolders,
 each voxel gets the index of the nearest RGB color in the new palette
 Format: https://github.com/ephtracy/voxel-model/blob/master/MagicaVoxel-file-format-vox.txt
 """
@@ -74,14 +74,14 @@ def replace_palette(path: str, palette: bytes):
 
 def main() -> int:
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    parser = argparse.ArgumentParser(description="Tool to replace the palette of *.vox files in tools/tmp")
+    parser = argparse.ArgumentParser(description="Tool to replace the palette of *.vox files in tools/tmp and its subfolders")
     parser.add_argument("-p", "--palette", type=str, default=os.path.join(script_dir, "..", "resources", "palette.png"),
                         help="Path to the palette png (256 colors), resources/palette.png by default")
     args = parser.parse_args()
 
     try:
         palette = load_palette(args.palette)
-        for path in glob.glob(os.path.join(script_dir, "tmp", "*.vox")):
+        for path in glob.glob(os.path.join(script_dir, "tmp", "**", "*.vox"), recursive=True):
             replace_palette(path, palette)
     except (VoxError, OSError, struct.error, png.Error) as e:
         print("Error: {}".format(e), file=sys.stderr)
