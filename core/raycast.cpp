@@ -23,10 +23,11 @@ namespace core {
     public:
         const std::uint64_t uniqueId;
         std::uint64_t mask;
+        const RaycastInterface::ShapeType type;
         bool enabled = true;
-        
+
     public:
-        BaseShapeImpl(std::uint64_t id, std::uint64_t m) : uniqueId(id), mask(m) {}
+        BaseShapeImpl(std::uint64_t id, std::uint64_t m, RaycastInterface::ShapeType t) : uniqueId(id), mask(m), type(t) {}
         ~BaseShapeImpl() override {}
         
         void setMask(std::uint64_t value) override {
@@ -46,7 +47,7 @@ namespace core {
     class SphereShapeImpl : public BaseShapeImpl {
     public:
         SphereShapeImpl(const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<double> &radiuses, std::uint64_t id, std::uint64_t m)
-        : BaseShapeImpl(id, m)
+        : BaseShapeImpl(id, m, RaycastInterface::ShapeType::SPHERES)
         {
             for (std::size_t i = 0; i < points.size(); i++) {
                 Sphere &element = _spheres.emplace_back(Sphere {});
@@ -112,7 +113,7 @@ namespace core {
     class BoxShapeImpl : public BaseShapeImpl {
     public:
         BoxShapeImpl(const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<math::vector3f> &sizes, std::uint64_t id, std::uint64_t m)
-        : BaseShapeImpl(id, m)
+        : BaseShapeImpl(id, m, RaycastInterface::ShapeType::BOXES)
         {
             for (std::size_t i = 0; i < points.size(); i++) {
                 Box &element = _boxes.emplace_back(Box {});
@@ -260,6 +261,18 @@ namespace core {
             }
             if (intermediate.shape) {
                 result = intermediate.shape->completeCast(start, dir, length, intermediate);
+            }
+            return result;
+        }
+        auto getStatistics() const -> StatInfo override {
+            StatInfo result;
+            for (auto &shape : _shapes) {
+                if (shape->type == ShapeType::SPHERES) {
+                    result.spheresShapesCount++;
+                }
+                else {
+                    result.boxesShapesCount++;
+                }
             }
             return result;
         }
