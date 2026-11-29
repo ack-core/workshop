@@ -327,6 +327,7 @@ namespace resource {
         void removeDescription(const char *descPath) override;
         
         void update(float dtSec) override;
+        auto getStatistics() const -> StatInfo override;
         
     private:
         const std::shared_ptr<foundation::PlatformInterface> _platform;
@@ -896,6 +897,19 @@ namespace resource {
             getOrLoadDescription(entry.descPath.data(), std::move(entry.callback));
             _callsQueueDescription.pop_front();
         }
+    }
+
+    auto ResourceProviderImpl::getStatistics() const -> StatInfo {
+        return StatInfo {
+            _textures.size(),
+            _cubeTextures.size(),
+            _meshes.size(),
+            _grounds.size(),
+            _emitters.size(),
+            _descriptions.size(),
+            _prefabs.size(),
+            _callsQueueTexture.size() + _callsQueueCubeTexture.size() + _callsQueueMesh.size() + _callsQueueGround.size() + _callsQueueEmitter.size() + _callsQueueDescription.size()
+        };
     }
 }
 

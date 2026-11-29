@@ -50,7 +50,18 @@ namespace resource {
             const foundation::PlatformInterfacePtr &platform,
             const foundation::RenderingInterfacePtr &rendering
         );
-        
+
+        struct StatInfo {
+            std::size_t texturesCount = 0;
+            std::size_t cubeTexturesCount = 0;
+            std::size_t meshesCount = 0;
+            std::size_t groundsCount = 0;
+            std::size_t emittersCount = 0;
+            std::size_t descriptionsCount = 0;
+            std::size_t prefabsCount = 0;
+            std::size_t queuedCallsCount = 0;
+        };
+
     public:
         // Get texture info
         // @texPath - path to file without extension
@@ -131,7 +142,11 @@ namespace resource {
         // Provider tracks resources life time and tries to free them
         //
         virtual void update(float dtSec) = 0;
-        
+
+        // Returns counters usable in statistics and testing
+        //
+        virtual auto getStatistics() const -> StatInfo = 0;
+
     public:
         virtual ~ResourceProvider() = default;
     };
