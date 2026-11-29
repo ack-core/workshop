@@ -364,6 +364,66 @@ namespace test {
 }
 
 namespace test {
+    class stage_image_rendering_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_image_rendering_test>();
+        }
+        void init(const API &api) override {
+            const std::vector<std::uint32_t> greenPixels(24 * 24, 0xff00ff00);
+            _green = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 24, 24, {greenPixels.data()});
+
+            api.resourceProvider->getOrLoadTexture(RED, [this, stage = api.stage, resources = api.resourceProvider](const foundation::RenderTexturePtr &) {
+                resources->getOrLoadTexture(BLUE, [this, stage](const foundation::RenderTexturePtr &) {
+                    _images.push_back(stage->addImage(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .texture = RED}));
+                    _images.push_back(stage->addImage(std::nullopt, nullptr, {.anchorOffset = {56.0f, 8.0f}, .texture = RED}));
+                    _images.push_back(stage->addImage(std::nullopt, nullptr, {.anchorOffset = {8.0f, 56.0f}, .texture = RED}));
+                    _images.push_back(stage->addImage(std::nullopt, nullptr, {.anchorOffset = {56.0f, 56.0f}, .texture = RED}));
+                    _images[1]->setSize({16.0f, 16.0f});
+                    _images[2]->setTexture(_green);
+                    _images[3]->setTexture(BLUE);
+                });
+            });
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const float s = api.platform->getScreenScale();
+            const std::uint8_t *bg = frame + (foundation::TESTING_RENDER_WIDTH * foundation::TESTING_RENDER_HEIGHT - 1) * 4;
+            const std::uint8_t RED_COLOR[] = {255, 0, 0}, GREEN_COLOR[] = {0, 255, 0}, BLUE_COLOR[] = {0, 0, 255};
+
+            auto is = [&](float x, float y, const std::uint8_t *color) {
+                const std::uint8_t *p = frame + (std::size_t(y * s) * foundation::TESTING_RENDER_WIDTH + std::size_t(x * s)) * 4;
+                return std::abs(p[0] - color[0]) <= 16 && std::abs(p[1] - color[1]) <= 16 && std::abs(p[2] - color[2]) <= 16;
+            };
+
+            EXPECT_TRUE(is(24.0f, 24.0f, RED_COLOR));
+            EXPECT_TRUE(is(44.0f, 24.0f, bg));
+            EXPECT_TRUE(is(24.0f, 44.0f, bg));
+
+            EXPECT_TRUE(is(64.0f, 16.0f, RED_COLOR));
+            EXPECT_TRUE(is(76.0f, 16.0f, bg));
+            EXPECT_TRUE(is(64.0f, 28.0f, bg));
+
+            EXPECT_TRUE(is(20.0f, 68.0f, GREEN_COLOR));
+            EXPECT_TRUE(is(36.0f, 68.0f, bg));
+            EXPECT_TRUE(is(20.0f, 84.0f, bg));
+
+            EXPECT_TRUE(is(64.0f, 64.0f, BLUE_COLOR));
+            EXPECT_TRUE(is(76.0f, 64.0f, bg));
+            EXPECT_TRUE(is(64.0f, 76.0f, bg));
+            return true;
+        }
+
+    private:
+        static constexpr const char *RED = "stage_tests/stage_image_rendering_test_red";
+        static constexpr const char *BLUE = "stage_tests/stage_image_rendering_test_blue";
+
+        foundation::RenderTexturePtr _green;
+        std::vector<ui::ImagePtr> _images;
+    };
+}
+
+namespace test {
     class stage_text_block_rendering_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -462,6 +522,7 @@ namespace test {
         REGISTER_STEP_TEST(stage_text_line_empty_size_test);
         REGISTER_STEP_TEST(stage_text_line_size_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_img9slice_rendering_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_image_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_text_block_rendering_test);
     }
 }
