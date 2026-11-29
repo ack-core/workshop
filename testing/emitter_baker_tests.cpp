@@ -28,7 +28,7 @@ namespace {
 
     // Looped emitter: particles rise from a point 10 units up during 1 second, baked with 20 ms frames (50 particles, 50 columns)
     //
-    core::EmitterBakerPtr makeRisingFromPointBaker() {
+    core::EmitterBakerPtr makeRisingFromPointBaker(const char *emissionGraph = "0 1 0", const char *speedGraph = "0 10 0") {
         util::Description desc;
         desc.setInteger("emissionTimeMs", 1000);
         desc.setInteger("particleLifeTimeMs", 1000);
@@ -43,10 +43,10 @@ namespace {
         desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
         desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::RANDOM));
         desc.setInteger("particleOrientation", 1);
-        desc.setString("emissionGraphData", "0 1 0");
+        desc.setString("emissionGraphData", emissionGraph);
         desc.setString("widthGraphData", "0 0.5 0");
         desc.setString("heightGraphData", "0 0.5 0");
-        desc.setString("speedGraphData", "0 10 0");
+        desc.setString("speedGraphData", speedGraph);
         desc.setString("alphaGraphData", "0 1 0");
 
         core::EmitterBakerPtr baker = core::makeEmitterBaker();
@@ -449,6 +449,45 @@ namespace test {
     };
 }
 
+namespace test {
+    class emitter_baker_slowing_from_point_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<emitter_baker_slowing_from_point_test>();
+        }
+        void init(const API &api) override {
+            // Left emitter has constant graphs: full uniform column
+            // Right emitter emits only in the second half of cycle and particles slow down to zero speed:
+            // short column at the bottom from the current cycle and dense cluster just below 5 units from the previous one
+            //
+            const core::EmitterBakerPtr constant = makeRisingFromPointBaker();
+            const core::EmitterBakerPtr graphs = makeRisingFromPointBaker("0 0 0 0.5 0 0 0.5 1 0 1 1 0", "0 10 0 1 0 0");
+            const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
+
+            api.scene->setCameraLookAt({0.0f, 5.0f, 30.0f}, {0.0f, 5.0f, 0.0f});
+
+            _constant = api.scene->addParticles(texture, constant->getMap(api.rendering), constant->getDescription());
+            _constant->setPosition({-5.0f, 0.0f, 0.0f});
+            _constant->setTimings(1.75f, 0.0f, {});
+
+            _graphs = api.scene->addParticles(texture, graphs->getMap(api.rendering), graphs->getDescription());
+            _graphs->setPosition({5.0f, 0.0f, 0.0f});
+            _graphs->setTimings(1.75f, 0.0f, {});
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        core::SceneInterface::ParticlesPtr _constant;
+        core::SceneInterface::ParticlesPtr _graphs;
+    };
+}
+
 // Screenshot tests are named by visual effect: emitter_baker_<motion>_from_<start shape>_test
 //
 namespace test {
@@ -461,5 +500,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_trailing_from_point_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_starting_fading_from_point_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_looped_fading_test);
+        REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_slowing_from_point_test);
     }
 }
