@@ -86,4 +86,31 @@ module.exports = {
             await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new1'");
         }
     },
+    scenario_complex_node_tree: async page => {
+        const shape = [
+            [[[[[]]], [], []], [[], [], []], [[], [], []]],
+            [[[], [], []], [[], []], [[], [], []]],
+            [[[], [], []], [[], [], []], [[], [], []]],
+        ];
+        const expected = [];
+        const build = async (parent, children) => {
+            for (const child of children) {
+                await ACTION(page, 'button_node_new');
+                await ACTION(page, 'new_node_10');
+                await EXPECT_TRUE(page, `() => !['', '${expected.at(-1) ?? ''}'].includes(testing_value('inspect_node_name'))`);
+                const name = await page.evaluate(() => testing_value('inspect_node_name'));
+                const path = parent ? parent + '.' + name : name;
+                if (parent) {
+                    await ACTION(page, 'inspect_node_name', path);
+                    await EXPECT_TRUE(page, `() => testing_value('inspect_node_name') == '${path}'`);
+                }
+                expected.push(path);
+                await build(path, child);
+            }
+        };
+        await build('', shape);
+        const deepest = expected.reduce((a, b) => b.split('.').length > a.split('.').length ? b : a);
+        await EXPECT_TRUE(page, `() => testing_value('node_tree') == "${expected.map(p => `'${p}'`).join(' ')}"`);
+        await EXPECT_TRUE(page, `() => document.querySelector('[data-id="${deepest}"]').checkVisibility({ visibilityProperty: true })`);
+    },
 };
