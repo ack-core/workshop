@@ -1979,6 +1979,57 @@ namespace test {
 }
 
 namespace test {
+    class rendering_culling_rect_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_culling_rect_test>();
+        }
+        void init(const API &api) override {
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-1.0, 1.0][1.0, 1.0][-1.0, -1.0][1.0, -1.0]
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(1.0, 0.0, 0.0, 1.0);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.setCullingRect({ 64.0f, 32.0f }, { 192.0f, 128.0f });
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+
+            auto pixelIs = [frame](std::size_t x, std::size_t y, int r) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == 0 && p[2] == 0 && p[3] == 255;
+            };
+
+            EXPECT_TRUE(pixelIs(64, 32, 255));
+            EXPECT_TRUE(pixelIs(191, 127, 255));
+            EXPECT_TRUE(pixelIs(128, 80, 255));
+            EXPECT_TRUE(pixelIs(63, 80, 0));
+            EXPECT_TRUE(pixelIs(192, 80, 0));
+            EXPECT_TRUE(pixelIs(128, 31, 0));
+            EXPECT_TRUE(pixelIs(128, 128, 0));
+            EXPECT_TRUE(pixelIs(128, 400, 0));
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+    };
+}
+
+namespace test {
     void registerRenderingTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
@@ -2006,6 +2057,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_texture_formats_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_mipmapped_texture_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_frame_constants_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_culling_rect_test);
         REGISTER_SCREENSHOT_TEST("rendering_tests", rendering_4x4_linear_texture_test);
     }
 }
