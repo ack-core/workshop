@@ -241,7 +241,6 @@ namespace game {
                         const std::string newParentName = editor::getParentName(nv);
                         if (newParentName.length()) {
                             auto newParentIndex = _nodes.find(newParentName);
-                            const bool prefabLimited = tmp->type == core::WorldInterface::NodeType::PREFAB || newParentIndex->second->type == core::WorldInterface::NodeType::PREFAB;
                             if (newParentIndex == _nodes.end()) {
                                 _api.platform->sendEditorMsg("engine.nodeRenamed", decline);
                                 _api.platform->sendEditorMsg("engine.failmsg", "Cannot find a parent with name " + newParentName);
@@ -252,7 +251,7 @@ namespace game {
                                 _api.platform->sendEditorMsg("engine.failmsg", "Already a child of that parent");
                                 return true;
                             }
-                            else if (prefabLimited) {
+                            else if (tmp->type == core::WorldInterface::NodeType::PREFAB || newParentIndex->second->type == core::WorldInterface::NodeType::PREFAB) {
                                 _api.platform->sendEditorMsg("engine.nodeRenamed", decline);
                                 _api.platform->sendEditorMsg("engine.failmsg", "Prefab cannot has/be a child");
                                 return true;
