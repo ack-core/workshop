@@ -775,6 +775,64 @@ namespace test {
 }
 
 namespace test {
+    class scene_lines_drawing_disabled_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_lines_drawing_disabled_test>();
+        }
+        ~scene_lines_drawing_disabled_test() override {
+            _scene->setLinesDrawingEnabled(true);
+        }
+        void init(const API &api) override {
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const Voxel voxel = {0, 0, 0, 10, 0x3f, 2, 2, 2, 0};
+            _scene = api.scene;
+            _scene->setLinesDrawingEnabled(false);
+            _scene->setCameraLookAt({10.0f, 10.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _mesh = _scene->addVoxelMesh({api.rendering->createData(layouts::VTXMVOX, &voxel, 1)}, {});
+            _arrows = _scene->addArrows();
+            _arrows->setArrow(0, {-3.0f, 0.0f, 3.0f}, {-3.0f, 3.0f, 3.0f}, {1.0f, 0.0f, 0.0f, 1.0f});
+            _lines = _scene->addLineSet();
+            _lines->fillAsCircle(32, 2.0f, {1.0f, 1.0f, 0.0f, 1.0f});
+            _box = _scene->addBoundingBox({3.0f, 0.0f, -3.0f}, {-1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 1.0f, 0.0f, 1.0f});
+            _sphere = _scene->addBoundingSphere({-3.0f, 0.0f, -3.0f}, 1.0f, {0.0f, 0.0f, 1.0f, 1.0f});
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    protected:
+        core::SceneInterfacePtr _scene;
+
+    private:
+        core::SceneInterface::VoxelMeshPtr _mesh;
+        core::SceneInterface::ArrowsPtr _arrows;
+        core::SceneInterface::LineSetPtr _lines;
+        core::SceneInterface::BoundingBoxPtr _box;
+        core::SceneInterface::BoundingSpherePtr _sphere;
+    };
+
+    class scene_lines_drawing_reenabled_test : public scene_lines_drawing_disabled_test {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_lines_drawing_reenabled_test>();
+        }
+        void init(const API &api) override {
+            scene_lines_drawing_disabled_test::init(api);
+            _scene->setLinesDrawingEnabled(true);
+        }
+    };
+}
+
+namespace test {
     void registerSceneTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(scene_statistics_test);
         REGISTER_UNIT_TEST(scene_camera_look_at_test);
@@ -797,5 +855,7 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_ao_disabled_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_vegetation_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_vegetation_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_lines_drawing_disabled_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_lines_drawing_reenabled_test);
     }
 }
