@@ -266,6 +266,12 @@ namespace foundation {
         //
         virtual void setWireframeEnabled(bool enabled) = 0;
 
+        // Limit drawing to a rectangle of the current target. Affects all next draw calls inside the current 'forTarget' pass
+        // @lt          - left-top corner in pixels, origin is the top-left corner of the target
+        // @rb          - right-bottom corner in pixels
+        //
+        virtual void setCullingRect(const math::vector2f &lt, const math::vector2f &rb) = 0;
+
         // Apply textures and their sampling type
         // @textures    - texture can be nullptr (texture at i-th position will not be set)
         // @count       - number of textures
