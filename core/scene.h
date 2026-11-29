@@ -118,7 +118,7 @@ namespace core {
         // Set camera
         // @position    - camera position
         // @sceneCenter - point camera looks at
-        // @shift       - camera-space offset (right, up, forward) applied after look-at
+        // @shift       - (x, y) moves perspective center on screen, in world units at sceneCenter depth; z moves camera forward
         //
         virtual void setCameraLookAt(const math::vector3f &position, const math::vector3f &sceneCenter, const math::vector3f &shift = {0, 0, 0}) = 0;
 

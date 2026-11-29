@@ -94,18 +94,21 @@ namespace test {
         const math::vector3f position = api.scene->getCameraPosition();
         const math::vector3f direction = api.scene->getCameraDirection();
         const math::vector2f center = api.scene->getScreenCoordinates({0, 0, 0});
+        const math::vector2f vanishing = api.scene->getScreenCoordinates(position + direction * 1000.0f);
         api.scene->setCameraLookAt({10, 0, 0}, {0, 0, 0}, {0, 0, 3});
         const math::vector2f forwardOnly = api.scene->getScreenCoordinates({0, 0, 0});
         api.scene->setCameraLookAt({45, 45, 45}, {0, 0, 0});
 
         EXPECT_EQ_F(position.x, 7.0f);
-        EXPECT_EQ_F(position.y, -2.0f);
-        EXPECT_EQ_F(position.z, 1.0f);
+        EXPECT_EQ_F(position.y, 0.0f);
+        EXPECT_EQ_F(position.z, 0.0f);
         EXPECT_EQ_F(direction.x, -1.0f);
         EXPECT_EQ_F(direction.y, 0.0f);
         EXPECT_EQ_F(direction.z, 0.0f);
         EXPECT_LT(width * 0.5f + 1.0f, center.x);
         EXPECT_LT(center.y, height * 0.5f - 1.0f);
+        EXPECT_LT(std::fabs(vanishing.x - center.x), 0.01f);
+        EXPECT_LT(std::fabs(vanishing.y - center.y), 0.01f);
         EXPECT_LT(std::fabs(forwardOnly.x - width * 0.5f), 0.01f);
         EXPECT_LT(std::fabs(forwardOnly.y - height * 0.5f), 0.01f);
         return true;
