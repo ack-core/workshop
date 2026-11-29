@@ -192,13 +192,13 @@ namespace test {
 
         Args args {};
         args.type = Args::EventType::CANCEL;
-        args.pointerID = 1;
+        args.pointerID = 0;
         args.coordinateX = 10.0f;
         args.coordinateY = 20.0f;
         api.platform->sendPointerEvent(args);
         EXPECT_EQ(calls, "2");
         EXPECT_EQ(received.type, Args::EventType::CANCEL);
-        EXPECT_EQ(received.pointerID, 1u);
+        EXPECT_EQ(received.pointerID, 0u);
         EXPECT_EQ(received.coordinateX, 10.0f);
         EXPECT_EQ(received.coordinateY, 20.0f);
 
