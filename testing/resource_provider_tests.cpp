@@ -433,6 +433,42 @@ namespace test {
 }
 
 namespace test {
+    class resource_provider_statistics_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<resource_provider_statistics_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            _provider = resource::ResourceProvider::instance(api.platform, api.rendering);
+            _before = _provider->getStatistics();
+            _provider->getOrLoadTexture(PATH, [](const foundation::RenderTexturePtr &) {});
+            _provider->getOrLoadTexture(PATH, [this](const foundation::RenderTexturePtr &texture) {
+                _second = texture;
+            });
+            _queued = _provider->getStatistics().queuedCallsCount;
+        }
+        bool testResult(const API &api) override {
+            _provider->update(0.0f);
+            const resource::ResourceProvider::StatInfo after = _provider->getStatistics();
+            EXPECT_EQ(_queued, 1);
+            EXPECT_EQ(after.texturesCount, _before.texturesCount + 1);
+            EXPECT_EQ(after.queuedCallsCount, 0);
+            EXPECT_NOT_EQ(_second, nullptr);
+            return true;
+        }
+
+    private:
+        static constexpr const char *PATH = "resource_provider_tests/resource_provider_texture_loading_test";
+
+        resource::ResourceProviderPtr _provider;
+        resource::ResourceProvider::StatInfo _before;
+        foundation::RenderTexturePtr _second;
+        std::size_t _queued = 0;
+    };
+}
+
+namespace test {
     bool resource_provider_prefabs_test(const API &api) {
         const resource::ResourceProviderPtr provider = resource::ResourceProvider::instance(api.platform, api.rendering);
         api.platform->setSuppressOutput(false, true);
@@ -479,5 +515,6 @@ namespace test {
         REGISTER_STEP_TEST(resource_provider_voxel_mesh_scale_test);
         REGISTER_STEP_TEST(resource_provider_emitter_loading_test);
         REGISTER_STEP_TEST(resource_provider_ground_loading_test);
+        REGISTER_STEP_TEST(resource_provider_statistics_test);
     }
 }
