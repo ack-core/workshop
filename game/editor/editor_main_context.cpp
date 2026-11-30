@@ -237,42 +237,53 @@ namespace game {
                 const auto &nodeIndex = _nodes.find(old);
                 if (nodeIndex != _nodes.end()) {
                     std::shared_ptr<EditorNode> tmp = nodeIndex->second;
-                    if (tmp->children.empty()) {
-                        const std::string newParentName = editor::getParentName(nv);
-                        if (newParentName.length()) {
-                            auto newParentIndex = _nodes.find(newParentName);
-                            if (newParentIndex == _nodes.end()) {
-                                _api.platform->sendEditorMsg("engine.nodeRenamed", decline);
-                                _api.platform->sendEditorMsg("engine.failmsg", "Cannot find a parent with name " + newParentName);
-                                return true;
-                            }
-                            else if (newParentName == old) {
-                                _api.platform->sendEditorMsg("engine.nodeRenamed", decline);
-                                _api.platform->sendEditorMsg("engine.failmsg", "Already a child of that parent");
-                                return true;
-                            }
-                            else if (tmp->type == core::WorldInterface::NodeType::PREFAB || newParentIndex->second->type == core::WorldInterface::NodeType::PREFAB) {
-                                _api.platform->sendEditorMsg("engine.nodeRenamed", decline);
-                                _api.platform->sendEditorMsg("engine.failmsg", "Prefab cannot has/be a child");
-                                return true;
-                            }
-                            else { // ok
-                                newParentIndex->second->children.emplace(nv, tmp);
-                                tmp->parent->children.erase(tmp->name);
-                                tmp->parent = newParentIndex->second;
-                                tmp->localPosition = {0, 0, 0};
-                            }
+                    const std::string newParentName = editor::getParentName(nv);
+                    if (newParentName.length()) {
+                        auto newParentIndex = _nodes.find(newParentName);
+                        if (newParentIndex == _nodes.end()) {
+                            _api.platform->sendEditorMsg("engine.nodeRenamed", decline);
+                            _api.platform->sendEditorMsg("engine.failmsg", "Cannot find a parent with name " + newParentName);
+                            return true;
                         }
-                        
-                        tmp->name = nv;
-                        _nodes.erase(nodeIndex);
-                        _nodes.emplace(nv, tmp);
-                        _api.platform->sendEditorMsg("engine.nodeRenamed", "ok " + data);
+                        else if (newParentName == old || newParentName.rfind(old + ".", 0) == 0) {
+                            _api.platform->sendEditorMsg("engine.nodeRenamed", decline);
+                            _api.platform->sendEditorMsg("engine.failmsg", "Cannot be a child of itself");
+                            return true;
+                        }
+                        else if (tmp->type == core::WorldInterface::NodeType::PREFAB || newParentIndex->second->type == core::WorldInterface::NodeType::PREFAB) {
+                            _api.platform->sendEditorMsg("engine.nodeRenamed", decline);
+                            _api.platform->sendEditorMsg("engine.failmsg", "Prefab cannot has/be a child");
+                            return true;
+                        }
+                        else { // ok
+                            newParentIndex->second->children.emplace(nv, tmp);
+                            if (tmp->parent) {
+                                tmp->parent->children.erase(tmp->name);
+                            }
+                            tmp->parent = newParentIndex->second;
+                            tmp->localPosition = {0, 0, 0};
+                        }
                     }
-                    else {
-                        _api.platform->sendEditorMsg("engine.nodeRenamed", decline);
-                        _api.platform->sendEditorMsg("engine.failmsg", "Remove children before making subnode");
+
+                    tmp->name = nv;
+                    _nodes.erase(nodeIndex);
+                    _nodes.emplace(nv, tmp);
+
+                    std::list<std::shared_ptr<EditorNode>> toRenameList = {tmp};
+                    while (toRenameList.empty() == false) {
+                        std::map<std::string, std::shared_ptr<EditorNode>> children;
+                        for (auto &item : toRenameList.front()->children) {
+                            item.second->name = nv + item.first.substr(old.length());
+                            _nodes.erase(item.first);
+                            _nodes.emplace(item.second->name, item.second);
+                            children.emplace(item.second->name, item.second);
+                            toRenameList.emplace_back(item.second);
+                        }
+                        toRenameList.front()->children = std::move(children);
+                        toRenameList.pop_front();
                     }
+
+                    _api.platform->sendEditorMsg("engine.nodeRenamed", "ok " + data);
                 }
                 else {
                     _api.platform->logError("[EditorMainContext::_renameNode] Node '%s' not found", old.data());

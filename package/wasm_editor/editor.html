@@ -1165,8 +1165,11 @@
                 if (success == "ok") {
                     const item = utility.nodeTreeItem(old);
                     const isPrefab = item.classList.contains("editor_nodes_prefab");
+                    const children = item.lastElementChild;
+                    children.querySelectorAll(".editor_nodes_item").forEach(child => child.dataset.id = child.dataset.id.replace(old, nv));
                     item.remove();
                     utility.addItemToNodeTree(nv, isPrefab);
+                    utility.nodeTreeItem(nv).lastElementChild.replaceWith(children);
                 }
                 else {
                     utility.setElementValue("inspect_node_name", old);
