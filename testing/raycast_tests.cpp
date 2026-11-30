@@ -324,6 +324,65 @@ namespace test {
         EXPECT_EQ(after.boxesShapesCount, initial.boxesShapesCount);
         return true;
     }
+
+    bool raycast_oblique_sphere_test(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::SPHERES));
+        desc.setVector3f("points", math::vector3f(0.0f, -10.0f, 5.0f));
+        desc.setNumber("radiuses", 2.0);
+        const core::RaycastInterface::ShapePtr shape = api.raycast->addShape(desc, 71);
+        EXPECT_NOT_EQ(shape, nullptr);
+
+        const math::vector3f dir = math::vector3f(2.0f / 3.0f, 1.0f / 3.0f, 2.0f / 3.0f);
+        const core::RaycastInterface::RaycastResult hit = api.raycast->rayCast(math::vector3f(-0.8f, -11.0f, 1.4f), dir, 10.0f);
+        EXPECT_EQ(hit.uniqueId, 71u);
+        EXPECT_EQ_F(hit.point.x, 1.2f);
+        EXPECT_EQ_F(hit.point.y, -10.0f);
+        EXPECT_EQ_F(hit.point.z, 3.4f);
+        EXPECT_EQ_F(hit.normal.x, 0.6f);
+        EXPECT_EQ_F(hit.normal.y, 0.0f);
+        EXPECT_EQ_F(hit.normal.z, -0.8f);
+
+        const core::RaycastInterface::RaycastResult shortMiss = api.raycast->rayCast(math::vector3f(-0.8f, -11.0f, 1.4f), dir, 2.9f);
+        EXPECT_EQ(shortMiss.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+
+        const math::vector3f tangentDir = math::vector3f(0.6f, 0.0f, 0.8f);
+        const math::vector3f nearStart = math::vector3f(0.0f, -10.0f, 5.0f) + math::vector3f(0.8f, 0.0f, -0.6f) * 2.05f - tangentDir * 5.0f;
+        const core::RaycastInterface::RaycastResult nearMiss = api.raycast->rayCast(nearStart, tangentDir, 10.0f);
+        EXPECT_EQ(nearMiss.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        return true;
+    }
+
+    bool raycast_oblique_box_test(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::BOXES));
+        desc.setVector3f("points", math::vector3f(0.0f, -20.0f, 5.0f));
+        desc.setVector3f("sizes", math::vector3f(2.0f, 2.0f, 2.0f));
+        const core::RaycastInterface::ShapePtr shape = api.raycast->addShape(desc, 72);
+        EXPECT_NOT_EQ(shape, nullptr);
+
+        const core::RaycastInterface::RaycastResult bottom = api.raycast->rayCast(math::vector3f(-1.5f, -20.5f, 2.5f), math::vector3f(2.0f / 3.0f, 1.0f / 3.0f, 2.0f / 3.0f), 10.0f);
+        EXPECT_EQ(bottom.uniqueId, 72u);
+        EXPECT_EQ_F(bottom.point.x, 0.5f);
+        EXPECT_EQ_F(bottom.point.y, -19.5f);
+        EXPECT_EQ_F(bottom.point.z, 4.5f);
+        EXPECT_EQ_F(bottom.normal.x, 0.0f);
+        EXPECT_EQ_F(bottom.normal.y, 0.0f);
+        EXPECT_EQ_F(bottom.normal.z, -1.0f);
+
+        const core::RaycastInterface::RaycastResult left = api.raycast->rayCast(math::vector3f(-2.5f, -21.0f, 5.5f), math::vector3f(0.8f, 0.6f, 0.0f), 10.0f);
+        EXPECT_EQ(left.uniqueId, 72u);
+        EXPECT_EQ_F(left.point.x, -0.5f);
+        EXPECT_EQ_F(left.point.y, -19.5f);
+        EXPECT_EQ_F(left.point.z, 5.5f);
+        EXPECT_EQ_F(left.normal.x, -1.0f);
+        EXPECT_EQ_F(left.normal.y, 0.0f);
+        EXPECT_EQ_F(left.normal.z, 0.0f);
+
+        const core::RaycastInterface::RaycastResult edgeMiss = api.raycast->rayCast(math::vector3f(-3.55f, -19.5f, 2.55f), math::vector3f(0.6f, 0.0f, 0.8f), 10.0f);
+        EXPECT_EQ(edgeMiss.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        return true;
+    }
 }
 
 namespace test {
@@ -339,5 +398,7 @@ namespace test {
         REGISTER_UNIT_TEST(raycast_start_inside_box_test);
         REGISTER_UNIT_TEST(raycast_transformed_spheres_test);
         REGISTER_UNIT_TEST(raycast_statistics_test);
+        REGISTER_UNIT_TEST(raycast_oblique_sphere_test);
+        REGISTER_UNIT_TEST(raycast_oblique_box_test);
     }
 }
