@@ -40,6 +40,11 @@ namespace ui {
         CENTER,
         RIGHT,
     };
+    enum class FillType {
+        NONE,
+        STRETCH,
+        REPEAT
+    };
 
     // Interface provides 2D-ui as a tree of elements. Coordinates are in points (pixels / screen scale)
     //
@@ -158,7 +163,7 @@ namespace ui {
             const math::vector3f sliceArgs = math::vector3f(0, 0, 0);
             const float activeAreaOffset = 0.0f;
             const float activeAreaRadius = 0.0f;
-            const bool fill = true;                 // draw center part or not
+            const FillType fill = FillType::STRETCH; // how center part is drawn
         };
         struct TextLineParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;

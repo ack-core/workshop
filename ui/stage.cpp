@@ -481,7 +481,7 @@ namespace ui {
 namespace ui {
     class Img9SliceImpl : public InteractorImpl, public std::enable_shared_from_this<Img9SliceImpl>, public StageInterface::Img9Slice {
     public:
-        Img9SliceImpl(const StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size, bool fill) : InteractorImpl(facility, parent), _fill(fill) {
+        Img9SliceImpl(const StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size, FillType fill) : InteractorImpl(facility, parent), _fill(fill) {
             _facility.statistics.img9SlicesCount++;
             _size = size;
         }
@@ -511,8 +511,8 @@ namespace ui {
             
             if (_texture) {
                 const int EGDE_REPEAT_MAX = 32;
-                const int INSTANCES_MAX = EGDE_REPEAT_MAX * 4 + 5;
-                DrawingInstance instances[INSTANCES_MAX] = {0};
+                const int INSTANCES_MAX = EGDE_REPEAT_MAX * 4 + 4 + EGDE_REPEAT_MAX * EGDE_REPEAT_MAX;
+                static DrawingInstance instances[INSTANCES_MAX];
                 
                 const math::vector2f rbSliceStart = math::vector2f(_size.x - _sliceArgs.z, _size.y - _sliceArgs.z);
                 const math::vector2f txSliceSize = _sliceArgs.z / math::vector2f(float(_texture->getWidth()), float(_texture->getHeight()));
@@ -530,10 +530,19 @@ namespace ui {
                 instances[3].uvCoords = math::vector4f(txSliceSize.x, txSliceSize.y, txSliceSize.x + txSliceSize.x, txSliceSize.y + txSliceSize.y);
                 int index = 4;
                 
-                if (_fill) {
-                    instances[4].positionAndSize = math::vector4f(_globalPosition + math::vector2f(_sliceArgs.z, _sliceArgs.z), edgeLeft);
-                    instances[4].uvCoords = math::vector4f(2.0f * txSliceSize.x, 2.0f * txSliceSize.y, 3.0f * txSliceSize.x, 3.0f * txSliceSize.y);
-                    index++;
+                if (_fill == FillType::STRETCH) {
+                    instances[index].positionAndSize = math::vector4f(_globalPosition + edgeOffset, edgeLeft);
+                    instances[index++].uvCoords = math::vector4f(2.0f * txSliceSize, 2.0f * txSliceSize + math::vector2f(_sliceArgs.x / _texture->getWidth(), _sliceArgs.y / _texture->getHeight()));
+                }
+                else if (_fill == FillType::REPEAT) {
+                    for (int iy = 0; iy < EGDE_REPEAT_MAX && iy * _sliceArgs.y < edgeLeft.y; iy++) {
+                        const float repHeight = std::min(edgeLeft.y - iy * _sliceArgs.y, _sliceArgs.y);
+                        for (int ix = 0; ix < EGDE_REPEAT_MAX && ix * _sliceArgs.x < edgeLeft.x; ix++) {
+                            const float repWidth = std::min(edgeLeft.x - ix * _sliceArgs.x, _sliceArgs.x);
+                            instances[index].positionAndSize = math::vector4f(_globalPosition + edgeOffset + math::vector2f(ix * _sliceArgs.x, iy * _sliceArgs.y), math::vector2f(repWidth, repHeight));
+                            instances[index++].uvCoords = math::vector4f(2.0f * txSliceSize, 2.0f * txSliceSize + math::vector2f(repWidth / _texture->getWidth(), repHeight / _texture->getHeight()));
+                        }
+                    }
                 }
                 
                 for (int i = 0; i < EGDE_REPEAT_MAX && edgeLeft.x > 0.0f; i++) {
@@ -576,7 +585,7 @@ namespace ui {
     private:
         foundation::RenderTexturePtr _texture;
         math::vector3f _sliceArgs;
-        bool _fill;
+        FillType _fill;
     };
 }
 
