@@ -11,7 +11,7 @@ namespace game {
             .size = math::vector2f(600.0f, 150.0f),
             .texture = "textures/ui/img9slice",
             .sliceArgs = math::vector3f(104.0f, 104.0f, 12.0f),
-            .fill = false
+            .fill = ui::FillType::REPEAT
         });
         _button = _api.ui->addExtensionElement(std::nullopt, nullptr, ui::extensions::Button9SliceParams {
             .anchorH = ui::HorizontalAnchor::LEFT,
