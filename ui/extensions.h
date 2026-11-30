@@ -182,7 +182,8 @@ namespace ui {
                     .anchorOffset = params.anchorOffset,
                     .size = params.size,
                     .texture = params.textureBase,
-                    .sliceArgs = params.sliceArgs
+                    .sliceArgs = params.sliceArgs,
+                    .fill = ui::FillType::STRETCH
                 });
                 
                 bool texturesFound = false;

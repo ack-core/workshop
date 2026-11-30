@@ -1,6 +1,7 @@
 
 #include "world.h"
 #include <unordered_map>
+#include <optional>
 
 namespace core {
     class ObjectImpl;
@@ -59,6 +60,7 @@ namespace core {
         virtual void loadResources(const std::shared_ptr<WorldImpl> &world, const std::weak_ptr<ObjectImpl> &objweak) = 0;
         virtual void unloadResources() = 0;
         virtual void setEnabled(bool enabled) = 0;
+        virtual void setRaycastMask(std::uint64_t mask) {}
         virtual void play(const char *animName, bool looped, ObjectImpl &obj, util::callback<void(WorldInterface::Object &)> &&completion);
         virtual void update(ObjectImpl &obj, float dtSec) = 0;
 
@@ -118,8 +120,10 @@ namespace core {
             _collisionNode = ptr;
         }
         
+        bool isNodeExist(const char *nodeName) const override;
         void setEnabled(const char *nodeName, bool enabled) override;
         void setResourcePath(const char *nodeName, const char *path) override;
+        void setRaycastMask(const char *nodeName, std::uint64_t mask) override;
         void setPosition(const math::vector3f &pos) override;
         void setTransform(const math::transform3f &trfm) override;
         void setLocalTransform(const char *nodeName, const math::transform3f &trfm) override;
@@ -357,7 +361,7 @@ namespace core {
             res.getOrLoadDescription(resourcePath.c_str(), [world, this, objweak, path = resourcePath](const util::Description &desc) {
                 if (auto object = objweak.lock()) {
                     if (desc.empty() == false && path == resourcePath) {
-                        _shape =world->getRaycast().addShape(desc, object->getId(), object->getTypeMask());
+                        _shape =world->getRaycast().addShape(desc, object->getId(), _mask.value_or(object->getTypeMask()));
                         _shape->setTransform(worldTransform);
                     }
                     object->nodeLoadingComplete();
@@ -373,6 +377,12 @@ namespace core {
                 _shape->setEnabled(enabled);
             }
         }
+        void setRaycastMask(std::uint64_t mask) override {
+            _mask = mask;
+            if (_shape) {
+                _shape->setMask(mask);
+            }
+        }
         void update(ObjectImpl &obj, float dtSec) override {
             if (_enabled && _shape) {
                 _shape->setTransform(worldTransform);
@@ -381,6 +391,7 @@ namespace core {
         
     private:
         core::RaycastInterface::ShapePtr _shape;
+        std::optional<std::uint64_t> _mask;
     };
 }
 
@@ -467,6 +478,9 @@ namespace core {
             }
         }
     }
+    bool ObjectImpl::isNodeExist(const char *nodeName) const {
+        return _nameToNodeIndex.find(nodeName) != _nameToNodeIndex.end();
+    }
     void ObjectImpl::setEnabled(const char *nodeName, bool enabled) {
         const auto index = _nameToNodeIndex.find(nodeName);
         if (index != _nameToNodeIndex.end()) {
@@ -481,6 +495,12 @@ namespace core {
                 _loading++;
                 _nodes[index->second]->loadResources(_owner, weak_from_this());
             }
+        }
+    }
+    void ObjectImpl::setRaycastMask(const char *nodeName, std::uint64_t mask) {
+        const auto index = _nameToNodeIndex.find(nodeName);
+        if (index != _nameToNodeIndex.end()) {
+            _nodes[index->second]->setRaycastMask(mask);
         }
     }
     void ObjectImpl::setPosition(const math::vector3f &pos) {
@@ -504,7 +524,8 @@ namespace core {
         return g_identity;
     }
     const math::transform3f &ObjectImpl::getWorldTransform(const char *nodeName) const {
-        return g_identity;
+        const auto index = _nameToNodeIndex.find(nodeName);
+        return index != _nameToNodeIndex.end() ? _nodes[index->second]->worldTransform : g_identity;
     }
     const math::transform3f &ObjectImpl::getWorldTransform() const {
         return _nodes[0]->worldTransform;

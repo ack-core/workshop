@@ -22,12 +22,16 @@ namespace core {
     class BaseShapeImpl : public RaycastInterface::Shape {
     public:
         const std::uint64_t uniqueId;
-        const std::uint64_t mask;
+        std::uint64_t mask;
         bool enabled = true;
         
     public:
         BaseShapeImpl(std::uint64_t id, std::uint64_t m) : uniqueId(id), mask(m) {}
         ~BaseShapeImpl() override {}
+        
+        void setMask(std::uint64_t value) override {
+            mask = value;
+        }
         
         const math::bound3f &getBounds() const {
             return _bounds;

@@ -50,11 +50,13 @@ namespace core {
             virtual auto getId() const -> std::uint64_t = 0;
             virtual auto getTypeMask() const -> std::uint64_t = 0;
             virtual bool isLoaded() const = 0;
+            virtual bool isNodeExist(const char *nodeName) const = 0;
             
             virtual void loadResources(util::callback<void(core::WorldInterface::Object &)> &&completion) = 0;
             virtual void unloadResources() = 0;            
             virtual void setEnabled(const char *nodeName, bool enabled) = 0;
             virtual void setResourcePath(const char *nodeName, const char *path) = 0;
+            virtual void setRaycastMask(const char *nodeName, std::uint64_t mask) = 0;
 
             virtual void setPosition(const math::vector3f &pos) = 0;
             virtual void setTransform(const math::transform3f &trfm) = 0;
