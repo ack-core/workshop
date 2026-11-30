@@ -511,9 +511,10 @@ namespace util {
 }
 
 namespace util {
-    template<typename T> void cleanupUnused(std::vector<T> &v) {
+    template<typename T, typename F> void cleanupUnused(std::vector<T> &v, F &&onRemove) {
         for (std::size_t i = 0; i < v.size(); ) {
             if (v[i].use_count() <= 1) {
+                onRemove(v[i]);
                 v[i] = std::move(v.back());
                 v.pop_back();
             }
@@ -522,15 +523,19 @@ namespace util {
             }
         }
     }
-    template<typename T> void cleanupUnused(std::list<T> &l) {
+    template<typename T, typename F> void cleanupUnused(std::list<T> &l, F &&onRemove) {
         for (auto index = l.begin(); index != l.end(); ) {
             if (index->use_count() <= 1) {
+                onRemove(*index);
                 index = l.erase(index);
             }
             else {
                 ++index;
             }
         }
+    }
+    template<typename C> void cleanupUnused(C &c) {
+        cleanupUnused(c, [](typename C::value_type &) {});
     }
 }
 
