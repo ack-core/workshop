@@ -441,11 +441,13 @@ namespace test {
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
             _provider = resource::ResourceProvider::instance(api.platform, api.rendering);
+            _provider->update(0.0f);
             _before = _provider->getStatistics();
             _provider->getOrLoadTexture(PATH, [](const foundation::RenderTexturePtr &) {});
             _provider->getOrLoadTexture(PATH, [this](const foundation::RenderTexturePtr &texture) {
                 _second = texture;
             });
+            _provider->update(0.0f);
             _queued = _provider->getStatistics().queuedCallsCount;
         }
         bool testResult(const API &api) override {

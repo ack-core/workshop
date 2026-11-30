@@ -367,7 +367,7 @@ namespace resource {
         std::unordered_map<std::string, Description> _descriptions;
 
         std::unordered_map<std::string, std::unique_ptr<util::Description>> _prefabs;
-        mutable StatInfo _statistics;
+        StatInfo _statistics;
 
         struct QueueEntryTexture {
             std::string texPath;
@@ -898,10 +898,8 @@ namespace resource {
             getOrLoadDescription(entry.descPath.data(), std::move(entry.callback));
             _callsQueueDescription.pop_front();
         }
-    }
 
-    auto ResourceProviderImpl::getStatistics() const -> const StatInfo & {
-        return _statistics = StatInfo {
+        _statistics = StatInfo {
             _textures.size(),
             _cubeTextures.size(),
             _meshes.size(),
@@ -911,6 +909,10 @@ namespace resource {
             _prefabs.size(),
             _callsQueueTexture.size() + _callsQueueCubeTexture.size() + _callsQueueMesh.size() + _callsQueueGround.size() + _callsQueueEmitter.size() + _callsQueueDescription.size()
         };
+    }
+
+    auto ResourceProviderImpl::getStatistics() const -> const StatInfo & {
+        return _statistics;
     }
 }
 
