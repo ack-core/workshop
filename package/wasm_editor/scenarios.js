@@ -86,6 +86,29 @@ module.exports = {
             await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new1'");
         }
     },
+    scenario_node_with_children_is_renamed: async page => {
+        for (const name of ['new0', 'new1', 'new2', 'new3']) {
+            await ACTION(page, 'button_node_new');
+            await ACTION(page, 'new_node_10');
+            await EXPECT_TRUE(page, `() => testing_value('inspect_node_name') == '${name}'`);
+        }
+        const rename = async (old, nv) => {
+            await page.evaluate(id => utility.selectNode(id), old);
+            await EXPECT_TRUE(page, `() => testing_value('inspect_node_name') == '${old}'`);
+            await ACTION(page, 'inspect_node_name', nv);
+        };
+        await rename('new1', 'new0.new1');
+        await rename('new2', 'new0.new1.new2');
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0.new1.new2');
+        await rename('new0', 'root');
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new3' 'root' 'root.new1' 'root.new1.new2'");
+        await rename('root', 'new3.root');
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new3' 'new3.root' 'new3.root.new1' 'new3.root.new1.new2'");
+        await rename('new3.root', 'new3.root.new1.root');
+        await EXPECT_VISIBLE(page, 'editor_message');
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new3.root');
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new3' 'new3.root' 'new3.root.new1' 'new3.root.new1.new2'");
+    },
     scenario_complex_node_tree: async page => {
         const shape = [
             [[[[[]]], [], []], [[], [], []], [[], [], []]],
