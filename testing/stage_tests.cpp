@@ -305,7 +305,7 @@ namespace test {
             return std::make_unique<stage_img9slice_rendering_test>();
         }
         void init(const API &api) override {
-            // 48x48 texture of 16x16 cells, edge cells are 8 bright + 8 dark stripes along the repeat direction
+            // 48x48 texture of 16x16 cells, edge cells are 8 bright + 8 dark stripes along the repeat direction, center cell is 8x8 bright + dark rest
             //
             api.resourceProvider->getOrLoadTexture(TEXTURE, [this, stage = api.stage](const foundation::RenderTexturePtr &) {
                 const math::vector3f sliceArgs = {12.0f, 12.0f, 16.0f};
@@ -313,7 +313,8 @@ namespace test {
                 _grown->setSize({136.0f, 72.0f});
                 _clamped = stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {8.0f, 88.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
                 _clamped->setSize({8.0f, 8.0f});
-                _hollow = stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {56.0f, 88.0f}, .size = {64.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs, .fill = false});
+                _hollow = stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {56.0f, 88.0f}, .size = {64.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs, .fill = ui::FillType::NONE});
+                _tiled = stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {124.0f, 88.0f}, .size = {40.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs, .fill = ui::FillType::REPEAT});
             });
         }
         void updateAndDraw(const API &api) override {}
@@ -321,7 +322,7 @@ namespace test {
             const float s = api.platform->getScreenScale();
             const std::uint8_t *bg = frame + (foundation::TESTING_RENDER_WIDTH * foundation::TESTING_RENDER_HEIGHT - 1) * 4;
             const std::uint8_t RED[] = {255, 0, 0}, GREEN[] = {0, 255, 0}, BLUE[] = {0, 0, 255}, YELLOW[] = {255, 255, 0}, ORANGE[] = {255, 128, 0};
-            const std::uint8_t WHITE[] = {255, 255, 255}, GRAY[] = {128, 128, 128}, CYAN[] = {0, 255, 255}, DARK_CYAN[] = {0, 128, 128};
+            const std::uint8_t WHITE[] = {255, 255, 255}, GRAY[] = {128, 128, 128}, CYAN[] = {0, 255, 255}, DARK_CYAN[] = {0, 128, 128}, DARK_ORANGE[] = {128, 64, 0};
 
             auto is = [&](float x, float y, const std::uint8_t *color) {
                 const std::uint8_t *p = frame + (std::size_t(y * s) * foundation::TESTING_RENDER_WIDTH + std::size_t(x * s)) * 4;
@@ -353,13 +354,17 @@ namespace test {
                 EXPECT_TRUE(is(12.0f, 52.0f, CYAN));
                 EXPECT_TRUE(is(12.0f, 66.0f, BLUE));
                 EXPECT_TRUE(is(76.0f, 92.0f, WHITE));
+                EXPECT_TRUE(is(144.0f, 108.0f, ORANGE));
+                EXPECT_TRUE(is(144.0f, 114.0f, DARK_ORANGE));
+                EXPECT_TRUE(is(144.0f, 122.0f, ORANGE));
+                EXPECT_TRUE(is(144.0f, 130.0f, ORANGE));
             }
             return true;
         }
 
     private:
         static constexpr const char *TEXTURE = "stage_tests/stage_img9slice_rendering_test";
-        ui::Img9SlicePtr _grown, _clamped, _hollow;
+        ui::Img9SlicePtr _grown, _clamped, _hollow, _tiled;
     };
 }
 
