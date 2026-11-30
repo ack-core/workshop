@@ -266,7 +266,7 @@ namespace core {
             }
             return result;
         }
-        auto getStatistics() const -> StatInfo override {
+        auto getStatistics() const -> const StatInfo & override {
             return _stats;
         }
         void update(float dtSec) override {

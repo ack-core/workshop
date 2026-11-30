@@ -511,7 +511,7 @@ namespace util {
 }
 
 namespace util {
-    template<typename T, typename F> void cleanupUnused(std::vector<T> &v, F &&onRemove) {
+    template<typename T, typename F = decltype([](T &) {})> void cleanupUnused(std::vector<T> &v, F &&onRemove = {}) {
         for (std::size_t i = 0; i < v.size(); ) {
             if (v[i].use_count() <= 1) {
                 onRemove(v[i]);
@@ -523,7 +523,7 @@ namespace util {
             }
         }
     }
-    template<typename T, typename F> void cleanupUnused(std::list<T> &l, F &&onRemove) {
+    template<typename T, typename F = decltype([](T &) {})> void cleanupUnused(std::list<T> &l, F &&onRemove = {}) {
         for (auto index = l.begin(); index != l.end(); ) {
             if (index->use_count() <= 1) {
                 onRemove(*index);
@@ -533,11 +533,7 @@ namespace util {
                 ++index;
             }
         }
-    }
-    template<typename C> void cleanupUnused(C &c) {
-        cleanupUnused(c, [](typename C::value_type &) {});
-    }
-}
+    }}
 
 // TODO: easings and bumps to core namespace
 namespace util {

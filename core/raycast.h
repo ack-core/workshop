@@ -59,7 +59,7 @@ namespace core {
         // @length  - max length
         //
         virtual auto rayCast(const math::vector3f &start, const math::vector3f &dir, float length, std::uint64_t mask = MASK_ALL) const -> RaycastResult = 0;
-        virtual auto getStatistics() const -> StatInfo = 0;
+        virtual auto getStatistics() const -> const StatInfo & = 0;
         virtual void update(float dtSec) = 0;
         
     public:
