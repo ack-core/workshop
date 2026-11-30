@@ -327,6 +327,7 @@ namespace resource {
         void removeDescription(const char *descPath) override;
         
         void update(float dtSec) override;
+        auto getStatistics() const -> const StatInfo & override;
         
     private:
         const std::shared_ptr<foundation::PlatformInterface> _platform;
@@ -366,7 +367,8 @@ namespace resource {
         std::unordered_map<std::string, Description> _descriptions;
 
         std::unordered_map<std::string, std::unique_ptr<util::Description>> _prefabs;
-        
+        StatInfo _statistics;
+
         struct QueueEntryTexture {
             std::string texPath;
             util::callback<void(const foundation::RenderTexturePtr &)> callbackPtr;
@@ -896,6 +898,21 @@ namespace resource {
             getOrLoadDescription(entry.descPath.data(), std::move(entry.callback));
             _callsQueueDescription.pop_front();
         }
+
+        _statistics = StatInfo {
+            _textures.size(),
+            _cubeTextures.size(),
+            _meshes.size(),
+            _grounds.size(),
+            _emitters.size(),
+            _descriptions.size(),
+            _prefabs.size(),
+            _callsQueueTexture.size() + _callsQueueCubeTexture.size() + _callsQueueMesh.size() + _callsQueueGround.size() + _callsQueueEmitter.size() + _callsQueueDescription.size()
+        };
+    }
+
+    auto ResourceProviderImpl::getStatistics() const -> const StatInfo & {
+        return _statistics;
     }
 }
 
