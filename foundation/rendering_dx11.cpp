@@ -336,6 +336,7 @@ namespace foundation {
         rasterDesc.FillMode = D3D11_FILL_SOLID;
         rasterDesc.CullMode = D3D11_CULL_NONE;
         rasterDesc.DepthClipEnable = TRUE;
+        rasterDesc.ScissorEnable = TRUE;
 
         _device->CreateRasterizerState(&rasterDesc, &_rasterStates[0]);
 
@@ -798,6 +799,7 @@ namespace foundation {
 
         const D3D11_VIEWPORT viewport = {0.0f, 0.0f, _frameConstants.rtBounds.x, _frameConstants.rtBounds.y, 0.0f, 1.0f};
         _context->RSSetViewports(1, &viewport);
+        setCullingRect({0.0f, 0.0f}, _frameConstants.rtBounds.xy);
         _context->UpdateSubresource(_frameConstantsBuffer.Get(), 0, nullptr, &_frameConstants, 0, 0);
 
         _isForTarget = true;
@@ -823,6 +825,11 @@ namespace foundation {
 
     void Direct3D11Rendering::setWireframeEnabled(bool enabled) {
         _context->RSSetState(_rasterStates[int(enabled)].Get());
+    }
+
+    void Direct3D11Rendering::setCullingRect(const math::vector2f &lt, const math::vector2f &rb) {
+        const D3D11_RECT rect = {LONG(lt.x), LONG(lt.y), LONG(rb.x), LONG(rb.y)};
+        _context->RSSetScissorRects(1, &rect);
     }
 
     void Direct3D11Rendering::_applyDrawConstants(std::uint32_t instanceCount) {

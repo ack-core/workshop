@@ -473,9 +473,14 @@ const imports = {
         webgl_viewPort(w, h) {
             glcontext.viewport(0, 0, w, h);
         },
+        webgl_setScissor(x, y, w, h) {
+            glcontext.enable(glcontext.SCISSOR_TEST);
+            glcontext.scissor(x, y, w, h);
+        },
         webgl_beginTarget: function(frameBufferID, depth, mask, r, g, b, a, d) {
             const target = glframebuffers[frameBufferID];
             glcontext.bindFramebuffer(glcontext.FRAMEBUFFER, target.fb);
+            glcontext.disable(glcontext.SCISSOR_TEST);
             
             if (depth) {
                 const depthTexture = gltextures[depth]

@@ -549,6 +549,7 @@ namespace foundation {
             _appendConstantBuffer(&_frameConstants, sizeof(FrameConstants), FRAME_CONST_BINDING_INDEX);
             [_currentRenderCommandEncoder setViewport:viewPort];
             setWireframeEnabled(_isWireframe);
+            setCullingRect({0.0f, 0.0f}, _frameConstants.rtBounds.xy);
 
             pass(*this);
             
@@ -581,6 +582,7 @@ namespace foundation {
                 _appendConstantBuffer(&_frameConstants, sizeof(FrameConstants), FRAME_CONST_BINDING_INDEX);
                 [_currentRenderCommandEncoder setViewport:viewPort];
                 setWireframeEnabled(_isWireframe);
+                setCullingRect({0.0f, 0.0f}, _frameConstants.rtBounds.xy);
             }
             
             const MetalShader *platformShader = static_cast<const MetalShader *>(shader.get());
@@ -637,6 +639,14 @@ namespace foundation {
     void MetalRendering::setWireframeEnabled(bool enabled) {
         _isWireframe = enabled;
         [_currentRenderCommandEncoder setTriangleFillMode:enabled ? MTLTriangleFillModeLines : MTLTriangleFillModeFill];
+    }
+
+    void MetalRendering::setCullingRect(const math::vector2f &lt, const math::vector2f &rb) {
+        const float x = std::clamp(lt.x, 0.0f, _frameConstants.rtBounds.x);
+        const float y = std::clamp(lt.y, 0.0f, _frameConstants.rtBounds.y);
+        const float r = std::clamp(rb.x, x, _frameConstants.rtBounds.x);
+        const float b = std::clamp(rb.y, y, _frameConstants.rtBounds.y);
+        [_currentRenderCommandEncoder setScissorRect:MTLScissorRect{NSUInteger(x), NSUInteger(y), NSUInteger(r - x), NSUInteger(b - y)}];
     }
 
     void MetalRendering::applyShaderConstants(const void *constants) {
