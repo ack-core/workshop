@@ -30,6 +30,7 @@ onmessage = (msg) => {
                     const u16str = new Uint16Array(memory.buffer, str, len);
                     console.log(String.fromCharCode(...u16str));
                 },
+                js_time: () => performance.now(),
                 js_exit: (code) => { throw "can't exit from background" },
                 js_task: (task) => { throw "can't start task in background" },
                 js_fetch: (block, pathLen, suppressInfo, suppressErrors) => { throw "can't read files in background" },

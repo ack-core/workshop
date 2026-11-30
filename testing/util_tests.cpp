@@ -501,6 +501,12 @@ namespace test {
         EXPECT_EQ(narrow(w, util::strstream::ptow(w, reinterpret_cast<const void *>(0x1A2F))), zeros + "1A2F");
         EXPECT_EQ(narrow(w, util::strstream::ptow(w, nullptr)), zeros + "0000");
 
+        // mstoa writes time prefix
+        EXPECT_EQ(std::string(a, util::strstream::mstoa(a, 0)), "00:00:00.000 - ");
+        EXPECT_EQ(std::string(a, util::strstream::mstoa(a, 7)), "00:00:00.007 - ");
+        EXPECT_EQ(std::string(a, util::strstream::mstoa(a, 45296789)), "12:34:56.789 - ");
+        EXPECT_EQ(narrow(w, util::strstream::mstoa(w, 3599999)), "00:59:59.999 - ");
+
         return true;
     }
 
