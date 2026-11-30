@@ -145,7 +145,7 @@ namespace resource {
 
         // Returns counters usable in statistics and testing
         //
-        virtual auto getStatistics() const -> StatInfo = 0;
+        virtual auto getStatistics() const -> const StatInfo & = 0;
 
     public:
         virtual ~ResourceProvider() = default;
