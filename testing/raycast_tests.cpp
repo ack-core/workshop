@@ -255,6 +255,46 @@ namespace test {
         EXPECT_EQ(shortMiss.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
         return true;
     }
+
+    bool raycast_transformed_spheres_test(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::SPHERES));
+        desc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f), false);
+        desc.setVector3f("points", math::vector3f(2.0f, 0.0f, 0.0f), false);
+        desc.setNumber("radiuses", 1.0, false);
+        desc.setNumber("radiuses", 0.5, false);
+        const core::RaycastInterface::ShapePtr shape = api.raycast->addShape(desc, 61);
+        EXPECT_NOT_EQ(shape, nullptr);
+
+        shape->setTransform({
+            math::vector4f(0.0f, 0.0f, -1.0f, 0.0f),
+            math::vector4f(0.0f, 1.0f, 0.0f, 0.0f),
+            math::vector4f(1.0f, 0.0f, 0.0f, 0.0f),
+            math::vector4f(120.0f, 0.0f, 10.0f, 1.0f)
+        });
+
+        const core::RaycastInterface::RaycastResult big = api.raycast->rayCast(math::vector3f(110.0f, 0.0f, 10.0f), math::vector3f(1.0f, 0.0f, 0.0f), 20.0f);
+        EXPECT_EQ(big.uniqueId, 61u);
+        EXPECT_EQ_F(big.point.x, 119.0f);
+        EXPECT_EQ_F(big.point.y, 0.0f);
+        EXPECT_EQ_F(big.point.z, 10.0f);
+        EXPECT_EQ_F(big.normal.x, -1.0f);
+        EXPECT_EQ_F(big.normal.y, 0.0f);
+        EXPECT_EQ_F(big.normal.z, 0.0f);
+
+        const core::RaycastInterface::RaycastResult small = api.raycast->rayCast(math::vector3f(120.0f, 0.0f, 0.0f), math::vector3f(0.0f, 0.0f, 1.0f), 20.0f);
+        EXPECT_EQ(small.uniqueId, 61u);
+        EXPECT_EQ_F(small.point.x, 120.0f);
+        EXPECT_EQ_F(small.point.z, 7.5f);
+        EXPECT_EQ_F(small.normal.z, -1.0f);
+
+        const core::RaycastInterface::RaycastResult unrotated = api.raycast->rayCast(math::vector3f(122.0f, 0.0f, 0.0f), math::vector3f(0.0f, 0.0f, 1.0f), 20.0f);
+        EXPECT_EQ(unrotated.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+
+        const core::RaycastInterface::RaycastResult untransformed = api.raycast->rayCast(math::vector3f(2.0f, -5.0f, 0.0f), math::vector3f(0.0f, 1.0f, 0.0f), 10.0f);
+        EXPECT_EQ(untransformed.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        return true;
+    }
 }
 
 namespace test {
@@ -268,5 +308,6 @@ namespace test {
         REGISTER_UNIT_TEST(raycast_nearest_of_several_shapes_test);
         REGISTER_UNIT_TEST(raycast_start_inside_sphere_test);
         REGISTER_UNIT_TEST(raycast_start_inside_box_test);
+        REGISTER_UNIT_TEST(raycast_transformed_spheres_test);
     }
 }
