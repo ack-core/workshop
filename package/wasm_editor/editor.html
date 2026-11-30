@@ -1164,9 +1164,11 @@
                 var [success, old, nv] = data.split(' ');
                 if (success == "ok") {
                     const item = utility.nodeTreeItem(old);
-                    const isPrefab = item.classList.contains("editor_nodes_prefab");
-                    item.remove();
-                    utility.addItemToNodeTree(nv, isPrefab);
+                    const parentName = nv.split('.').slice(0, -1).join('.');
+                    (parentName ? utility.nodeTreeItem(parentName).lastElementChild : uiNodeTree).appendChild(item);
+                    [item, ...item.querySelectorAll("[data-id]")].forEach(e => e.dataset.id = nv + e.dataset.id.slice(old.length));
+                    item.firstElementChild.lastElementChild.textContent = nv.split('.').pop();
+                    utility.selectNode(nv);
                 }
                 else {
                     utility.setElementValue("inspect_node_name", old);
