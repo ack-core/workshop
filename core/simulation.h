@@ -102,7 +102,7 @@ namespace core {
 
         // Returns counters usable in statistics and testing. Released objects are counted until next update
         //
-        virtual auto getStatistics() const -> StatInfo = 0;
+        virtual auto getStatistics() const -> const StatInfo & = 0;
 
     public:
         virtual ~SimulationInterface() = default;

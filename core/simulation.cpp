@@ -349,12 +349,13 @@ namespace core {
                 constraint->updateVisual();
             }
         }
-        auto getStatistics() const -> StatInfo override {
-            return StatInfo {
+        auto getStatistics() const -> const StatInfo & override {
+            _statistics = StatInfo {
                 _circlesXZ.size(),
                 _obstaclesXZ.size(),
                 _constraints.size(),
             };
+            return _statistics;
         }
 
     private:
@@ -366,6 +367,7 @@ namespace core {
         std::vector<std::shared_ptr<CircleXZImpl>> _circlesXZ;
         std::vector<std::shared_ptr<ObstaclePolygonXZImpl>> _obstaclesXZ;
         std::vector<std::shared_ptr<DistanceConstraintImpl>> _constraints;
+        mutable StatInfo _statistics;
     };
 }
 
