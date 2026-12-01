@@ -61,6 +61,12 @@ namespace core {
         using BodyPtr = std::shared_ptr<Body>;
         using ConstraintPtr = std::shared_ptr<Constraint>;
 
+        struct StatInfo {
+            std::size_t circlesXZCount = 0;
+            std::size_t obstaclesXZCount = 0;
+            std::size_t constraintsCount = 0;
+        };
+
     public:
         // Create body. Body starts with identity transform, enabled and with zero velocity
         // @desc - body description:
@@ -93,7 +99,11 @@ namespace core {
         // Move bodies and resolve collisions
         //
         virtual void update(float dtSec) = 0;
-        
+
+        // Returns counters usable in statistics and testing. Counters are refreshed by update
+        //
+        virtual auto getStatistics() const -> const StatInfo & = 0;
+
     public:
         virtual ~SimulationInterface() = default;
     };
