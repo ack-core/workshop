@@ -412,7 +412,11 @@ namespace foundation {
         return g_nativeScreenHeight;
     }
     float IOSPlatform::getScreenScale() const {
+#if defined(IS_TESTS)
+        return 1.0f;
+#else
         return _screenScale;
+#endif
     }
     
     void *IOSPlatform::attachNativeRenderingContext(void *context) {

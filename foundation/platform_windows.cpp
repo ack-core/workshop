@@ -419,7 +419,11 @@ namespace foundation {
         return float(g_height);
     }
     float WindowsPlatform::getScreenScale() const {
+#if defined(IS_TESTS)
+        return 1.0f;
+#else
         return _screenScale;
+#endif
     }
 
     void *WindowsPlatform::attachNativeRenderingContext(void *context) {

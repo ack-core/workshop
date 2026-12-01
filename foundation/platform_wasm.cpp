@@ -233,7 +233,11 @@ namespace foundation {
         return g_height;
     }
     float WASMPlatform::getScreenScale() const {
+#if defined(IS_TESTS)
+        return 1.0f;
+#else
         return g_pixelRatio * 96.0f / REFERENCE_DENSITY;
+#endif
     }
     
     void *WASMPlatform::attachNativeRenderingContext(void *context) {
