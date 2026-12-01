@@ -471,6 +471,67 @@ namespace test {
 }
 
 namespace test {
+    class resource_provider_mixed_requests_queue_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<resource_provider_mixed_requests_queue_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            using Texture = foundation::RenderTexturePtr;
+            const resource::ResourceProviderPtr &provider = api.resourceProvider;
+            provider->removeTexture(TEXTURE);
+            provider->removeCubeTexture(CUBE);
+            provider->removeMesh(MESH);
+            provider->removeEmitter(EMITTER);
+            provider->removeDescription(DESCRIPTION);
+            provider->getOrLoadTexture(TEXTURE, [this](const Texture &texture) {
+                _texture = texture;
+            });
+            provider->getOrLoadCubeTexture(CUBE, [this](const Texture &texture) {
+                _cube = texture;
+            });
+            provider->getOrLoadVoxelMesh(MESH, [this](const std::vector<foundation::RenderDataPtr> &frames, const util::Description &) {
+                _frames = frames;
+            });
+            provider->getOrLoadEmitter(EMITTER, [this](const util::Description &, const Texture &map, const Texture &) {
+                _emitterMap = map;
+            });
+            provider->getOrLoadDescription(DESCRIPTION, [this](const util::Description &desc) {
+                _descValue = desc.getInteger("i", 0);
+            });
+            _completedInInit = _texture || _cube || _frames.size() || _emitterMap || _descValue;
+        }
+        bool testResult(const API &api) override {
+            EXPECT_FALSE(_completedInInit);
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_texture->getWidth(), 32);
+            EXPECT_NOT_EQ(_cube, nullptr);
+            EXPECT_EQ(_cube->getWidth(), 4);
+            EXPECT_EQ(_frames.size(), 2);
+            EXPECT_NOT_EQ(_emitterMap, nullptr);
+            EXPECT_EQ(_emitterMap->getWidth(), 2);
+            EXPECT_EQ(_descValue, 7);
+            return true;
+        }
+
+    private:
+        static constexpr const char *TEXTURE = "resource_provider_tests/resource_provider_texture_loading_test";
+        static constexpr const char *CUBE = "resource_provider_tests/resource_provider_cube_texture_loading_test";
+        static constexpr const char *MESH = "resource_provider_tests/resource_provider_voxel_mesh_loading_test";
+        static constexpr const char *EMITTER = "resource_provider_tests/resource_provider_emitter_loading_test";
+        static constexpr const char *DESCRIPTION = "resource_provider_tests/resource_provider_description_loading_test";
+
+        foundation::RenderTexturePtr _texture;
+        foundation::RenderTexturePtr _cube;
+        foundation::RenderTexturePtr _emitterMap;
+        std::vector<foundation::RenderDataPtr> _frames;
+        std::int64_t _descValue = 0;
+        bool _completedInInit = false;
+    };
+}
+
+namespace test {
     bool resource_provider_prefabs_test(const API &api) {
         const resource::ResourceProviderPtr provider = resource::ResourceProvider::instance(api.platform, api.rendering);
         api.platform->setSuppressOutput(false, true);
@@ -518,5 +579,6 @@ namespace test {
         REGISTER_STEP_TEST(resource_provider_emitter_loading_test);
         REGISTER_STEP_TEST(resource_provider_ground_loading_test);
         REGISTER_STEP_TEST(resource_provider_statistics_test);
+        REGISTER_STEP_TEST(resource_provider_mixed_requests_queue_test);
     }
 }
