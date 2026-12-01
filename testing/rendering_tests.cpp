@@ -2077,6 +2077,86 @@ namespace test {
     private:
         foundation::RenderShaderPtr _shader;
     };
+
+    class rendering_wireframe_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_wireframe_test>();
+        }
+        void init(const API &api) override {
+            // Top-left shapes moved to screen quarters by const offset
+            //
+            const std::string shaderSrc = R"(
+                const {
+                    offset : float4
+                    color : float4
+                }
+                vssrc {
+                    output_position = float4(fixed_shape[repeat_ID], 0.5, 1.0) + const_offset;
+                }
+                fssrc {
+                    output_color[0] = const_color;
+                }
+            )";
+            const std::string triangle = "fixed { shape[3] : float2 = [-0.9, 0.9][-0.4, 0.9][-0.9, 0.4] }";
+            const std::string quad = "fixed { shape[4] : float2 = [-0.9, 0.9][-0.4, 0.9][-0.9, 0.4][-0.4, 0.4] }";
+            _triangle = api.rendering->createShader((triangle + shaderSrc).c_str(), foundation::InputLayout { .repeat = 3 });
+            _quad = api.rendering->createShader((quad + shaderSrc).c_str(), foundation::InputLayout { .repeat = 4 });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                auto draw = [&](const foundation::RenderShaderPtr &shader, foundation::RenderTopology topology, const Constants &constants) {
+                    rendering.applyShader(shader, topology, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                    rendering.applyShaderConstants(&constants);
+                    rendering.draw(1);
+                };
+                rendering.setWireframeEnabled(true);
+                draw(_triangle, foundation::RenderTopology::TRIANGLES, { { 0.0f, 0.0f, 0.0f, 0.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } });
+                draw(_quad, foundation::RenderTopology::TRIANGLESTRIP, { { 1.3f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f, 1.0f } });
+                draw(_quad, foundation::RenderTopology::LINES, { { 0.0f, -1.3f, 0.0f, 0.0f }, { 1.0f, 1.0f, 1.0f, 1.0f } });
+                rendering.setWireframeEnabled(false);
+                draw(_triangle, foundation::RenderTopology::TRIANGLES, { { 1.3f, -1.3f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 1.0f } });
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_triangle, nullptr);
+            EXPECT_NOT_EQ(_quad, nullptr);
+
+            EXPECT_TRUE(nearPixel(frame, 90, 25, 255, 0, 0));       // red triangle: top edge
+            EXPECT_TRUE(nearPixel(frame, 25, 90, 255, 0, 0));       // red triangle: left edge
+            EXPECT_TRUE(isPixel(frame, 60, 60, 0, 0, 0));           // red triangle: interior
+            EXPECT_TRUE(nearPixel(frame, 422, 25, 0, 255, 0));      // green strip: top edge
+            EXPECT_TRUE(nearPixel(frame, 422, 89, 0, 255, 0));      // green strip: shared diagonal
+            EXPECT_TRUE(isPixel(frame, 390, 40, 0, 0, 0));          // green strip: 1st triangle interior
+            EXPECT_TRUE(isPixel(frame, 450, 120, 0, 0, 0));         // green strip: 2nd triangle interior
+            EXPECT_TRUE(nearPixel(frame, 90, 358, 255, 255, 255));  // white lines: top
+            EXPECT_TRUE(nearPixel(frame, 90, 486, 255, 255, 255));  // white lines: bottom
+            EXPECT_TRUE(isPixel(frame, 390, 390, 0, 0, 255));       // blue triangle after disabling: filled
+            return true;
+        }
+
+    private:
+        struct Constants {
+            math::vector4f offset;
+            math::vector4f color;
+        };
+
+        static bool isPixel(const std::uint8_t *frame, std::size_t x, std::size_t y, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+            const std::uint8_t *pixel = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+            return pixel[0] == r && pixel[1] == g && pixel[2] == b && pixel[3] == 255;
+        }
+        static bool nearPixel(const std::uint8_t *frame, std::size_t x, std::size_t y, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+            for (std::size_t i = y - 1; i <= y + 1; i++) {
+                for (std::size_t c = x - 1; c <= x + 1; c++) {
+                    if (isPixel(frame, c, i, r, g, b)) return true;
+                }
+            }
+            return false;
+        }
+
+        foundation::RenderShaderPtr _triangle;
+        foundation::RenderShaderPtr _quad;
+    };
 }
 
 namespace test {
@@ -2109,6 +2189,9 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_mipmapped_texture_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_frame_constants_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_culling_rect_test);
+#ifndef PLATFORM_WASM
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
+#endif
         REGISTER_SCREENSHOT_TEST("rendering_tests", rendering_4x4_linear_texture_test);
     }
 }
