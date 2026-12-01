@@ -308,6 +308,7 @@ namespace core {
             util::cleanupUnused(_obstaclesXZ);
             util::cleanupUnused(_constraints);
             std::erase_if(_constraints, [](const std::shared_ptr<DistanceConstraintImpl> &constraint) { return constraint->isExpired(); });
+            _statistics = StatInfo {_circlesXZ.size(), _obstaclesXZ.size(), _constraints.size()};
 
             for (auto &obj : _circlesXZ) {
                 if (obj->enabled && obj->movable) {
@@ -350,11 +351,6 @@ namespace core {
             }
         }
         auto getStatistics() const -> const StatInfo & override {
-            _statistics = StatInfo {
-                _circlesXZ.size(),
-                _obstaclesXZ.size(),
-                _constraints.size(),
-            };
             return _statistics;
         }
 
@@ -367,7 +363,7 @@ namespace core {
         std::vector<std::shared_ptr<CircleXZImpl>> _circlesXZ;
         std::vector<std::shared_ptr<ObstaclePolygonXZImpl>> _obstaclesXZ;
         std::vector<std::shared_ptr<DistanceConstraintImpl>> _constraints;
-        mutable StatInfo _statistics;
+        StatInfo _statistics;
     };
 }
 

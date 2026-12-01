@@ -100,7 +100,7 @@ namespace core {
         //
         virtual void update(float dtSec) = 0;
 
-        // Returns counters usable in statistics and testing. Released objects are counted until next update
+        // Returns counters usable in statistics and testing. Counters are refreshed by update
         //
         virtual auto getStatistics() const -> const StatInfo & = 0;
 

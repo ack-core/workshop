@@ -333,12 +333,14 @@ namespace test {
     }
 
     bool simulationStatistics(const API &api) {
+        api.simulation->update(0.0f);
         const core::SimulationInterface::StatInfo before = api.simulation->getStatistics();
         {
             core::SimulationInterface::BodyPtr wall = addTestWall(api);
             core::SimulationInterface::BodyPtr circle0 = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
             core::SimulationInterface::BodyPtr circle1 = addTestCircle(api, {-2, 0, 0}, {0, 0, 0});
             core::SimulationInterface::ConstraintPtr constraint = api.simulation->addConstraint(circle0, circle1, 2.0f);
+            api.simulation->update(0.0f);
 
             const core::SimulationInterface::StatInfo stats = api.simulation->getStatistics();
             EXPECT_EQ(stats.circlesXZCount, before.circlesXZCount + 2);
