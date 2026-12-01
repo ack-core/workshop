@@ -744,7 +744,7 @@ worker.onmessage = (msg) => {
                     window.requestAnimationFrame(onFrame);
                 }
                 else if (refreshCounter > 0) {
-                    refreshCounter--;
+                    refreshCounter -= dt > interval ? 1 : 0;
                     window.requestAnimationFrame(onFrame);
                 }
                 else {
