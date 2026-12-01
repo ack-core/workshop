@@ -43,7 +43,9 @@ namespace core {
     protected:
         math::bound3f _bounds;
     };
+}
 
+namespace core {
     class SphereShapeImpl : public BaseShapeImpl {
     public:
         SphereShapeImpl(const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<double> &radiuses, std::uint64_t id, std::uint64_t m)
@@ -63,13 +65,13 @@ namespace core {
             enabled = value;
         }
         void setTransform(const math::transform3f &trfm) override {
-            for (auto &sphere : _spheres) {
+            for (Sphere &sphere : _spheres) {
                 sphere.finalTransform = math::transform3f::identity().translated(sphere.positionAndRadius.xyz) * trfm;
                 sphere.visual->setTransform(sphere.finalTransform);
             }
         }
         void preCast(const math::vector3f &start, const math::vector3f &dir, float length, IntersectIntermediateInfo &im) const override {
-            for (auto &sphere : _spheres) {
+            for (const Sphere &sphere : _spheres) {
                 const math::vector3f spherePosition(sphere.finalTransform.m41, sphere.finalTransform.m42, sphere.finalTransform.m43);
                 const math::vector3f L = start - spherePosition;
                 const float halfB = L.dot(dir);
@@ -132,7 +134,7 @@ namespace core {
             enabled = value;
         }
         void setTransform(const math::transform3f &trfm) override {
-            for (auto &box : _boxes) {
+            for (Box &box : _boxes) {
                 box.finalTransform = math::transform3f::identity().translated(box.position) * trfm;
                 box.visual->setTransform(box.finalTransform);
             }
@@ -186,7 +188,7 @@ namespace core {
                 return true;
             };
             
-            for (auto &box : _boxes) {
+            for (const Box &box : _boxes) {
                 const math::vector3f delta(start.x - box.finalTransform.m41, start.y - box.finalTransform.m42, start.z - box.finalTransform.m43);
                 const math::vector3f localOrigin(
                     delta.x * box.finalTransform.m11 + delta.y * box.finalTransform.m12 + delta.z * box.finalTransform.m13,
@@ -256,7 +258,7 @@ namespace core {
         auto rayCast(const math::vector3f &start, const math::vector3f &dir, float length, std::uint64_t mask) const -> RaycastResult override {
             RaycastResult result;
             IntersectIntermediateInfo intermediate;
-            for (auto &shape : _shapes) {
+            for (const std::shared_ptr<BaseShapeImpl> &shape : _shapes) {
                 if (shape->enabled && (shape->mask & mask)) {
                     shape->preCast(start, dir, length, intermediate);
                 }

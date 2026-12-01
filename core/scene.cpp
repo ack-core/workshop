@@ -726,7 +726,7 @@ namespace core {
         void setLinesDrawingEnabled(bool enabled) override;
         void setAOEnabled(bool enabled) override;
         void setWireframeEnabled(bool enabled) override;
-        auto getStatistics() const -> StatInfo override;
+        auto getStatistics() const -> const StatInfo & override;
 
     private:
         struct Camera {
@@ -775,6 +775,8 @@ namespace core {
         std::vector<std::shared_ptr<VegetationImpl>> _vegetations;
         std::vector<std::shared_ptr<ParticleEmitterImpl>> _particleEmitters;
         std::vector<std::shared_ptr<CustomMeshImpl>> _customMeshes;
+
+        StatInfo _statistics;
 
         std::unordered_map<std::string, foundation::RenderShaderPtr> _customShaders;
 
@@ -1310,6 +1312,17 @@ namespace core {
         util::cleanupUnused(_particleEmitters);
         util::cleanupUnused(_customMeshes);
 
+        _statistics = StatInfo {
+            _arrows.size(),
+            _lineSets.size(),
+            _boundingSpheres.size(),
+            _boundingBoxes.size(),
+            _voxelMeshes.size(),
+            _groundMeshes.size(),
+            _vegetations.size(),
+            _particleEmitters.size()
+        };
+
         if (_initialized == false) {
             _initialized = true;
 
@@ -1486,17 +1499,8 @@ namespace core {
         _wireframeEnabled = enabled;
     }
 
-    auto SceneInterfaceImpl::getStatistics() const -> StatInfo {
-        return StatInfo {
-            _arrows.size(),
-            _lineSets.size(),
-            _boundingSpheres.size(),
-            _boundingBoxes.size(),
-            _voxelMeshes.size(),
-            _groundMeshes.size(),
-            _vegetations.size(),
-            _particleEmitters.size()
-        };
+    auto SceneInterfaceImpl::getStatistics() const -> const StatInfo & {
+        return _statistics;
     }
 }
 

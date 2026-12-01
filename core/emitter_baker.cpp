@@ -19,8 +19,6 @@ namespace {
 }
 
 namespace {
-    using ShapeType = core::EmitterBaker::ShapeType;
-
     struct Graph {
         Graph(float absMin, float absMax, float maxSpread, float defaultValue);
         void setPointsFromString(const std::string &data);
@@ -41,16 +39,6 @@ namespace {
         float _maxVolume = 0.0f;
         float _maxValue = 0.0f;
     };
-    struct Shape {
-        ShapeType type = ShapeType::DISK;
-        bool fill = false;
-        math::vector3f args = {};
-        std::vector<math::vector3f> points;
-
-        float getMaxSize() const;
-        void generate(const math::vector3f &dir, std::size_t randomSeed, std::size_t amount);
-    };
-
     Graph::Graph(float absMin, float absMax, float maxSpread, float defaultValue) : _absMin(absMin), _absMax(absMax), _maxSpread(maxSpread), _defaultValue(defaultValue) {
         setPointsFromString({});
     }
@@ -132,11 +120,20 @@ namespace {
 }
 
 namespace {
+    struct Shape {
+        core::EmitterBaker::ShapeType type = core::EmitterBaker::ShapeType::DISK;
+        bool fill = false;
+        math::vector3f args = {};
+        std::vector<math::vector3f> points;
+
+        float getMaxSize() const;
+        void generate(const math::vector3f& dir, std::size_t randomSeed, std::size_t amount);
+    };
     float Shape::getMaxSize() const {
-        if (type == ShapeType::DISK) {
+        if (type == core::EmitterBaker::ShapeType::DISK) {
             return 2.0f * args.x;
         }
-        else if (type == ShapeType::BOX) {
+        else if (type == core::EmitterBaker::ShapeType::BOX) {
             return args.max();
         }
         
@@ -144,7 +141,7 @@ namespace {
     }
     void Shape::generate(const math::vector3f &dir, std::size_t randomSeed, std::size_t amount) {
         util::RandomSource rnd = util::RandomSource(randomSeed, RND_SHAPE_FILL);
-        if (type == ShapeType::DISK) {
+        if (type == core::EmitterBaker::ShapeType::DISK) {
             points.clear();
             const math::transform3f rotation = getDirRotation(dir);
 
@@ -161,7 +158,7 @@ namespace {
                 points.emplace_back(poff.transformed(rotation)); //
             }
         }
-        else if (type == ShapeType::BOX) {
+        else if (type == core::EmitterBaker::ShapeType::BOX) {
             points.clear();
 
             int dimIndexes[3];
@@ -248,8 +245,6 @@ namespace {
 }
 
 namespace core {
-    using ShapeDistribution = EmitterBaker::ShapeDistribution;
-
     class EmitterBakerImpl : public EmitterBaker {
     public:
         EmitterBakerImpl() {
@@ -301,7 +296,7 @@ namespace core {
         std::size_t _randomSeed = 0;
         util::RandomSource _shapeGetRandom;
 
-        ShapeDistribution _shapeDistribution = ShapeDistribution::RANDOM;
+        EmitterBaker::ShapeDistribution _shapeDistribution = EmitterBaker::ShapeDistribution::RANDOM;
         Shape _startShape = {ShapeType::DISK, false, {0.0f, 0.0f, 0.0f}};
         Shape _endShape = {ShapeType::DISK, false, {0.0f, 0.0f, 0.0f}};
         math::vector3f _endShapeOffset = {0, 10.0f, 0};

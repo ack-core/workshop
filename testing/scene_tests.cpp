@@ -11,6 +11,8 @@ namespace test {
             core::SceneInterface::BoundingSpherePtr sphere = api.scene->addBoundingSphere({0, 0, 0}, 1.0f, {1, 1, 1, 1});
             core::SceneInterface::BoundingBoxPtr box = api.scene->addBoundingBox({0, 0, 0}, {-1, -1, -1, 1, 1, 1}, {1, 1, 1, 1});
 
+            api.scene->updateAndDraw(0.0f);
+
             const core::SceneInterface::StatInfo stats = api.scene->getStatistics();
             EXPECT_EQ(stats.arrowsCount, 1);
             EXPECT_EQ(stats.lineSetsCount, 2);

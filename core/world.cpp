@@ -213,8 +213,8 @@ namespace core {
         
     private:
         std::weak_ptr<ObjectImpl> _objweak;
-        core::SceneInterface::GroundMeshPtr _mesh;
         std::vector<core::SceneInterface::VegetationPtr> _vegetation;
+        core::SceneInterface::GroundMeshPtr _mesh;
     };
 }
 

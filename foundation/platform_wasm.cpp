@@ -32,12 +32,13 @@ void fatal() {
 extern "C" {
     void js_dbg(const void *ptr0, const void *ptr1, const void *ptr2);
     void js_log(const std::uint16_t *ptr, int length);
-    double js_time();
     void js_exit(int code);
     void js_task(const void *ptr);
     void js_fetch(const void *ptr, int pathLen, bool suppressInfo, bool suppressErrors);
     void js_save(const void *path, int pathLen, const void *data, int dataLen, bool suppressInfo, bool suppressErrors);
     void js_editorMsg(const char *msg, int msglen, const char *data, int datalen);
+
+    double js_time();
 }
 
 // Missing part of runtime

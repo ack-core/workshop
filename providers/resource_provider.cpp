@@ -60,6 +60,8 @@ namespace {
 
     static_assert(sizeof(MeshAsyncContext::VTXMVOX) == 12, "");
     
+    // TODO: unify return values among read*
+
     const char *readTexture(TextureAsyncContext &ctx, const std::uint8_t *data, std::size_t len) {
         const char *error = "is not a valid png file";
         upng_t *upng = upng_new_from_bytes(data, (unsigned long)(len));

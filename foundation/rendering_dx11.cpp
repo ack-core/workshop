@@ -799,8 +799,8 @@ namespace foundation {
 
         const D3D11_VIEWPORT viewport = {0.0f, 0.0f, _frameConstants.rtBounds.x, _frameConstants.rtBounds.y, 0.0f, 1.0f};
         _context->RSSetViewports(1, &viewport);
-        setCullingRect({0.0f, 0.0f}, _frameConstants.rtBounds.xy);
         _context->UpdateSubresource(_frameConstantsBuffer.Get(), 0, nullptr, &_frameConstants, 0, 0);
+        setCullingRect({ 0.0f, 0.0f }, _frameConstants.rtBounds.xy);
 
         _isForTarget = true;
         pass(*this);
