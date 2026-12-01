@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#if __has_include("game.h")
+#if __has_include("game.h") && !defined(IS_EDITOR)
 #include "game.h"
 #elif defined(IS_EDITOR)
 #include "editor/editor_main_context.h"

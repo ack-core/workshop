@@ -26,15 +26,16 @@ onmessage = (msg) => {
                     throw "aborted";
                 },
                 js_dbg: (arg0, arg1, arg2) => { throw "dbg in bg" },
-                js_log: function(str, len) {
+                js_suppress: (infos, errors) => { throw "can't suppress output in background" },
+                js_log: function(str, len, error) {
                     const u16str = new Uint16Array(memory.buffer, str, len);
-                    console.log(String.fromCharCode(...u16str));
+                    (error ? console.error : console.log)(String.fromCharCode(...u16str));
                 },
                 js_time: () => performance.now(),
                 js_exit: (code) => { throw "can't exit from background" },
                 js_task: (task) => { throw "can't start task in background" },
-                js_fetch: (block, pathLen, suppressInfo, suppressErrors) => { throw "can't read files in background" },
-                js_save: (block, pathLen, data, dataLen, suppressInfo, suppressErrors) => { throw "can't write files in background" },
+                js_fetch: (block, pathLen) => { throw "can't read files in background" },
+                js_save: (block, pathLen, data, dataLen) => { throw "can't write files in background" },
                 js_editorMsg: (msg, msglen, data, datalen) => { throw "can't message to editor from background" },
                 js_canvas_width: () => { throw "can't access canvas from background" },
                 js_canvas_height: () => { throw "can't access canvas from background" },

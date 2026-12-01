@@ -111,7 +111,7 @@ namespace core {
             const float yaw = std::atan2(trfm.m31, trfm.m33);
             math::transform3f ctransform = math::transform3f({0, 1, 0}, -yaw).translated(translation);
             points.clear();
-            for (auto &point : _src) {
+            for (math::vector3f &point : _src) {
                 points.emplace_back(point.transformed(ctransform, true));
             }
             _transform = trfm;
@@ -308,15 +308,16 @@ namespace core {
             util::cleanupUnused(_obstaclesXZ);
             util::cleanupUnused(_constraints);
             std::erase_if(_constraints, [](const std::shared_ptr<DistanceConstraintImpl> &constraint) { return constraint->isExpired(); });
+
             _statistics = StatInfo {_circlesXZ.size(), _obstaclesXZ.size(), _constraints.size()};
 
-            for (auto &obj : _circlesXZ) {
+            for (std::shared_ptr<CircleXZImpl> &obj : _circlesXZ) {
                 if (obj->enabled && obj->movable) {
                     obj->update(dtSec, _gravity, _damping);
                 }
             }
 
-            for (auto &constraint : _constraints) {
+            for (std::shared_ptr<DistanceConstraintImpl> &constraint : _constraints) {
                 constraint->resolve();
             }
 
@@ -341,12 +342,12 @@ namespace core {
                 }
             }
 
-            for (auto &obj : _circlesXZ) {
+            for (std::shared_ptr<CircleXZImpl> &obj : _circlesXZ) {
                 if (obj->enabled) {
                     obj->updateVisual();
                 }
             }
-            for (auto &constraint : _constraints) {
+            for (std::shared_ptr<DistanceConstraintImpl> &constraint : _constraints) {
                 constraint->updateVisual();
             }
         }
@@ -358,11 +359,13 @@ namespace core {
         const foundation::PlatformInterfacePtr _platform;
         const core::SceneInterfacePtr _scene;
 
-        math::vector3f _gravity = {0.0f, 0.0f, 0.0f};
         float _damping = 0.0f;
+        math::vector3f _gravity = {0.0f, 0.0f, 0.0f};
+
         std::vector<std::shared_ptr<CircleXZImpl>> _circlesXZ;
         std::vector<std::shared_ptr<ObstaclePolygonXZImpl>> _obstaclesXZ;
         std::vector<std::shared_ptr<DistanceConstraintImpl>> _constraints;
+
         StatInfo _statistics;
     };
 }

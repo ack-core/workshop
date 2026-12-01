@@ -38,6 +38,7 @@ namespace {
 
     unsigned g_width = APP_WIDTH;
     unsigned g_height = APP_HEIGHT;
+
     RECT g_minWindowRect { 0, 0, LONG(APP_WIDTH), LONG(APP_HEIGHT) };
 
     char g_buffer[BUFFER_SIZE];
@@ -45,8 +46,8 @@ namespace {
 
     std::atomic<bool> g_killed{ false };
     std::weak_ptr<foundation::PlatformInterface> g_instance;
-    util::callback<void(float)> g_updateAndDraw;
 
+    util::callback<void(float)> g_updateAndDraw;
     foundation::EventHandlerToken g_tokenCounter = reinterpret_cast<foundation::EventHandlerToken>(0x100);
 
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const std::string &, const std::string &)>>> g_editorHandlers;
@@ -308,9 +309,9 @@ namespace foundation {
             }
 
         private:
-            std::string _path;
             ByteDataPtr _data;
             std::size_t _size;
+            std::string _path;
             util::callback<void(ByteDataPtr &&, std::size_t)> _completion;
         };
 
@@ -347,8 +348,8 @@ namespace foundation {
         private:
             std::string _path;
             std::vector<std::uint8_t> _data;
-            bool _result;
             util::callback<void(bool)> _completion;
+            bool _result;
         };
     }
 }
@@ -418,7 +419,11 @@ namespace foundation {
         return float(g_height);
     }
     float WindowsPlatform::getScreenScale() const {
+#if defined(IS_TESTS)
+        return 1.0f;
+#else
         return _screenScale;
+#endif
     }
 
     void *WindowsPlatform::attachNativeRenderingContext(void *context) {

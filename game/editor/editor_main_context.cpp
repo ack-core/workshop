@@ -40,7 +40,7 @@ namespace game {
                 _api.platform->logMsg("[Editor] msg = '%s' arg = '%s'", msg.data(), data.c_str());
                 const bool result = (this->*handler)(data);
                 if (!result) {
-                    _api.platform->logMsg("[Editor] msg skipped");
+                    _api.platform->logMsg("[Editor] msg passed on");
                 }
                 _api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
                 return result;
@@ -48,14 +48,19 @@ namespace game {
             return false;
         });
         
+        _api.scene->setPostFXEnabled(false);
         _axis = _api.scene->addLineSet();
-        _axis->setLine(0, {0, 0, 0}, {1000, 0, 0}, {1, 0, 0, 0.6});
-        _axis->setLine(1, {0, 0, 0}, {0, 1000, 0}, {0, 1, 0, 0.6});
-        _axis->setLine(2, {0, 0, 0}, {0, 0, 1000}, {0, 0, 1, 0.6});
-        _axis->setLine(3, {-10, 0, -10}, {10, 0, -10}, {0.3, 0.3, 0.3, 0.6});
-        _axis->setLine(4, {10, 0, -10}, {10, 0, 10}, {0.3, 0.3, 0.3, 0.6});
-        _axis->setLine(5, {10, 0, 10}, {-10, 0, 10}, {0.3, 0.3, 0.3, 0.6});
-        _axis->setLine(6, {-10, 0, 10}, {-10, 0, -10}, {0.3, 0.3, 0.3, 0.6});
+        // Long axis is split because SwiftShader drops lines having an end behind the camera
+        for (std::uint32_t i = 0; i < 20; i++) {
+            const float start = 50.0f * float(i), end = start + 50.0f;
+            _axis->setLine(3 * i + 0, {start, 0, 0}, {end, 0, 0}, {1, 0, 0, 0.6});
+            _axis->setLine(3 * i + 1, {0, start, 0}, {0, end, 0}, {0, 1, 0, 0.6});
+            _axis->setLine(3 * i + 2, {0, 0, start}, {0, 0, end}, {0, 0, 1, 0.6});
+        }
+        _axis->setLine(60, {-10, 0, -10}, {10, 0, -10}, {0.3, 0.3, 0.3, 0.6});
+        _axis->setLine(61, {10, 0, -10}, {10, 0, 10}, {0.3, 0.3, 0.3, 0.6});
+        _axis->setLine(62, {10, 0, 10}, {-10, 0, 10}, {0.3, 0.3, 0.3, 0.6});
+        _axis->setLine(63, {-10, 0, 10}, {-10, 0, -10}, {0.3, 0.3, 0.3, 0.6});
         
 //        _point = _api.scene->addOctahedron({10, 0, 0, 5}, {1, 1, 0, 1});
 //        _bsphere = _api.scene->addBoundingSphere({-10, 0, 0, 10}, {1, 0, 1, 1});

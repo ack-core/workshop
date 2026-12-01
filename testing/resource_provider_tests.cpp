@@ -52,7 +52,7 @@ namespace test {
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
             _info = api.resourceProvider->getTextureInfo(PATH);
-            _unknownInfo = api.resourceProvider->getTextureInfo("resource_provider_tests/missing");
+            _unknownInfo = api.resourceProvider->getTextureInfo("resource_provider_tests/missing_texture");
             api.resourceProvider->getOrLoadTexture(PATH, [this, provider = api.resourceProvider](const foundation::RenderTexturePtr &first) {
                 _first = first;
                 provider->removeTexture(PATH);
@@ -143,7 +143,7 @@ namespace test {
                 _first = &first;
                 provider->getOrLoadDescription(path, [this, provider](const util::Description &second) {
                     _second = &second;
-                    provider->getOrLoadDescription("resource_provider_tests/missing", [this](const util::Description &missing) {
+                    provider->getOrLoadDescription("resource_provider_tests/missing_description", [this](const util::Description &missing) {
                         _missingLoaded = true;
                         _missingEmpty = missing.empty();
                     });
@@ -229,7 +229,7 @@ namespace test {
                 _info = provider->getMeshInfo(PATH);
                 provider->getOrLoadVoxelMesh(PATH, [this, provider](const std::vector<foundation::RenderDataPtr> &second, const util::Description &) {
                     _second = second;
-                    provider->getOrLoadVoxelMesh("resource_provider_tests/missing", [this, provider](const std::vector<foundation::RenderDataPtr> &missing, const util::Description &) {
+                    provider->getOrLoadVoxelMesh("resource_provider_tests/missing_voxel_mesh", [this, provider](const std::vector<foundation::RenderDataPtr> &missing, const util::Description &) {
                         _missingLoaded = true;
                         _missingEmpty = missing.empty();
                         provider->removeMesh(PATH);
@@ -309,7 +309,7 @@ namespace test {
                 _texture = texture;
                 provider->getOrLoadEmitter(PATH, [this, provider](const util::Description &, const Texture &map, const Texture &) {
                     _cachedMap = map;
-                    provider->getOrLoadEmitter("resource_provider_tests/missing", [this, provider](const util::Description &desc, const Texture &map, const Texture &texture) {
+                    provider->getOrLoadEmitter("resource_provider_tests/missing_emitter", [this, provider](const util::Description &desc, const Texture &map, const Texture &texture) {
                         _missingLoaded = true;
                         _missingEmpty = desc.empty();
                         _missingMap = map;
@@ -361,6 +361,7 @@ namespace test {
             return std::make_unique<resource_provider_ground_loading_test>();
         }
         void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
             using Mesh = foundation::RenderDataPtr;
             using Texture = foundation::RenderTexturePtr;
             _info = api.resourceProvider->getGroundInfo(PATH);
@@ -375,7 +376,7 @@ namespace test {
                     _vgMapIndex = desc.vegetation[1].mapIndex;
                     _vgVoxels = desc.vegetation[1].voxmesh[0].first;
                 }
-                provider->getOrLoadGround("resource_provider_tests/missing", [this, provider](const Mesh &mesh, const Texture &texture, const resource::GroundMapDescription &) {
+                provider->getOrLoadGround("resource_provider_tests/missing_ground", [this, provider](const Mesh &mesh, const Texture &texture, const resource::GroundMapDescription &) {
                     _missingLoaded = true;
                     _missingMesh = mesh;
                     _missingTexture = texture;
@@ -391,7 +392,7 @@ namespace test {
             EXPECT_EQ(_info->sizeX, 2);
             EXPECT_EQ(_info->sizeY, 1);
             EXPECT_EQ(_info->sizeZ, 3);
-            EXPECT_EQ(api.resourceProvider->getGroundInfo("resource_provider_tests/missing"), nullptr);
+            EXPECT_EQ(api.resourceProvider->getGroundInfo("resource_provider_tests/missing_ground"), nullptr);
             EXPECT_NOT_EQ(_mesh, nullptr);
             EXPECT_EQ(_mesh->getVertexCount(), 4);
             EXPECT_NOT_EQ(_texture, nullptr);

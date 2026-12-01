@@ -219,7 +219,7 @@
             },
             updateResourcesList: async function() {
                 for (const func of listResFunctions) {
-                    await func().catch(e => console.warn(e.message));
+                    await func().catch(e => printError(e.message));
                 }
             },
             setWorkingDirectories: async function() {
@@ -344,7 +344,7 @@
                     handler();
                 } 
                 catch (error) {
-                    console.error(error.message);
+                    printError(error.message);
                 }
             },
             pointsToString: function(points) {
@@ -1114,7 +1114,7 @@
                     await writable.write(data);
                     await writable.close();
 
-                    console.log("[JS] Prefab saved as", fileHandle.name);
+                    print("[JS] Prefab saved as", fileHandle.name);
 
                     await utility.updateResourcesList();
                     await utility.hostUpdateResources(() => {
@@ -1123,7 +1123,7 @@
                 }
                 catch (err) {
                     if (err.name != "AbortError") {
-                        console.error("[JS] Error saving prefab:", err);
+                        printError("[JS] Error saving prefab:", err);
                     }
                 }
             }
@@ -1131,19 +1131,19 @@
 
         if (typeof uiEditor != 'undefined') {
             uiEditor["engine.nodeCreated"] = function(data) {
-                console.log("[JS] engine.nodeCreated", data);
+                print("[JS] engine.nodeCreated", data);
                 const [name, isPrefabStr] = data.split(' ');
                 const isPrefab = parseInt(isPrefabStr);
                 utility.addItemToNodeTree(name, isPrefab);
                 utility.setElementValue("inspect_node_name", name);
             }
             uiEditor["engine.nodeDeleted"] = function(data) {
-                console.log("[JS] engine.nodeDeleted", data);
+                print("[JS] engine.nodeDeleted", data);
                 utility.nodeTreeItem(utility.selectedNodeId()).remove();
                 uiBindings.spaceClick(null);
             }
             uiEditor["engine.nodeSelected"] = function(data) {
-                console.log("[JS] engine.nodeSelected", data);
+                print("[JS] engine.nodeSelected", data);
                 const [name, panel, arg0] = data.split(' ');
 
                 uiInspectMappingEdit[uiInspectType].forEach(item => {
@@ -1160,7 +1160,7 @@
                 utility.setElementValue("inspect_node_name", name);
             }
             uiEditor["engine.nodeRenamed"] = function(data) {
-                console.log(data);
+                print(data);
                 var [success, old, nv] = data.split(' ');
                 if (success == "ok") {
                     const item = utility.nodeTreeItem(old);
@@ -1182,11 +1182,11 @@
                 });
             }
             uiEditor["engine.insertNode"] = function(data) {
-                console.log("[JS] engine.insertNode", data);
+                print("[JS] engine.insertNode", data);
                 utility.insertItemToNodeTree(data);
             }
             uiEditor["engine.saved"] = async function(data) {
-                console.log("[JS] engine.saved", data);
+                print("[JS] engine.saved", data);
                 utility.hostUpdateResources(() => {
                     uiEditor.sendMsg("editor.reloadResources", data);
                 });
@@ -1203,7 +1203,7 @@
                 utility.showSection("processing_popup", false);
             }
             uiEditor["engine.failmsg"] = function(data) {
-                console.log(data);
+                printError(data);
                 const message = document.getElementById("editor_message");
                 message.textContent = data;
                 message.hidden = false;

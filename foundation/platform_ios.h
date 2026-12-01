@@ -60,9 +60,9 @@ namespace foundation {
         std::mutex _logMutex;
         std::atomic<bool> _suppressInfo{false};
         std::atomic<bool> _suppressErrors{false};
-        std::chrono::steady_clock::time_point _startTime;
         std::string _executableDirectoryPath;
         std::string _documentsPath;
+        std::chrono::steady_clock::time_point _startTime;
         float _screenScale;
     };
 }

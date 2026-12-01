@@ -21,8 +21,8 @@ namespace foundation {
         void apply(const ComPtr<ID3D11DeviceContext1> &context) const;
         void updateConstants(const ComPtr<ID3D11DeviceContext1> &context, const void *constants) const;
 
-        std::vector<D3D11_INPUT_ELEMENT_DESC> elements;
         const ComPtr<ID3DBlob> vsBinary;
+        std::vector<D3D11_INPUT_ELEMENT_DESC> elements;
         std::unordered_map<std::uint32_t, ComPtr<ID3D11InputLayout>> inputLayouts; // by per-instance step rate
 
     private:

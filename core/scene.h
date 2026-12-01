@@ -223,9 +223,13 @@ namespace core {
         //
         virtual void setWireframeEnabled(bool enabled) = 0;
 
-        // Returns counters usable in statistics and testing. Released objects are counted until next updateAndDraw
+        // Enable the final fullscreen pass (3x3 blur). Enabled by default
         //
-        virtual auto getStatistics() const -> StatInfo = 0;
+        virtual void setPostFXEnabled(bool enabled) = 0;
+
+        // Returns counters usable in statistics and testing. Updated in updateAndDraw
+        //
+        virtual auto getStatistics() const -> const StatInfo & = 0;
 
     public:
         virtual ~SceneInterface() = default;

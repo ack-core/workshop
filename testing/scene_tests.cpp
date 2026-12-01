@@ -11,6 +11,8 @@ namespace test {
             core::SceneInterface::BoundingSpherePtr sphere = api.scene->addBoundingSphere({0, 0, 0}, 1.0f, {1, 1, 1, 1});
             core::SceneInterface::BoundingBoxPtr box = api.scene->addBoundingBox({0, 0, 0}, {-1, -1, -1, 1, 1, 1}, {1, 1, 1, 1});
 
+            api.scene->updateAndDraw(0.0f);
+
             const core::SceneInterface::StatInfo stats = api.scene->getStatistics();
             EXPECT_EQ(stats.arrowsCount, 1);
             EXPECT_EQ(stats.lineSetsCount, 2);
@@ -753,6 +755,27 @@ namespace test {
     private:
         core::SceneInterfacePtr _scene;
     };
+
+    class scene_post_fx_disabled_test : public scene_ao_disabled_test {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_post_fx_disabled_test>();
+        }
+        ~scene_post_fx_disabled_test() override {
+            _scene->setPostFXEnabled(true);
+        }
+        void init(const API &api) override {
+            _scene = api.scene;
+            _scene->setPostFXEnabled(false);
+            scene_ao_disabled_test::init(api);
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        core::SceneInterfacePtr _scene;
+    };
 }
 
 namespace test {
@@ -889,6 +912,7 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_ground_mesh_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_ao_enabled_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_ao_disabled_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_post_fx_disabled_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_vegetation_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_vegetation_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_lines_drawing_disabled_test);

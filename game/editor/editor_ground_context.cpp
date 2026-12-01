@@ -16,9 +16,11 @@ namespace game {
         }
         else {
             resourcePath = path;
-            api.resources->getOrLoadGround(path.c_str(), [this, &api](const foundation::RenderDataPtr &msh, const foundation::RenderTexturePtr &t, const resource::GroundMapDescription &desc) {
-                mesh = api.scene->addGroundMesh(msh, t);
-                api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
+            api.resources->getOrLoadGround(path.c_str(), [this, weak = weak_from_this(), &api](const foundation::RenderDataPtr &msh, const foundation::RenderTexturePtr &t, const resource::GroundMapDescription &desc) {
+                if (auto self = weak.lock()) {
+                    mesh = api.scene->addGroundMesh(msh, t);
+                    api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
+                }
             });
         }
     }
@@ -42,7 +44,7 @@ namespace game {
                 if ((this->*handler)(data)) {
                     return true;
                 }
-                _api.platform->logMsg("[GROUND] msg skipped");
+                _api.platform->logMsg("[GROUND] msg passed on");
             }
             return false;
         });

@@ -1,5 +1,17 @@
+function makeOutput(suppressInfos, suppressErrors) {
+    return {
+        print: suppressInfos ? () => {} : console.log,
+        printError: suppressErrors ? () => {} : console.error
+    };
+}
+
+var output = makeOutput(false, false);
+
 function print(...a) {
-    console.log(...a);
+    output.print(...a);
+}
+function printError(...a) {
+    output.printError(...a);
 }
 
 /*
@@ -26,7 +38,7 @@ else {
 */
 
 if (!crossOriginIsolated) {
-    print("[PLATFORM] Page is not cross-origin isolated");
+    printError("[PLATFORM] Page is not cross-origin isolated");
 }
 
 const WASM_BINARY = document.currentScript.getAttribute('binary');
@@ -173,9 +185,12 @@ const imports = {
         expf: Math.exp,
         pow: Math.pow,
         js_dbg: (arg0, arg1, arg2) => console.log("!!!> " + arg0 + " | " + arg1 + " | " + arg2),
-        js_log: function(str, len) {
+        js_suppress: function(infos, errors) {
+            output = makeOutput(infos, errors);
+        },
+        js_log: function(str, len, error) {
             const u16str = new Uint16Array(memory.buffer, str, len);
-            print(String.fromCharCode(...u16str));
+            (error ? printError : print)(String.fromCharCode(...u16str));
         },
         js_time: () => performance.now(),
         js_exit: function(code) {
@@ -184,7 +199,8 @@ const imports = {
         js_task: function(task) {
             worker.postMessage({type: EventType.BTASK, task: task});
         },
-        js_fetch: function(block, pathLen, suppressInfo, suppressErrors) {
+        js_fetch: function(block, pathLen) {
+            const { print, printError } = output;
             const u16path = new Uint16Array(memory.buffer, block, pathLen);
             const path = String.fromCharCode(...u16path);
 
@@ -197,21 +213,18 @@ const imports = {
                 const data = instance.exports.malloc(buffer.byteLength);
                 const u8data = new Uint8Array(memory.buffer, data, buffer.byteLength);
                 u8data.set(new Uint8Array(buffer));
-                if (!suppressInfo) {
-                    print("[WASM] " + path + " loaded successfully " + buffer.byteLength);
-                }
+                print("[WASM] " + path + " loaded successfully " + buffer.byteLength);
                 return [data, buffer.byteLength];
             }, error => {
-                if (!suppressErrors) {
-                    print("[WASM] " + path + " loading failed with " + error);
-                }
+                printError("[WASM] " + path + " loading failed with " + error);
                 return [0, 0];
             })
             .then(([data, length]) => {
                 instance.exports.fileLoaded(block, pathLen, data, length);
             });
         },
-        js_save: function(block, pathLen, data, dataLen, suppressInfo, suppressErrors) {
+        js_save: function(block, pathLen, data, dataLen) {
+            const { print, printError } = output;
             const u16path = new Uint16Array(memory.buffer, block, pathLen);
             const path = String.fromCharCode(...u16path);
             
@@ -229,9 +242,7 @@ const imports = {
                                 await writable.write(u8data);
                                 await writable.truncate(dataLen);
                                 await writable.close();
-                                if (!suppressInfo) {
-                                    print("[WASM] " + path + " saved successfully");
-                                }
+                                print("[WASM] " + path + " saved successfully");
                                 instance.exports.fileSaved(block, pathLen, true);
                                 instance.exports.free(data);
                             }
@@ -246,9 +257,7 @@ const imports = {
                     }
                 })
                 .catch(error => {
-                    if (!suppressErrors) {
-                        print("[WASM] " + path + " saving failed with " + error);
-                    }
+                    printError("[WASM] " + path + " saving failed with " + error);
                     instance.exports.fileSaved(block, pathLen, false);
                 });
             }
@@ -312,18 +321,18 @@ const imports = {
                         return glShaderIDCounter++;
                     }
                     else if (!suppressErrors) {
-                        print("[WebGL link] " + glcontext.getProgramInfoLog(program));
-                        print(vsstr + "-----\n" + fsstr);
+                        printError("[WebGL link] " + glcontext.getProgramInfoLog(program));
+                        printError(vsstr + "-----\n" + fsstr);
                     }
                 }
                 else if (!suppressErrors) {
-                    print("[WebGL fs] " + glcontext.getShaderInfoLog(fshader));
-                    print(fsstr);
+                    printError("[WebGL fs] " + glcontext.getShaderInfoLog(fshader));
+                    printError(fsstr);
                 }
             }
             else if (!suppressErrors) {
-                print("[WebGL vs] " + glcontext.getShaderInfoLog(vshader));
-                print(vsstr);
+                printError("[WebGL vs] " + glcontext.getShaderInfoLog(vshader));
+                printError(vsstr);
             }
 
             glcontext.deleteShader(vshader);
@@ -433,7 +442,7 @@ const imports = {
                 result.attachments[i] = glcontext.COLOR_ATTACHMENT0 + i;
             }
             if (glcontext.checkFramebufferStatus(glcontext.FRAMEBUFFER) != glcontext.FRAMEBUFFER_COMPLETE) {
-                print("[WebGL] Framebuffer is not complete");
+                printError("[WebGL] Framebuffer is not complete");
                 return 0;
             }
 
@@ -644,17 +653,15 @@ function recreateDefaultFBO() {
 
 worker.onmessage = (msg) => {
     if (msg.data.type == EventType.READY) {
-        print("[PLATFORM] Background Thread started");
-
         canvas.width = targetWidth;
         canvas.height = targetHeight;
         
         if (glcontext.getParameter(glcontext.MAX_COLOR_ATTACHMENTS) < 4) {
-            print("[WebGL] Max fb attachment count is too low");
+            printError("[WebGL] Max fb attachment count is too low");
             throw new Error;
         }
         if (glcontext.getExtension("EXT_color_buffer_float") == null) {
-            print("[WebGL] Float textures aren't supported");
+            printError("[WebGL] Float textures aren't supported");
             throw new Error;
         }
 

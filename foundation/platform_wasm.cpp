@@ -31,13 +31,15 @@ void fatal() {
 // Imported from js
 extern "C" {
     void js_dbg(const void *ptr0, const void *ptr1, const void *ptr2);
-    void js_log(const std::uint16_t *ptr, int length);
-    double js_time();
+    void js_suppress(bool infos, bool errors);
+    void js_log(const std::uint16_t *ptr, int length, bool error);
     void js_exit(int code);
     void js_task(const void *ptr);
-    void js_fetch(const void *ptr, int pathLen, bool suppressInfo, bool suppressErrors);
-    void js_save(const void *path, int pathLen, const void *data, int dataLen, bool suppressInfo, bool suppressErrors);
+    void js_fetch(const void *ptr, int pathLen);
+    void js_save(const void *path, int pathLen, const void *data, int dataLen);
     void js_editorMsg(const char *msg, int msglen, const char *data, int datalen);
+
+    double js_time();
 }
 
 // Missing part of runtime
@@ -164,7 +166,10 @@ namespace {
 
 namespace foundation {
     WASMPlatform::WASMPlatform() : _dataPath("data/"), _startTime(js_time()) {
-        
+#if defined(IS_EDITOR)
+        _suppressInfo = true;
+        js_suppress(true, false);
+#endif
     }
     WASMPlatform::~WASMPlatform() {
         
@@ -196,7 +201,7 @@ namespace foundation {
         cbtype *cb = reinterpret_cast<cbtype *>(block);
         new (cb) cbtype(std::move(completion));
         
-        js_fetch(path, len, _suppressInfo, _suppressErrors);
+        js_fetch(path, len);
 
     }
     void WASMPlatform::saveFile(const char *filePath, const std::uint8_t *data, std::size_t size, util::callback<void(bool)> &&completion) {
@@ -222,7 +227,7 @@ namespace foundation {
         cbtype *cb = reinterpret_cast<cbtype *>(block);
         new (cb) cbtype(std::move(completion));
         
-        js_save(path, pathLen, fileData, size, _suppressInfo, _suppressErrors);
+        js_save(path, pathLen, fileData, size);
     }
     
     float WASMPlatform::getScreenWidth() const {
@@ -232,7 +237,11 @@ namespace foundation {
         return g_height;
     }
     float WASMPlatform::getScreenScale() const {
+#if defined(IS_TESTS)
+        return 1.0f;
+#else
         return g_pixelRatio * 96.0f / REFERENCE_DENSITY;
+#endif
     }
     
     void *WASMPlatform::attachNativeRenderingContext(void *context) {
@@ -342,6 +351,7 @@ namespace foundation {
     
     void WASMPlatform::setLoop(util::callback<void(float)> &&updateAndDraw) {
         g_updateAndDraw = std::move(updateAndDraw);
+        sendEditorMsg("engine.refresh", "4");
     }
     
     void WASMPlatform::exit(int returnCode) {
@@ -356,6 +366,7 @@ namespace foundation {
     void WASMPlatform::setSuppressOutput(bool info, bool errors) {
         _suppressInfo = info;
         _suppressErrors = errors;
+        js_suppress(info, errors);
     }
     void WASMPlatform::logMsg(const char *fmt, ...) {
         if (_suppressInfo) {
@@ -450,7 +461,7 @@ namespace foundation {
         const std::unique_ptr<std::uint16_t[]> logBuffer = std::make_unique<std::uint16_t[]>(capacity);
         const std::size_t prefix = util::strstream::mstoa(logBuffer.get(), std::uint64_t(js_time() - _startTime));
         const std::size_t length = prefix + msgFormat(logBuffer.get() + prefix, fmt, arglist);
-        js_log(logBuffer.get(), length - 1); // without null-terminator
+        js_log(logBuffer.get(), length - 1, error); // without null-terminator
     }
 }
 

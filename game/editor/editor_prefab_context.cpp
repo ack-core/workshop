@@ -46,7 +46,7 @@ namespace game {
                 if ((this->*handler)(data)) {
                     return true;
                 }
-                _api.platform->logMsg("[PREFAB] msg skipped");
+                _api.platform->logMsg("[PREFAB] msg passed on");
             }
             return false;
         });
