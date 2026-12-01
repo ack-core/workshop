@@ -118,9 +118,10 @@ namespace core {
         // Set camera
         // @position    - camera position
         // @sceneCenter - point camera looks at
-        // @shift       - (x, y) moves perspective center on screen, in world units at sceneCenter depth; z moves camera forward
+        // @perspectiveShift - moves perspective center on screen, in world units at sceneCenter depth
+        // @cameraShift      - moves camera in its own space: x - left, y - down, z - forward
         //
-        virtual void setCameraLookAt(const math::vector3f &position, const math::vector3f &sceneCenter, const math::vector3f &shift = {0, 0, 0}) = 0;
+        virtual void setCameraLookAt(const math::vector3f &position, const math::vector3f &sceneCenter, const math::vector2f &perspectiveShift = {0, 0}, const math::vector3f &cameraShift = {0, 0, 0}) = 0;
 
         // Set directional light and fog
         // @dark         - unlit color, half of it is removable by AO
