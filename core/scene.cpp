@@ -703,7 +703,7 @@ namespace core {
         );
         ~SceneInterfaceImpl() override;
         
-        void setCameraLookAt(const math::vector3f &position, const math::vector3f &sceneCenter, const math::vector3f &shift = {0, 0, 0}) override;
+        void setCameraLookAt(const math::vector3f &position, const math::vector3f &sceneCenter, const math::vector2f &perspectiveShift = {0, 0}, const math::vector3f &cameraShift = {0, 0, 0}) override;
         void setEnvironment(const math::color &dark, const math::vector3f &sunDirection, const math::color &sunColor, const math::vector3f &fogCenter, const math::color &fogColor, const math::vector2f &fogRadius) override;
         
         auto addArrows() -> ArrowsPtr override;
@@ -1174,7 +1174,7 @@ namespace core {
         _platform->removeEventHandler(_resizeToken);
     }
     
-    void SceneInterfaceImpl::setCameraLookAt(const math::vector3f &position, const math::vector3f &sceneCenter, const math::vector3f &shift) {
+    void SceneInterfaceImpl::setCameraLookAt(const math::vector3f &position, const math::vector3f &sceneCenter, const math::vector2f &perspectiveShift, const math::vector3f &cameraShift) {
         _camera.position = position;
         _camera.target = sceneCenter;
         
@@ -1189,12 +1189,12 @@ namespace core {
 
         const float fovY = 50.0f / 180.0f * MATH_PI;
         const float yS = 1.0f / std::tan(0.5f * fovY);
-        const float depth = (sceneCenter - position).length() - shift.z;
+        const float depth = (sceneCenter - position).length() - cameraShift.z;
 
-        const math::transform3f viewMatrix = math::transform3f::lookAtRH(position, sceneCenter, _camera.up) * math::transform3f::identity().translated({0, 0, shift.z});
-        const math::transform3f lensShift = math::transform3f::identity().translated({shift.x * yS / (aspect * depth), shift.y * yS / depth, 0});
+        const math::transform3f viewMatrix = math::transform3f::lookAtRH(position, sceneCenter, _camera.up) * math::transform3f::identity().translated(cameraShift);
+        const math::transform3f lensShift = math::transform3f::identity().translated({perspectiveShift.x * yS / (aspect * depth), perspectiveShift.y * yS / depth, 0});
 
-        _camera.position = position + _camera.forward * shift.z;
+        _camera.position = position - _camera.right * cameraShift.x - _camera.up * cameraShift.y + _camera.forward * cameraShift.z;
         _camera.plmVPMatrix = viewMatrix * math::transform3f::platformPerspectiveFovRH(fovY, aspect, 0.1f, 10000.0f) * lensShift;
         _camera.stdVPMatrix = viewMatrix * math::transform3f::perspectiveFovRH(fovY, aspect, 0.1f, 10000.0f) * lensShift;
         _camera.invVPMatrix = _camera.stdVPMatrix.inverted();
