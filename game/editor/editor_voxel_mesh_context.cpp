@@ -50,7 +50,7 @@ namespace game {
                 if ((this->*handler)(data)) {
                     return true;
                 }
-                _api.platform->logMsg("[VOXEL MESH] msg skipped");
+                _api.platform->logMsg("[VOXEL MESH] msg passed on");
             }
             return false;
         });

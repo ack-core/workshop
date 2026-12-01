@@ -40,7 +40,7 @@ namespace game {
                 _api.platform->logMsg("[Editor] msg = '%s' arg = '%s'", msg.data(), data.c_str());
                 const bool result = (this->*handler)(data);
                 if (!result) {
-                    _api.platform->logMsg("[Editor] msg skipped");
+                    _api.platform->logMsg("[Editor] msg passed on");
                 }
                 _api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
                 return result;

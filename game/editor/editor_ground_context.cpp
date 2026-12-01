@@ -44,7 +44,7 @@ namespace game {
                 if ((this->*handler)(data)) {
                     return true;
                 }
-                _api.platform->logMsg("[GROUND] msg skipped");
+                _api.platform->logMsg("[GROUND] msg passed on");
             }
             return false;
         });

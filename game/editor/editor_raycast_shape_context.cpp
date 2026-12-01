@@ -105,7 +105,7 @@ namespace game {
                 if ((this->*handler)(data)) {
                     return true;
                 }
-                _api.platform->logMsg("[RAYCAST SHAPE] msg skipped");
+                _api.platform->logMsg("[RAYCAST SHAPE] msg passed on");
             }
             return false;
         });
