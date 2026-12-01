@@ -295,6 +295,35 @@ namespace test {
         EXPECT_EQ(untransformed.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
         return true;
     }
+
+    bool raycast_statistics_test(const API &api) {
+        api.raycast->update(0.0f);
+        const core::RaycastInterface::StatInfo initial = api.raycast->getStatistics();
+        {
+            util::Description spheresDesc;
+            spheresDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::SPHERES));
+            spheresDesc.setVector3f("points", math::vector3f(120.0f, 0.0f, 5.0f));
+            spheresDesc.setNumber("radiuses", 1.0);
+            const core::RaycastInterface::ShapePtr sphere0 = api.raycast->addShape(spheresDesc, 61);
+            const core::RaycastInterface::ShapePtr sphere1 = api.raycast->addShape(spheresDesc, 62);
+
+            util::Description boxesDesc;
+            boxesDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::BOXES));
+            boxesDesc.setVector3f("points", math::vector3f(120.0f, 10.0f, 5.0f));
+            boxesDesc.setVector3f("sizes", math::vector3f(1.0f, 1.0f, 1.0f));
+            const core::RaycastInterface::ShapePtr box = api.raycast->addShape(boxesDesc, 63);
+
+            const core::RaycastInterface::StatInfo stats = api.raycast->getStatistics();
+            EXPECT_EQ(stats.spheresShapesCount, initial.spheresShapesCount + 2);
+            EXPECT_EQ(stats.boxesShapesCount, initial.boxesShapesCount + 1);
+        }
+        api.raycast->update(0.0f);
+
+        const core::RaycastInterface::StatInfo after = api.raycast->getStatistics();
+        EXPECT_EQ(after.spheresShapesCount, initial.spheresShapesCount);
+        EXPECT_EQ(after.boxesShapesCount, initial.boxesShapesCount);
+        return true;
+    }
 }
 
 namespace test {
@@ -309,5 +338,6 @@ namespace test {
         REGISTER_UNIT_TEST(raycast_start_inside_sphere_test);
         REGISTER_UNIT_TEST(raycast_start_inside_box_test);
         REGISTER_UNIT_TEST(raycast_transformed_spheres_test);
+        REGISTER_UNIT_TEST(raycast_statistics_test);
     }
 }

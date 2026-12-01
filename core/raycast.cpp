@@ -23,10 +23,11 @@ namespace core {
     public:
         const std::uint64_t uniqueId;
         std::uint64_t mask;
+        const RaycastInterface::ShapeType type;
         bool enabled = true;
-        
+
     public:
-        BaseShapeImpl(std::uint64_t id, std::uint64_t m) : uniqueId(id), mask(m) {}
+        BaseShapeImpl(std::uint64_t id, std::uint64_t m, RaycastInterface::ShapeType t) : uniqueId(id), mask(m), type(t) {}
         ~BaseShapeImpl() override {}
         
         void setMask(std::uint64_t value) override {
@@ -46,7 +47,7 @@ namespace core {
     class SphereShapeImpl : public BaseShapeImpl {
     public:
         SphereShapeImpl(const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<double> &radiuses, std::uint64_t id, std::uint64_t m)
-        : BaseShapeImpl(id, m)
+        : BaseShapeImpl(id, m, RaycastInterface::ShapeType::SPHERES)
         {
             for (std::size_t i = 0; i < points.size(); i++) {
                 Sphere &element = _spheres.emplace_back(Sphere {});
@@ -112,7 +113,7 @@ namespace core {
     class BoxShapeImpl : public BaseShapeImpl {
     public:
         BoxShapeImpl(const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<math::vector3f> &sizes, std::uint64_t id, std::uint64_t m)
-        : BaseShapeImpl(id, m)
+        : BaseShapeImpl(id, m, RaycastInterface::ShapeType::BOXES)
         {
             for (std::size_t i = 0; i < points.size(); i++) {
                 Box &element = _boxes.emplace_back(Box {});
@@ -240,10 +241,12 @@ namespace core {
             if (shapeType == core::RaycastInterface::ShapeType::SPHERES) {
                 const std::vector<double> radiuses = desc.getNumbers("radiuses");
                 result = _shapes.emplace_back(std::make_shared<SphereShapeImpl>(_scene, points, radiuses, uniqueId, mask));
+                _stats.spheresShapesCount++;
             }
             else if (shapeType == core::RaycastInterface::ShapeType::BOXES) {
                 const std::vector<math::vector3f> sizes = desc.getVector3fs("sizes");
                 result = _shapes.emplace_back(std::make_shared<BoxShapeImpl>(_scene, points, sizes, uniqueId, mask));
+                _stats.boxesShapesCount++;
             }
             else {
                 _platform->logError("[RaycastInterfaceImpl::addShape] Unknown raycast shape type");
@@ -263,14 +266,25 @@ namespace core {
             }
             return result;
         }
-        void update(float dtSec) override {
-            util::cleanupUnused(_shapes);
+        auto getStatistics() const -> const StatInfo & override {
+            return _stats;
         }
-        
+        void update(float dtSec) override {
+            util::cleanupUnused(_shapes, [this](std::shared_ptr<BaseShapeImpl> &shape) {
+                if (shape->type == ShapeType::SPHERES) {
+                    _stats.spheresShapesCount--;
+                }
+                else {
+                    _stats.boxesShapesCount--;
+                }
+            });
+        }
+
     private:
         const foundation::PlatformInterfacePtr _platform;
         const core::SceneInterfacePtr _scene;
-        
+
+        StatInfo _stats;
         std::vector<std::shared_ptr<BaseShapeImpl>> _shapes;
     };
 }
