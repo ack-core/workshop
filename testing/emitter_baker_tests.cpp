@@ -566,7 +566,7 @@ namespace test {
             desc.setBool("endShapeFill", true);
             desc.setVector3f("endShapeArgs", math::vector3f(4.0f, 0.0f, 0.0f));
             desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
-            desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
+            desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::RANDOM));
             desc.setInteger("particleOrientation", 1);
             desc.setString("emissionGraphData", "0 1 0");
             desc.setString("widthGraphData", "0 0.4 0");
@@ -586,9 +586,9 @@ namespace test {
                 particles->setTimings(1.5f, 0.0f, {});
             }
 
-            _particles[0]->setTransform(math::transform3f({0.0f, 0.0f, 1.0f}, -0.5f).translated({-9.0f, 1.0f, 0.0f}));
+            _particles[0]->setTransform(math::transform3f({0.0f, 0.0f, 1.0f}, -0.5f).translated({-6.0f, 1.0f, 0.0f}));
             _particles[1]->setEnabled(false);
-            _particles[2]->setPosition({7.0f, 0.0f, 0.0f});
+            _particles[2]->setPosition({6.0f, 0.0f, 0.0f});
         }
         void updateAndDraw(const API &api) override {}
         std::uint8_t getThreshold() const override {
