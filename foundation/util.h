@@ -533,7 +533,8 @@ namespace util {
                 ++index;
             }
         }
-    }}
+    }
+}
 
 // TODO: easings and bumps to core namespace
 namespace util {
