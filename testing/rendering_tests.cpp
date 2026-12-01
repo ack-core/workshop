@@ -1960,6 +1960,85 @@ namespace test {
 }
 
 namespace test {
+    class rendering_multiple_texture_slots_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_multiple_texture_slots_test>();
+        }
+        void init(const API &api) override {
+            // Two half-screen quads sampling three 2x1 textures at u = 0.375: NEAREST gives the left texel, LINEAR gives 3/4 left + 1/4 right
+            // Output channels are taken from different slots: r from slot 0, g from slot 1, b from slot 2
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 1.0][1.0, 1.0][0.0, -1.0][1.0, -1.0]
+                }
+                const {
+                    offset : float4
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, 0.5, 1.0);
+                }
+                fssrc {
+                    float2 uv = float2(0.375, 0.5);
+                    output_color[0] = float4(_tex2d(0, uv).r, _tex2d(1, uv).g, _tex2d(2, uv).b, 1.0);
+                }
+            )";
+            const std::uint32_t red[] = { 0xff0000ff, 0xff000000 };
+            const std::uint32_t green[] = { 0xff000000, 0xff00ff00 };
+            const std::uint32_t blue[] = { 0xffff0000, 0xff000000 };
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+            _red = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 2, 1, { red });
+            _green = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 2, 1, { green });
+            _blue = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 2, 1, { blue });
+        }
+        void updateAndDraw(const API &api) override {
+            const math::vector4f left = { -1.0f, 0.0f, 0.0f, 0.0f };
+            const math::vector4f right = { 0.0f, 0.0f, 0.0f, 0.0f };
+            const std::vector<std::pair<foundation::RenderTexturePtr, foundation::SamplerType>> textures = {
+                { _red, foundation::SamplerType::LINEAR },
+                { _green, foundation::SamplerType::NEAREST },
+                { _blue, foundation::SamplerType::LINEAR },
+            };
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&left);
+                rendering.applyTextures({
+                    { _red, foundation::SamplerType::NEAREST },
+                    { _green, foundation::SamplerType::LINEAR },
+                    { _blue, foundation::SamplerType::NEAREST },
+                });
+                rendering.draw(1);
+                rendering.applyShaderConstants(&right);
+                rendering.applyTextures(textures);
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+
+            const std::uint8_t *l = frame + (foundation::TESTING_RENDER_HEIGHT / 2 * foundation::TESTING_RENDER_WIDTH + foundation::TESTING_RENDER_WIDTH / 4) * 4;
+            const std::uint8_t *r = frame + (foundation::TESTING_RENDER_HEIGHT / 2 * foundation::TESTING_RENDER_WIDTH + foundation::TESTING_RENDER_WIDTH * 3 / 4) * 4;
+            auto isLinear = [](std::uint8_t v, int expected) { return std::abs(int(v) - expected) <= 3; };
+
+            EXPECT_EQ(l[0], 255);               // initializer_list, slot 0 NEAREST
+            EXPECT_TRUE(isLinear(l[1], 64));    // initializer_list, slot 1 LINEAR
+            EXPECT_EQ(l[2], 255);               // initializer_list, slot 2 NEAREST
+            EXPECT_TRUE(isLinear(r[0], 191));   // vector, slot 0 LINEAR
+            EXPECT_EQ(r[1], 0);                 // vector, slot 1 NEAREST
+            EXPECT_TRUE(isLinear(r[2], 191));   // vector, slot 2 LINEAR
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _red;
+        foundation::RenderTexturePtr _green;
+        foundation::RenderTexturePtr _blue;
+    };
+}
+
+namespace test {
     class rendering_frame_constants_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -2187,6 +2266,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_multiple_render_targets_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_texture_formats_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_mipmapped_texture_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_multiple_texture_slots_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_frame_constants_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_culling_rect_test);
 #ifndef PLATFORM_WASM
