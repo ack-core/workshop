@@ -65,6 +65,79 @@ function standInFileSystem(rootUrl) {
     };
 }
 
+const REFS_PATH = 'testing/resources/editor_screenshot/';
+const REFS_DIR = path.join(__dirname, '..', REFS_PATH);
+const PIXEL_THRESHOLD = 16;
+const DIFFERENT_PIXELS_MAX = 16;
+
+function countDifferentPixels(page, refName, frameName) {
+    return page.evaluate(async ([urls, threshold]) => {
+        const [a, b] = await Promise.all(urls.map(async url => {
+            const bitmap = await createImageBitmap(await fetch(url, { cache: 'no-store' }).then(r => r.blob()));
+            const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+            context.drawImage(bitmap, 0, 0);
+            return context.getImageData(0, 0, bitmap.width, bitmap.height);
+        }));
+        if (a.width != b.width || a.height != b.height) {
+            return Infinity;
+        }
+        // Renderers can place a line 1px aside, so similar color is searched among the neighbors
+        const hasSimilar = (src, dst, x, y) => {
+            const at = (image, px, py, c) => image.data[(py * image.width + px) * 4 + c];
+            for (let py = Math.max(y - 1, 0); py <= Math.min(y + 1, dst.height - 1); py++) {
+                for (let px = Math.max(x - 1, 0); px <= Math.min(x + 1, dst.width - 1); px++) {
+                    if ([0, 1, 2].every(c => Math.abs(at(src, x, y, c) - at(dst, px, py, c)) <= threshold)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        let result = 0;
+        for (let y = 0; y < a.height; y++) {
+            for (let x = 0; x < a.width; x++) {
+                const i = (y * a.width + x) * 4;
+                if ([0, 1, 2].some(c => Math.abs(a.data[i + c] - b.data[i + c]) > threshold)) {
+                    result += !hasSimilar(a, b, x, y) || !hasSimilar(b, a, x, y);
+                }
+            }
+        }
+        return result;
+    }, [[refName, frameName].map(name => ROOT_URL + REFS_PATH + name), PIXEL_THRESHOLD]);
+}
+
+// Scene without UI is compared with '<name>_ref.png', mismatched frame is saved as '<name>_fail.png'
+async function checkScreenshot(page, name) {
+    await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) {
+            const stat = testing_scene_stat();
+            uiEditor['engine.refresh']();
+            while (testing_scene_stat() == stat) {
+                await new Promise(requestAnimationFrame);
+            }
+        }
+    });
+
+    const refName = name + '_ref.png';
+    const failName = name + '_fail.png';
+    const hasRef = fs.existsSync(path.join(REFS_DIR, refName));
+    const framePath = path.join(REFS_DIR, hasRef ? failName : refName);
+    await page.locator('#render_target').screenshot({ path: framePath, style: '#editor { opacity: 0 !important; }' });
+
+    if (hasRef == false) {
+        console.log(`[SCREENSHOT] '${name}' has no reference, ref saved`);
+        return true;
+    }
+
+    const count = await countDifferentPixels(page, refName, failName);
+    if (count > DIFFERENT_PIXELS_MAX) {
+        console.log(`[FAILED SCREENSHOT] '${name}' : ${count} different pixels, frame saved`);
+        return false;
+    }
+    fs.unlinkSync(framePath);
+    return true;
+}
+
 https.createServer({
     cert: fs.readFileSync(path.join(__dirname, 'cert.pem')),
     key: fs.readFileSync(path.join(__dirname, 'key.pem')),
@@ -120,7 +193,7 @@ https.createServer({
     });
 }).listen(9002, async () => {
     const ci = process.env.CI != null;
-    const browser = await chromium.launch({ headless: ci, args: ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [] });
+    const browser = await chromium.launch({ headless: ci, args: ['--disable-gpu-compositing', ...(ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] });
     const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1024, height: 1024 } });
 
     page.on('close', () => process.exit(0));
@@ -132,18 +205,18 @@ https.createServer({
 
     await page.addInitScript(standInFileSystem, ROOT_URL);
 
+    let passed = true;
     for (const [name, scenario] of Object.entries(require('./scenarios.js'))) {
         await page.goto('https://127.0.0.1:9002/editor.html');
         await page.waitForFunction(() => testing_visible('top_buttons') && testing_scene_stat().voxelMeshesCount != null);
         await page.evaluate(() => imports.env.js_suppress(true, false));
         console.log("--- Scenario started: " + name + " ---");
         await scenario(page);
-        await page.screenshot({ path: path.join(__dirname, '..', 'screens', 'editor', name + '.png') });
+        passed = await checkScreenshot(page, name) && passed;
     }
 
 	console.log("--- Tests finished ---");
-    console.log("Editor screenshots have been saved into 'screens/editor'");
     await page.waitForTimeout(2000);
-    process.exit(0);
+    process.exit(passed ? 0 : 1);
 
 });

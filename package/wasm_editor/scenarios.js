@@ -36,6 +36,14 @@ async function ACTION(page, id, value) {
     }
 }
 
+async function addVoxelMesh(page) {
+    await ACTION(page, 'button_node_new');
+    await ACTION(page, 'new_node_10');
+    await EXPECT_TRUE(page, () => document.getElementById('node_resource_list').options.length > 0);
+    const model = await page.evaluate(() => document.getElementById('node_resource_list').options[0].value);
+    await ACTION(page, 'node_resource_list', model);
+}
+
 module.exports = {
     scenario_node_menu_is_opened: async page => {
         await EXPECT_VISIBLE(page, 'button_node_new');
@@ -59,19 +67,12 @@ module.exports = {
         await EXPECT_TRUE(page, () => testing_mtool_position().x == 5);
     },
     scenario_voxel_mesh_is_added_and_removed: async page => {
-        const addVoxelMesh = async () => {
-            await ACTION(page, 'button_node_new');
-            await ACTION(page, 'new_node_10');
-            await EXPECT_TRUE(page, () => document.getElementById('node_resource_list').options.length > 0);
-            const model = await page.evaluate(() => document.getElementById('node_resource_list').options[0].value);
-            await ACTION(page, 'node_resource_list', model);
-        };
         const deleteNode = async id => {
             await page.evaluate(id => utility.selectNode(id), id);
             await ACTION(page, 'button_node_delete');
         };
-        await addVoxelMesh();
-        await addVoxelMesh();
+        await addVoxelMesh(page);
+        await addVoxelMesh(page);
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 2);
         await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new1'");
         await deleteNode('new0');
@@ -80,7 +81,7 @@ module.exports = {
         await deleteNode('new1');
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 0);
         await EXPECT_TRUE(page, () => testing_value('node_tree') == '');
-        await addVoxelMesh();
+        await addVoxelMesh(page);
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
     },
     scenario_node_is_renamed_to_child: async page => {
@@ -160,5 +161,19 @@ module.exports = {
         const deepest = expected.reduce((a, b) => b.split('.').length > a.split('.').length ? b : a);
         await EXPECT_TRUE(page, `() => testing_value('node_tree') == "${expected.map(p => `'${p}'`).join(' ')}"`);
         await EXPECT_TRUE(page, `() => document.querySelector('[data-id="${deepest}"]').checkVisibility({ visibilityProperty: true })`);
+    },
+    scenario_axis_is_switched_off: async page => {
+        await addVoxelMesh(page);
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
+        await ACTION(page, 'button_axis_switch');
+        await EXPECT_TRUE(page, () => document.querySelector('#button_axis_switch img').src.endsWith('axis_off.svg'));
+    },
+    scenario_axis_is_switched_off_and_on: async page => {
+        await addVoxelMesh(page);
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
+        await ACTION(page, 'button_axis_switch');
+        await EXPECT_TRUE(page, () => document.querySelector('#button_axis_switch img').src.endsWith('axis_off.svg'));
+        await ACTION(page, 'button_axis_switch');
+        await EXPECT_TRUE(page, () => document.querySelector('#button_axis_switch img').src.endsWith('axis.svg'));
     },
 };
