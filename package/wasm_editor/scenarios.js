@@ -58,6 +58,31 @@ module.exports = {
         await ACTION(page, 'inspect_node_x', '5');
         await EXPECT_TRUE(page, () => testing_mtool_position().x == 5);
     },
+    scenario_voxel_mesh_is_added_and_removed: async page => {
+        const addVoxelMesh = async () => {
+            await ACTION(page, 'button_node_new');
+            await ACTION(page, 'new_node_10');
+            await EXPECT_TRUE(page, () => document.getElementById('node_resource_list').options.length > 0);
+            const model = await page.evaluate(() => document.getElementById('node_resource_list').options[0].value);
+            await ACTION(page, 'node_resource_list', model);
+        };
+        const deleteNode = async id => {
+            await page.evaluate(id => utility.selectNode(id), id);
+            await ACTION(page, 'button_node_delete');
+        };
+        await addVoxelMesh();
+        await addVoxelMesh();
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 2);
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new1'");
+        await deleteNode('new0');
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new1'");
+        await deleteNode('new1');
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 0);
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == '');
+        await addVoxelMesh();
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
+    },
     scenario_node_is_renamed_to_child: async page => {
         await ACTION(page, 'button_node_new');
         await ACTION(page, 'new_node_10');
