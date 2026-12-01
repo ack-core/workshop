@@ -228,4 +228,33 @@ module.exports = {
         await page.evaluate(() => utility.selectNode('new0'));
         await EXPECT_TRUE(page, () => document.getElementById('node_resource_list').value == 'meshes/knight_clone');
     },
+    scenario_prefab_is_saved: async page => {
+        await EXPECT_FILES_NOT_EXIST('resources/prefabs/prefab.txt');
+        for (const name of ['new0', 'new1']) {
+            await ACTION(page, 'button_node_new');
+            await ACTION(page, 'new_node_10');
+            await EXPECT_TRUE(page, `() => testing_value('inspect_node_name') == '${name}'`);
+            await ACTION(page, 'node_resource_list', 'meshes/1x1x1');
+        }
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 2);
+        await ACTION(page, 'inspect_node_name', 'new0.new1');
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new0.new1'");
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0.new1');
+        await ACTION(page, 'inspect_node_y', '3');
+        await EXPECT_TRUE(page, () => testing_mtool_position().y == 3);
+        await page.evaluate(() => utility.selectNode('new0'));
+        await EXPECT_TRUE(page, () => testing_mtool_position().y == 0);
+        await ACTION(page, 'button_prefab_save');
+        await EXPECT_FILES_EXIST('resources/prefabs/prefab.txt');
+        await EXPECT_HIDDEN(page, 'processing_popup');
+        await EXPECT_TRUE(page, async () => {
+            const text = await fetch('/fs/resources/prefabs/prefab.txt').then(r => r.text());
+            const nodes = [...text.matchAll(/([\w.]+) \{\s*([^}]*?)\s*\}/g)].map(([, name, body]) => name + ': ' + body.split(/\s*\n\s*/).join(', '));
+            return nodes.join('\n') == [
+                'new0: position : vector3f = 0.0000 0.0000 0.0000, resourcePath : string = "meshes/1x1x1", type : integer = 10',
+                'new0.new1: parentIndex : integer = 0, position : vector3f = 0.0000 3.0000 0.0000, resourcePath : string = "meshes/1x1x1", type : integer = 10',
+            ].join('\n');
+        });
+        await EXPECT_TRUE(page, async () => (await fetch('/data/prefabs.bin').then(r => r.text())).includes('prefabs/prefab\0'));
+    },
 };
