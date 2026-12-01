@@ -541,6 +541,68 @@ namespace test {
     };
 }
 
+namespace test {
+    class emitter_baker_particles_transform_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<emitter_baker_particles_transform_test>();
+        }
+        void init(const API &api) override {
+            // Three instances of the same emitter: particles rise from 4 units wide line to the same line 10 units above
+            // Left one is rotated around Z and translated: tilted column with tilted start line
+            // Middle one is disabled: nothing is drawn, right one is untransformed: vertical column
+            //
+            util::Description desc;
+            desc.setInteger("emissionTimeMs", 1000);
+            desc.setInteger("particleLifeTimeMs", 1000);
+            desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+            desc.setInteger("particlesToEmit", 100);
+            desc.setBool("looped", true);
+            desc.setInteger("randomSeed", 1);
+            desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::BOX));
+            desc.setBool("startShapeFill", true);
+            desc.setVector3f("startShapeArgs", math::vector3f(4.0f, 0.0f, 0.0f));
+            desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::BOX));
+            desc.setBool("endShapeFill", true);
+            desc.setVector3f("endShapeArgs", math::vector3f(4.0f, 0.0f, 0.0f));
+            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
+            desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("emissionGraphData", "0 1 0");
+            desc.setString("widthGraphData", "0 0.4 0");
+            desc.setString("heightGraphData", "0 0.4 0");
+            desc.setString("speedGraphData", "0 10 0");
+            desc.setString("alphaGraphData", "0 1 0");
+
+            core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->refresh();
+
+            const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
+            api.scene->setCameraLookAt({0.0f, 5.0f, 30.0f}, {0.0f, 5.0f, 0.0f});
+
+            for (auto &particles : _particles) {
+                particles = api.scene->addParticles(texture, baker->getMap(api.rendering), baker->getDescription());
+                particles->setTimings(1.5f, 0.0f, {});
+            }
+
+            _particles[0]->setTransform(math::transform3f({0.0f, 0.0f, 1.0f}, -0.5f).translated({-9.0f, 1.0f, 0.0f}));
+            _particles[1]->setEnabled(false);
+            _particles[2]->setPosition({7.0f, 0.0f, 0.0f});
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        core::SceneInterface::ParticlesPtr _particles[3];
+    };
+}
+
 // Screenshot tests are named by visual effect: emitter_baker_<motion>_from_<start shape>_test
 //
 namespace test {
@@ -555,5 +617,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_looped_fading_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_slowing_from_point_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rising_from_square_outline_test);
+        REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_particles_transform_test);
     }
 }
