@@ -726,6 +726,7 @@ namespace core {
         void setLinesDrawingEnabled(bool enabled) override;
         void setAOEnabled(bool enabled) override;
         void setWireframeEnabled(bool enabled) override;
+        void setPostFXEnabled(bool enabled) override;
         auto getStatistics() const -> const StatInfo & override;
 
     private:
@@ -783,6 +784,7 @@ namespace core {
         bool _initialized = false;
         bool _lineDrawingEnabled = true;
         bool _wireframeEnabled = false;
+        bool _postFXEnabled = true;
     };
     
     std::shared_ptr<SceneInterface> SceneInterface::instance(const foundation::PlatformInterfacePtr &platform, const foundation::RenderingInterfacePtr &rendering) {
@@ -1417,7 +1419,7 @@ namespace core {
                 drawCustomMeshes(rendering, true, foundation::BlendType::DISABLED);
                 rendering.setWireframeEnabled(false);
             });
-            _rendering->forTarget(_img, nullptr, math::color{0.0, 0.0, 0.0, 0.0}, [&](foundation::RenderingInterface &rendering) {
+            _rendering->forTarget(_postFXEnabled ? _img : nullptr, nullptr, math::color{0.0, 0.0, 0.0, 0.0}, [&](foundation::RenderingInterface &rendering) {
                 rendering.applyShader(_gbufferToImgShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
                 rendering.applyShaderConstants(&_environment);
                 rendering.applyTextures({
@@ -1427,13 +1429,15 @@ namespace core {
                 });
                 rendering.draw();
             });
-            _rendering->forTarget(nullptr, nullptr, math::color{0.0, 0.0, 0.0, 0.0}, [&](foundation::RenderingInterface &rendering) {
-                rendering.applyShader(_imgToScreenShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
-                rendering.applyTextures({
-                    {_img->getTexture(0), foundation::SamplerType::NEAREST},
+            if (_postFXEnabled) {
+                _rendering->forTarget(nullptr, nullptr, math::color{0.0, 0.0, 0.0, 0.0}, [&](foundation::RenderingInterface &rendering) {
+                    rendering.applyShader(_imgToScreenShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                    rendering.applyTextures({
+                        {_img->getTexture(0), foundation::SamplerType::NEAREST},
+                    });
+                    rendering.draw();
                 });
-                rendering.draw();
-            });
+            }
             _rendering->forTarget(nullptr, _gbuffer->getDepth(), std::nullopt, [&](foundation::RenderingInterface &rendering) {
                 drawCustomMeshes(rendering, false, foundation::BlendType::MIXING);
                 rendering.applyShader(_particlesShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::MIXING, foundation::DepthBehavior::TEST_ONLY);
@@ -1497,6 +1501,10 @@ namespace core {
 
     void SceneInterfaceImpl::setWireframeEnabled(bool enabled) {
         _wireframeEnabled = enabled;
+    }
+
+    void SceneInterfaceImpl::setPostFXEnabled(bool enabled) {
+        _postFXEnabled = enabled;
     }
 
     auto SceneInterfaceImpl::getStatistics() const -> const StatInfo & {

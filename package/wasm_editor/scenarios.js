@@ -1,4 +1,8 @@
+const fs = require('fs');
+const path = require('path');
+
 const WAITING_TIME_MAX = 10000;
+const ROOT = path.join(__dirname, 'sandbox');
 
 // Testing functions from editor.html:
 //   testing_visible(id)        - Returns true if element is visible
@@ -7,11 +11,21 @@ const WAITING_TIME_MAX = 10000;
 //   testing_scene_stat()       - Returns scene counters: { arrowsCount, lineSetsCount, boundingSpheresCount, boundingBoxesCount, voxelMeshesCount, groundMeshesCount, vegetationsCount, particleEmittersCount }
 //   testing_mtool_position()   - Returns moving tool position { x, y, z }, fields are undefined if there is no moving tool
 
+async function waitUntil(condition) {
+    const timeout = Date.now() + WAITING_TIME_MAX;
+    while (await condition() == false) {
+        if (Date.now() > timeout) {
+            return false;
+        }
+        await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    return true;
+}
 async function expect(page, fn, expected, name) {
     const where = new Error().stack.split('\n')[3].trim();
-    await page.waitForFunction(`(${fn})() === ${expected}`, null, { timeout: WAITING_TIME_MAX }).catch(e => {
-        throw new Error(name + ' failed: ' + where + '\n' + e.message);
-    });
+    if (await waitUntil(async () => await page.evaluate(`(${fn})()`) === expected) == false) {
+        throw new Error(name + ' failed: ' + where);
+    }
 }
 function EXPECT_TRUE(page, fn) {
     return expect(page, fn, true, 'EXPECT_TRUE');
@@ -24,6 +38,19 @@ function EXPECT_VISIBLE(page, id) {
 }
 function EXPECT_HIDDEN(page, id) {
     return expect(page, `() => testing_visible('${id}')`, false, 'EXPECT_HIDDEN');
+}
+async function expectFiles(paths, expected, name) {
+    const where = new Error().stack.split('\n')[3].trim();
+    const unexpected = () => paths.filter(p => fs.existsSync(path.join(ROOT, p)) != expected);
+    if (await waitUntil(() => unexpected().length == 0) == false) {
+        throw new Error(name + ' failed: ' + where + '\n' + unexpected().join('\n'));
+    }
+}
+function EXPECT_FILES_EXIST(...paths) {
+    return expectFiles(paths, true, 'EXPECT_FILES_EXIST');
+}
+function EXPECT_FILES_NOT_EXIST(...paths) {
+    return expectFiles(paths, false, 'EXPECT_FILES_NOT_EXIST');
 }
 async function ACTION(page, id, value) {
     const where = new Error().stack.split('\n')[2].trim();
@@ -44,6 +71,7 @@ async function addVoxelMesh(page) {
     await ACTION(page, 'node_resource_list', model);
 }
 
+// Editor testing scenarios
 module.exports = {
     scenario_node_menu_is_opened: async page => {
         await EXPECT_VISIBLE(page, 'button_node_new');
@@ -175,5 +203,29 @@ module.exports = {
         await EXPECT_TRUE(page, () => document.querySelector('#button_axis_switch img').src.endsWith('axis_off.svg'));
         await ACTION(page, 'button_axis_switch');
         await EXPECT_TRUE(page, () => document.querySelector('#button_axis_switch img').src.endsWith('axis.svg'));
+    },
+    scenario_voxel_mesh_is_cloned: async page => {
+        const clone = ['resources/meshes/knight_clone.vox', 'resources/meshes/knight_clone.txt', 'binary_editor/data/meshes/knight_clone.vxm'];
+        await EXPECT_FILES_EXIST('resources/meshes/knight.vox', 'resources/meshes/knight.txt');
+        await EXPECT_FILES_NOT_EXIST(...clone);
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_10');
+        await EXPECT_TRUE(page, () => testing_value('node_resource_list').includes("'meshes/knight'"));
+        await ACTION(page, 'node_resource_list', 'meshes/knight');
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
+        page.once('dialog', dialog => dialog.accept('meshes/knight_clone'));
+        await ACTION(page, 'button_resource_clone');
+        await EXPECT_TRUE(page, () => testing_value('node_resource_list').includes("'meshes/knight_clone'"));
+        await EXPECT_HIDDEN(page, 'processing_popup');
+        await EXPECT_FILES_EXIST(...clone);
+        await EXPECT_TRUE(page, async () => {
+            const [a, b] = await Promise.all(['knight', 'knight_clone'].map(name => fetch('/fs/resources/meshes/' + name + '.vox').then(r => r.arrayBuffer())));
+            return a.byteLength > 0 && String(new Uint8Array(a)) == String(new Uint8Array(b));
+        });
+        const loaded = page.waitForResponse(r => r.url().endsWith('/knight_clone.vxm') && r.ok(), { timeout: WAITING_TIME_MAX });
+        await ACTION(page, 'node_resource_list', 'meshes/knight_clone');
+        await loaded.then(response => response.finished());
+        await page.evaluate(() => utility.selectNode('new0'));
+        await EXPECT_TRUE(page, () => document.getElementById('node_resource_list').value == 'meshes/knight_clone');
     },
 };

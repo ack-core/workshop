@@ -223,6 +223,10 @@ namespace core {
         //
         virtual void setWireframeEnabled(bool enabled) = 0;
 
+        // Enable the final fullscreen pass (3x3 blur). Enabled by default
+        //
+        virtual void setPostFXEnabled(bool enabled) = 0;
+
         // Returns counters usable in statistics and testing. Updated in updateAndDraw
         //
         virtual auto getStatistics() const -> const StatInfo & = 0;
