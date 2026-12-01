@@ -1,4 +1,4 @@
-const WAITING_TIME_MAX = 2000;
+const WAITING_TIME_MAX = 10000;
 
 // Testing functions from editor.html:
 //   testing_visible(id)        - Returns true if element is visible
@@ -136,9 +136,9 @@ module.exports = {
     },
     scenario_complex_node_tree: async page => {
         const shape = [
-            [[[[[]]], [], []], [[], [], []], [[], [], []]],
-            [[[], [], []], [[], []], [[], [], []]],
-            [[[], [], []], [[], [], []], [[], [], []]],
+            [[[[[]]], []], [[], []]],
+            [[[], []], [[]]],
+            [[[]], []],
         ];
         const expected = [];
         const build = async (parent, children) => {

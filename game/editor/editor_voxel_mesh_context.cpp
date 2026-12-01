@@ -16,9 +16,11 @@ namespace game {
         }
         else {
             resourcePath = path;
-            api.resources->getOrLoadVoxelMesh(path.c_str(), [this, &api](const std::vector<foundation::RenderDataPtr> &data, const util::Description& desc) {
-                mesh = api.scene->addVoxelMesh(data, desc);
-                api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
+            api.resources->getOrLoadVoxelMesh(path.c_str(), [this, weak = weak_from_this(), &api](const std::vector<foundation::RenderDataPtr> &data, const util::Description& desc) {
+                if (auto self = weak.lock()) {
+                    mesh = api.scene->addVoxelMesh(data, desc);
+                    api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
+                }
             });
         }
     }

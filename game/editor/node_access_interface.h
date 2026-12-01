@@ -1,13 +1,14 @@
 
 #pragma once
 #include <map>
+#include <memory>
 #include <game/context.h>
 
 namespace game {
     static const char EDITOR_REFRESH_PARAM[] = "4";
     static const char EDITOR_EMPTY_RESOURCE_PATH[] = "<None>";
     
-    struct EditorNode {
+    struct EditorNode : public std::enable_shared_from_this<EditorNode> {
         static std::shared_ptr<EditorNode> (*makeByType[std::size_t(core::WorldInterface::NodeType::_count)])(std::size_t typeIndex);
         
         std::string name;

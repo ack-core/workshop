@@ -60,8 +60,8 @@ namespace game {
         }
         else {
             resourcePath = path;
-            api.resources->getOrLoadEmitter(path.c_str(), [this, &api](const util::Description &desc, const foundation::RenderTexturePtr &m, const foundation::RenderTexturePtr &t) {
-                if (desc.empty() == false) {
+            api.resources->getOrLoadEmitter(path.c_str(), [this, weak = weak_from_this(), &api](const util::Description &desc, const foundation::RenderTexturePtr &m, const foundation::RenderTexturePtr &t) {
+                if (auto self = weak.lock(); self && desc.empty() == false) {
                     originDesc = desc;
                     texture = t;
                     map = m;

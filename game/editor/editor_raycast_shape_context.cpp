@@ -19,7 +19,11 @@ namespace game {
         }
         else {
             resourcePath = path;
-            api.resources->getOrLoadDescription(path.c_str(), [this, &api](const util::Description& desc) {
+            api.resources->getOrLoadDescription(path.c_str(), [this, weak = weak_from_this(), &api](const util::Description& desc) {
+                const auto self = weak.lock();
+                if (self == nullptr) {
+                    return;
+                }
                 description = desc;
                 points.clear();
                 
