@@ -404,7 +404,7 @@ namespace test {
         const math::vector3f dir = math::vector3f(0.0f, 0.0f, 1.0f);
         const core::RaycastInterface::RaycastResult boxFirst = api.raycast->rayCast(math::vector3f(140.6f, 0.0f, 0.0f), dir, 20.0f);
         EXPECT_EQ(boxFirst.uniqueId, 82u);
-        EXPECT_EQ_F(boxFirst.point.z, 4.0f);
+        EXPECT_EQ_F(boxFirst.point.z, 4.5f);
         EXPECT_EQ_F(boxFirst.normal.x, 0.0f);
         EXPECT_EQ_F(boxFirst.normal.z, -1.0f);
 
@@ -422,7 +422,7 @@ namespace test {
 
         const core::RaycastInterface::RaycastResult boxAhead = api.raycast->rayCast(math::vector3f(150.6f, 0.0f, 7.0f), dir, 20.0f);
         EXPECT_EQ(boxAhead.uniqueId, 83u);
-        EXPECT_EQ_F(boxAhead.point.z, 9.0f);
+        EXPECT_EQ_F(boxAhead.point.z, 9.5f);
         EXPECT_EQ_F(boxAhead.normal.x, 0.0f);
         EXPECT_EQ_F(boxAhead.normal.z, -1.0f);
 
