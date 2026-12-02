@@ -4,6 +4,7 @@ bundle_*/
 /tmp/
 providers/resource_list.h
 dev-bot.log
+tools/__pycache__/
 game/game.h
 game/.gitignore
 game/README.md
