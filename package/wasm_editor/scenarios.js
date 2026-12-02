@@ -329,7 +329,7 @@ module.exports = {
             for (const [i, id] of ['inspect_mesh_cx', 'inspect_mesh_cy', 'inspect_mesh_cz'].entries()) {
                 await EXPECT_TRUE(page, `() => Number(testing_value('${id}')) == ${offset[i]}`);
             }
-            await EXPECT_TRUE(page, `() => testing_value('inspect_mesh_anim_list') == "${Object.keys(animations).map(a => `'${a}'`).join(' ')}"`);
+            await EXPECT_TRUE(page, `() => [...document.getElementById('inspect_mesh_anim_list').options].map(o => o.value).sort().join() == '${Object.keys(animations)}'`);
             for (const [name, [first, last, time]] of Object.entries(animations)) {
                 await ACTION(page, 'inspect_mesh_anim_list', name);
                 await EXPECT_TRUE(page, `() => testing_value('inspect_mesh_anim_name') == '${name}'`);
