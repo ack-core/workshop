@@ -226,6 +226,46 @@ namespace test {
         return true;
     }
 
+    bool stage_interaction_dispatch_order_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        const ui::ImageParams params = {.anchorOffset = {10.0f, 20.0f}, .texture = "stage_tests/stage_texture"};
+        std::string presses;
+
+        ui::ImagePtr parent = api.stage->addImage(std::nullopt, nullptr, params);
+        ui::ImagePtr child = api.stage->addImage(std::nullopt, parent, {.texture = "stage_tests/stage_texture"});
+        ui::ImagePtr passive = api.stage->addImage(std::nullopt, nullptr, params);
+        ui::ImagePtr last = api.stage->addImage(std::nullopt, nullptr, params);
+
+        const auto setHandler = [&](const ui::ImagePtr &image, const char *name) {
+            image->setActionHandler([&presses, name](ui::Action action, float x, float y) {
+                if (action == ui::Action::PRESS) {
+                    presses += name;
+                }
+            });
+        };
+        setHandler(parent, "P");
+        setHandler(child, "C");
+        setHandler(last, "L");
+        api.stage->updateAndDraw(0.0f);
+
+        const float cx = 10.0f + 0.5f * child->getSize().x;
+        const float cy = 20.0f + 0.5f * child->getSize().y;
+        const auto tap = [&]() {
+            presses.clear();
+            stage_send_pointer(api, EventType::START, cx, cy);
+            stage_send_pointer(api, EventType::FINISH, cx, cy);
+            return presses;
+        };
+
+        EXPECT_EQ(tap(), "C");
+        child->setLocked(true);
+        EXPECT_EQ(tap(), "P");
+        parent->setLocked(true);
+        EXPECT_EQ(tap(), "L");
+        return true;
+    }
+
     bool stage_joystick_extension_test(const API &api) {
         api.platform->setSuppressOutput(true, false);
         using EventType = foundation::PlatformPointerEventArgs::EventType;
@@ -722,6 +762,7 @@ namespace test {
         REGISTER_UNIT_TEST(stage_clear_test);
         REGISTER_UNIT_TEST(stage_interactor_action_handler_test);
         REGISTER_UNIT_TEST(stage_interactor_active_area_test);
+        REGISTER_UNIT_TEST(stage_interaction_dispatch_order_test);
         REGISTER_UNIT_TEST(stage_joystick_extension_test);
         REGISTER_STEP_TEST(stage_pivot_screen_world_position_test);
         REGISTER_STEP_TEST(stage_text_line_empty_size_test);
