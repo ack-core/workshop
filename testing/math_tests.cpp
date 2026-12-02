@@ -701,6 +701,33 @@ namespace test {
         return true;
     }
 
+    bool math_platform_perspective_test(const API &api) {
+#if PLATFORM_WASM
+        const float depthFar = -1.0f;
+#else
+        const float depthFar = 0.0f;
+#endif
+        const math::transform3f ref = math::transform3f::perspectiveFovRH(MATH_PI / 3.0f, 0.5f, 2.0f, 10.0f);
+        const math::transform3f plm = math::transform3f::platformPerspectiveFovRH(MATH_PI / 3.0f, 0.5f, 2.0f, 10.0f);
+
+        const math::vector4f p(1.5f, -2.0f, -4.0f, 1.0f);
+        const math::vector4f s = p.transformed(ref);
+        const math::vector4f c = p.transformed(plm);
+        EXPECT_EQ_F(c.x, s.x);
+        EXPECT_EQ_F(c.y, s.y);
+        EXPECT_EQ_F(c.w, s.w);
+
+        const math::vector4f n = math::vector4f(1.0f, 1.0f, -2.0f, 1.0f).transformed(plm);
+        EXPECT_EQ_F(n.w, 2.0f);
+        EXPECT_EQ_F(n.z / n.w, 1.0f);
+
+        const math::vector4f f = math::vector4f(-3.0f, 2.0f, -10.0f, 1.0f).transformed(plm);
+        EXPECT_EQ_F(f.w, 10.0f);
+        EXPECT_EQ_F(f.z / f.w, depthFar);
+
+        return true;
+    }
+
     bool math_bound3f_world_bounds_test(const API &api) {
         const math::transform3f id = math::transform3f::identity();
         const math::transform3f t = id.translated({1.0f, 2.0f, 3.0f});
@@ -906,6 +933,7 @@ namespace test {
         REGISTER_UNIT_TEST(math_vector_rotated_angle_test);
         REGISTER_UNIT_TEST(math_color_conversion_test);
         REGISTER_UNIT_TEST(math_transform3f_camera_test);
+        REGISTER_UNIT_TEST(math_platform_perspective_test);
         REGISTER_UNIT_TEST(math_bound3f_world_bounds_test);
         REGISTER_UNIT_TEST(math_ray_geometry_test);
         REGISTER_UNIT_TEST(math_quaternion_axis_rotation_test);
