@@ -11,7 +11,8 @@ namespace game {
     struct EditorNodeVoxelMesh : public EditorNode {
         core::SceneInterface::VoxelMeshPtr mesh;
         std::unordered_map<std::string, math::vector3i> animations;
-        
+        math::vector3f editOffset = {0, 0, 0};
+
         EditorNodeVoxelMesh(std::size_t typeIndex) : EditorNode(typeIndex) {}
         ~EditorNodeVoxelMesh() override {}
         

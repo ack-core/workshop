@@ -241,40 +241,19 @@ namespace core {
         std::uint32_t frameCount = 0;
         math::transform3f transform = math::transform3f::identity();
         util::Description description;
-        
-        // for editor
-        math::vector3f originVoxelOffset;
-        math::vector3f currentVoxelOffset;
-        
+
     public:
         VoxelMeshImpl(const foundation::RenderDataPtr *frameArray, std::uint32_t count, const util::Description &desc) {
             frameCount = count;
             frames = std::make_unique<foundation::RenderDataPtr[]>(count);
             description = desc;
-            originVoxelOffset = description.getVector3f("offset", {});
-            currentVoxelOffset = {0, 0, 0};
 
             for (std::uint32_t i = 0; i < count; i++) {
                 frames[i] = std::move(frameArray[i]);
             }
         }
         ~VoxelMeshImpl() override {}
-        
-        void resetOffset() override {
-            currentVoxelOffset = {0, 0, 0};
-        }
-        auto getCenterOffset() const -> math::vector3f override {
-            return {
-                originVoxelOffset.x + currentVoxelOffset.x,
-                originVoxelOffset.y + currentVoxelOffset.y,
-                originVoxelOffset.z + currentVoxelOffset.z
-            };
-        }
-        void setCenterOffset(const math::vector3f& offset) override {
-            currentVoxelOffset.x = offset.x - originVoxelOffset.x;
-            currentVoxelOffset.y = offset.y - originVoxelOffset.y;
-            currentVoxelOffset.z = offset.z - originVoxelOffset.z;
-        }
+
         void setPosition(const math::vector3f &pos) override {
             transform.m41 = pos.x;
             transform.m42 = pos.y;
@@ -294,13 +273,6 @@ namespace core {
         }
         const util::Description &getDescription() const override {
             return description;
-        }
-        auto getFinalTransform() const -> math::transform3f {
-            math::vector3f offset;
-            offset.x = -currentVoxelOffset.x;
-            offset.y = -currentVoxelOffset.y;
-            offset.z = -currentVoxelOffset.z;
-            return math::transform3f::identity().translated(offset) * transform;
         }
     };
     
@@ -1405,8 +1377,7 @@ namespace core {
                 rendering.applyShader(_voxelMeshShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::TEST_AND_WRITE);
                 for (const auto &voxelMesh : _voxelMeshes) {
                     if (voxelMesh->enabled) {
-                        const math::transform3f transform = voxelMesh->getFinalTransform();
-                        rendering.applyShaderConstants(&transform);
+                        rendering.applyShaderConstants(&voxelMesh->transform);
                         rendering.draw(voxelMesh->frames[voxelMesh->frameIndex]);
                     }
                 }

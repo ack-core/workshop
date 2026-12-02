@@ -6,7 +6,7 @@ namespace game {
     void EditorNodeVoxelMesh::update(float dtSec) {
         globalPosition = localPosition + (parent ? parent->globalPosition : math::vector3f(0, 0, 0));
         if (mesh) {
-            mesh->setPosition(globalPosition);
+            mesh->setPosition(globalPosition - editOffset);
         }
     }
     void EditorNodeVoxelMesh::setResourcePath(const API &api, const std::string &path) {
@@ -98,7 +98,7 @@ namespace game {
     bool EditorVoxelMeshContext::_startEditing(const std::string &data) {
         std::shared_ptr<EditorNodeVoxelMesh> node = std::dynamic_pointer_cast<EditorNodeVoxelMesh>(_nodeAccess.getSelectedNode().lock());
         if (node && node->mesh) {
-            const math::vector3f offset = node->mesh->getCenterOffset();
+            const math::vector3f offset = node->mesh->getDescription().getVector3f("offset", {}) + node->editOffset;
             const util::Description *anims =  node->mesh->getDescription().getDescription("animations");
 
             _api.platform->sendEditorMsg("engine.mesh.editing", util::strstream::ftos(offset.x) + " " + util::strstream::ftos(offset.y) + " " + util::strstream::ftos(offset.z));
@@ -121,7 +121,7 @@ namespace game {
     bool EditorVoxelMeshContext::_stopEditing(const std::string &data) {
         std::shared_ptr<EditorNodeVoxelMesh> node = std::dynamic_pointer_cast<EditorNodeVoxelMesh>(_nodeAccess.getSelectedNode().lock());
         if (node && node->mesh) {
-            node->mesh->resetOffset();
+            node->editOffset = {0, 0, 0};
             node->animations.clear();
             _currentAnimation = "";
             return true;
@@ -141,6 +141,7 @@ namespace game {
                 if (meshNode && meshNode->mesh) {
                     _api.resources->getOrLoadVoxelMesh(meshNode->resourcePath.data(), [meshNode, this](const std::vector<foundation::RenderDataPtr> &data, const util::Description& desc) {
                         meshNode->mesh = _api.scene->addVoxelMesh(data, desc);
+                        meshNode->editOffset = {0, 0, 0};
                         meshNode->mesh->setPosition(meshNode->globalPosition);
                         _api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
                     });
@@ -159,7 +160,7 @@ namespace game {
             util::strstream input(data.c_str(), data.length());
             float x = 0, y = 0, z = 0;
             if (input >> x >> y >> z) {
-                node->mesh->setCenterOffset(math::vector3f { x, y, z });
+                node->editOffset = math::vector3f { x, y, z } - node->mesh->getDescription().getVector3f("offset", {});
                 _api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
             }
         }
@@ -170,7 +171,7 @@ namespace game {
     bool EditorVoxelMeshContext::_save(const std::string &data) {
         std::shared_ptr<EditorNodeVoxelMesh> node = std::dynamic_pointer_cast<EditorNodeVoxelMesh>(_nodeAccess.getSelectedNode().lock());
         if (node && node->mesh) {
-            const math::vector3f off = node->mesh->getCenterOffset();
+            const math::vector3f off = node->mesh->getDescription().getVector3f("offset", {}) + node->editOffset;
             const std::string extPath = node->resourcePath + ".txt";
             
             if (std::fabs(off.x) + std::fabs(off.y) + std::fabs(off.z) > std::numeric_limits<float>::epsilon() || node->animations.empty() == false) {
