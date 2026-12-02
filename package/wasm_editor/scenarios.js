@@ -258,11 +258,14 @@ module.exports = {
         await EXPECT_TRUE(page, async () => (await fetch('/data/prefabs.bin').then(r => r.text())).includes('prefabs/prefab\0'));
     },
     scenario_voxel_mesh_center_offset_is_persisted: async page => {
-        await ACTION(page, 'button_node_new');
-        await ACTION(page, 'new_node_10');
-        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0');
-        await ACTION(page, 'node_resource_list', 'meshes/1x1x1');
-        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
+        for (const [name, mesh] of [['new0', 'meshes/1x1x1'], ['new1', 'meshes/ruins']]) {
+            await ACTION(page, 'button_node_new');
+            await ACTION(page, 'new_node_10');
+            await EXPECT_TRUE(page, `() => testing_value('inspect_node_name') == '${name}'`);
+            await ACTION(page, 'node_resource_list', mesh);
+        }
+        await ACTION(page, 'inspect_node_x', '20');
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 2);
         const offset = { inspect_mesh_cx: 1, inspect_mesh_cy: 2, inspect_mesh_cz: 0.5 };
         const editNew0 = async () => {
             await page.evaluate(() => utility.selectNode('new0'));
@@ -277,8 +280,8 @@ module.exports = {
         await ACTION(page, 'button_resource_save');
         await EXPECT_HIDDEN(page, 'processing_popup');
         await EXPECT_FILES_EXIST('resources/meshes/1x1x1.txt');
-        await page.evaluate(() => uiBindings.spaceClick(null));
-        await EXPECT_TRUE(page, () => !document.querySelector('.editor_nodes_selected'));
+        await page.evaluate(() => utility.selectNode('new1'));
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new1');
         await editNew0();
         for (const [id, value] of Object.entries(offset)) {
             await EXPECT_TRUE(page, `() => Number(testing_value('${id}')) == ${value}`);
