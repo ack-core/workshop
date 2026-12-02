@@ -2239,6 +2239,84 @@ namespace test {
 }
 
 namespace test {
+    class rendering_shader_builtin_results_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_shader_builtin_results_test>();
+        }
+        void init(const API &api) override {
+            // Fullscreen quad split into 16 vertical cells: each cell compares one builtin result, green on match, red otherwise
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-1.0, 1.0][1.0, 1.0][-1.0, -1.0][1.0, -1.0]
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                }
+                fssrc {
+                    int cell = int(fragment_coord.x * 16.0);
+                    float d = 1.0;
+                    if (cell == 0) d = _frac(-1.25) - 0.75;
+                    if (cell == 1) d = _len(_step(0.5, float2(0.3, 0.7)) - float2(0.0, 1.0));
+                    if (cell == 2) d = _smooth(0.0, 2.0, 0.5) - 0.15625;
+                    if (cell == 3) d = _lerp(2.0, 6.0, 0.25) - 3.0;
+                    if (cell == 4) d = _len(_sat(float3(-0.5, 0.25, 1.5)) - float3(0.0, 0.25, 1.0));
+                    if (cell == 5) d = _len(_clamp(float3(-0.5, 0.25, 1.5)) - float3(0.0, 0.25, 1.0));
+                    if (cell == 6) d = _len(_sign(float2(-3.0, 2.0)) - float2(-1.0, 1.0));
+                    if (cell == 7) d = _floor(-1.25) + 2.0;
+                    if (cell == 8) d = _pow(2.0, 3.0) - 8.0;
+                    if (cell == 9) d = _len(float3(2.0, 3.0, 6.0)) - 7.0;
+                    if (cell == 10) d = _len(_norm(float3(0.0, 3.0, 4.0)) - float3(0.0, 0.6, 0.8));
+                    if (cell == 11) d = _dot(float3(1.0, 2.0, 3.0), float3(4.0, -5.0, 6.0)) - 12.0;
+                    if (cell == 12) d = _len(_cross(float3(1.0, 2.0, 3.0), float3(4.0, 5.0, 6.0)) - float3(-3.0, 6.0, -3.0));
+                    if (cell == 13) d = _len(_min(float2(1.0, 5.0), float2(3.0, 2.0)) - float2(1.0, 2.0));
+                    if (cell == 14) d = _len(_max(float2(1.0, 5.0), float2(3.0, 2.0)) - float2(3.0, 5.0));
+                    output_color[0] = _select(float4(1.0, 0.0, 0.0, 1.0), float4(0.0, 1.0, 0.0, 1.0), _abs(d) < 0.05);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+
+            auto cellIs = [frame](std::size_t cell, int r, int g) {
+                const std::size_t x = (cell * 2 + 1) * foundation::TESTING_RENDER_WIDTH / 32;
+                const std::uint8_t *p = frame + (foundation::TESTING_RENDER_HEIGHT / 2 * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == g && p[2] == 0 && p[3] == 255;
+            };
+
+            EXPECT_TRUE(cellIs(0, 0, 255));     // _frac of negative
+            EXPECT_TRUE(cellIs(1, 0, 255));     // _step
+            EXPECT_TRUE(cellIs(2, 0, 255));     // _smooth
+            EXPECT_TRUE(cellIs(3, 0, 255));     // _lerp
+            EXPECT_TRUE(cellIs(4, 0, 255));     // _sat
+            EXPECT_TRUE(cellIs(5, 0, 255));     // _clamp
+            EXPECT_TRUE(cellIs(6, 0, 255));     // _sign
+            EXPECT_TRUE(cellIs(7, 0, 255));     // _floor of negative
+            EXPECT_TRUE(cellIs(8, 0, 255));     // _pow
+            EXPECT_TRUE(cellIs(9, 0, 255));     // _len
+            EXPECT_TRUE(cellIs(10, 0, 255));    // _norm
+            EXPECT_TRUE(cellIs(11, 0, 255));    // _dot
+            EXPECT_TRUE(cellIs(12, 0, 255));    // _cross
+            EXPECT_TRUE(cellIs(13, 0, 255));    // _min
+            EXPECT_TRUE(cellIs(14, 0, 255));    // _max
+            EXPECT_TRUE(cellIs(15, 255, 0));    // no comparison: mismatch
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+    };
+}
+
+namespace test {
     void registerRenderingTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
@@ -2269,6 +2347,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_multiple_texture_slots_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_frame_constants_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_culling_rect_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_builtin_results_test);
 #ifndef PLATFORM_WASM
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
 #endif
