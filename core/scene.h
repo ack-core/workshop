@@ -55,9 +55,6 @@ namespace core {
             virtual ~BoundingBox() = default;
         };
         struct VoxelMesh {
-            virtual void resetOffset() = 0;
-            virtual auto getCenterOffset() const -> math::vector3f = 0;
-            virtual void setCenterOffset(const math::vector3f& offset) = 0;
             virtual void setEnabled(bool enabled) = 0;
             virtual void setTransform(const math::transform3f &trfm) = 0;
             virtual void setPosition(const math::vector3f &pos) = 0;
