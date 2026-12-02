@@ -228,6 +228,18 @@ module.exports = {
         await page.evaluate(() => utility.selectNode('new0'));
         await EXPECT_TRUE(page, () => document.getElementById('node_resource_list').value == 'meshes/knight_clone');
     },
+    scenario_voxel_mesh_resource_is_deleted: async page => {
+        const files = ['resources/meshes/knight.vox', 'resources/meshes/knight.txt', 'binary_editor/data/meshes/knight.vxm'];
+        await EXPECT_FILES_EXIST(...files);
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_10');
+        await ACTION(page, 'node_resource_list', 'meshes/knight');
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
+        await ACTION(page, 'button_resource_delete');
+        await EXPECT_TRUE(page, () => !testing_value('node_resource_list').includes("'meshes/knight'"));
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 0);
+        await EXPECT_FILES_NOT_EXIST(...files);
+    },
     scenario_prefab_is_saved: async page => {
         await EXPECT_FILES_NOT_EXIST('resources/prefabs/prefab.txt');
         for (const name of ['new0', 'new1']) {
