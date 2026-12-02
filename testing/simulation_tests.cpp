@@ -355,6 +355,37 @@ namespace test {
         EXPECT_EQ(after.constraintsCount, before.constraintsCount);
         return true;
     }
+
+    bool simulationVelocityYIgnored(const API &api) {
+        core::SimulationInterface::BodyPtr moving = addTestCircle(api, {-10, 1, 0}, {1, 5, 1});
+        core::SimulationInterface::BodyPtr movingRef = addTestCircle(api, {-10, 1, 10}, {1, 0, 1});
+        core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {-10, 1, 20}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr pushedRef = addTestCircle(api, {-10, 1, 30}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr wall = addTestWall(api);
+        pushed->addImpulse({1, 5, 0}, 1.0f);
+        pushedRef->addImpulse({1, 0, 0}, 1.0f);
+        wall->setVelocity({1, 5, 1});
+        wall->addImpulse({1, 5, 1}, 1.0f);
+
+        for (int i = 0; i < 3; i++) {
+            api.simulation->update(0.1f);
+            EXPECT_EQ_F(moving->getTransform().v3.y, 1.0f);
+            EXPECT_EQ_F(pushed->getTransform().v3.y, 1.0f);
+            EXPECT_EQ_F(moving->getVelocity().y, 0.0f);
+            EXPECT_EQ_F(pushed->getVelocity().y, 0.0f);
+            EXPECT_EQ_F(moving->getTransform().v3.x, movingRef->getTransform().v3.x);
+            EXPECT_EQ_F(moving->getTransform().v3.z, movingRef->getTransform().v3.z - 10.0f);
+            EXPECT_EQ_F(pushed->getTransform().v3.x, pushedRef->getTransform().v3.x);
+            EXPECT_EQ_F(pushed->getTransform().v3.z, pushedRef->getTransform().v3.z - 10.0f);
+        }
+
+        const math::transform3f identity = math::transform3f::identity();
+        for (int i = 0; i < 16; i++) {
+            EXPECT_EQ_F(wall->getTransform().block.data[i], identity.block.data[i]);
+        }
+        EXPECT_EQ_F(wall->getVelocity().length(), 0.0f);
+        return true;
+    }
 }
 
 namespace test {
@@ -416,6 +447,7 @@ namespace test {
         REGISTER_UNIT_TEST(simulationBodyInitialState);
         REGISTER_UNIT_TEST(simulationReleasedConstraintAndBody);
         REGISTER_UNIT_TEST(simulationStatistics);
+        REGISTER_UNIT_TEST(simulationVelocityYIgnored);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
