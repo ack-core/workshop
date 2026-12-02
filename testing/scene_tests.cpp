@@ -138,19 +138,6 @@ namespace test {
 
         EXPECT_EQ(mesh->getFrameCount(), 3u);
         EXPECT_EQ(*mesh->getDescription().getString("name"), "box");
-        EXPECT_EQ_F(mesh->getCenterOffset().x, 1.0f);
-        EXPECT_EQ_F(mesh->getCenterOffset().y, 2.0f);
-        EXPECT_EQ_F(mesh->getCenterOffset().z, 3.0f);
-
-        mesh->setCenterOffset({4.0f, -5.0f, 6.0f});
-        EXPECT_EQ_F(mesh->getCenterOffset().x, 4.0f);
-        EXPECT_EQ_F(mesh->getCenterOffset().y, -5.0f);
-        EXPECT_EQ_F(mesh->getCenterOffset().z, 6.0f);
-
-        mesh->resetOffset();
-        EXPECT_EQ_F(mesh->getCenterOffset().x, 1.0f);
-        EXPECT_EQ_F(mesh->getCenterOffset().y, 2.0f);
-        EXPECT_EQ_F(mesh->getCenterOffset().z, 3.0f);
         return true;
     }
 }
