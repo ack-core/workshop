@@ -536,6 +536,84 @@ namespace test {
 }
 
 namespace test {
+    class stage_text_line_rendering_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_text_line_rendering_test>();
+        }
+        void init(const API &api) override {
+            api.fontAtlasProvider->prepareFontAtlas("WideAb", FONT_SIZE, 0, [this, stage = api.stage, fonts = api.fontAtlasProvider]() {
+                _wideWidth = fonts->getTextWidth("Wide", FONT_SIZE).x;
+                _shortWidth = fonts->getTextWidth("Ab", FONT_SIZE).x;
+                const math::color RED = {1.0f, 0.0f, 0.0f, 1.0f}, GREEN = {0.0f, 1.0f, 0.0f, 1.0f}, BLUE = {0.0f, 0.0f, 1.0f, 1.0f};
+
+                _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .fontSize = FONT_SIZE, .fontColor = RED}));
+                _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.anchorOffset = {88.0f, 8.0f}, .fontSize = FONT_SIZE, .shadowColor = RED, .shadowOffset = {3.0f, 3.0f}}));
+                _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.anchorOffset = {8.0f, 56.0f}, .fontSize = FONT_SIZE, .fontColor = GREEN}));
+                _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.anchorOffset = {88.0f, 56.0f}, .fontSize = FONT_SIZE, .fontColor = BLUE}));
+
+                for (const ui::TextLinePtr &line : _lines) {
+                    line->setText("Wide");
+                }
+                _lines[2]->setText("Ab");
+                _lines[3]->setText("");
+            });
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const float s = api.platform->getScreenScale();
+            const float tolerance = 2.0f / s;
+            const float F = float(FONT_SIZE);
+
+            auto box = [&](float x0, float y0, float x1, float y1, int channel) {
+                math::vector4f result = {x1, y1, x0, y0};
+                for (std::size_t y = std::size_t(y0 * s); y < std::size_t(y1 * s); y++) {
+                    for (std::size_t x = std::size_t(x0 * s); x < std::size_t(x1 * s); x++) {
+                        const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                        const bool white = p[0] > 192 && p[1] > 192 && p[2] > 192;
+                        const bool pure = p[channel] > 128 && p[(channel + 1) % 3] < 64 && p[(channel + 2) % 3] < 64;
+                        if (channel < 0 ? white : pure) {
+                            result = {std::min(result.x, x / s), std::min(result.y, y / s), std::max(result.z, (x + 1) / s), std::max(result.w, (y + 1) / s)};
+                        }
+                    }
+                }
+                return result;
+            };
+
+            const math::vector4f colored = box(0.0f, 0.0f, 80.0f, 48.0f, 0);
+            const math::vector4f text = box(80.0f, 0.0f, 160.0f, 48.0f, -1);
+            const math::vector4f shadow = box(80.0f, 0.0f, 160.0f, 48.0f, 0);
+            const math::vector4f replaced = box(0.0f, 48.0f, 80.0f, 96.0f, 1);
+            const math::vector4f empty = box(80.0f, 48.0f, 160.0f, 96.0f, 2);
+
+            EXPECT_LT(colored.x, colored.z);
+            EXPECT_GT(colored.x, 8.0f - tolerance);
+            EXPECT_GT(colored.y, 8.0f - tolerance);
+            EXPECT_LT(colored.z, 8.0f + _wideWidth + tolerance);
+            EXPECT_LT(colored.w, 8.0f + F + tolerance);
+
+            EXPECT_LT(text.x, text.z);
+            EXPECT_GT(text.x, 88.0f - tolerance);
+            EXPECT_GT(text.y, 8.0f - tolerance);
+            EXPECT_LT(std::fabs(shadow.z - text.z - 3.0f), tolerance);
+            EXPECT_LT(std::fabs(shadow.w - text.w - 3.0f), tolerance);
+
+            EXPECT_LT(replaced.x, replaced.z);
+            EXPECT_GT(replaced.x, 8.0f - tolerance);
+            EXPECT_LT(replaced.z, 8.0f + _shortWidth + tolerance);
+            EXPECT_FALSE(empty.x < empty.z);
+            return true;
+        }
+
+    private:
+        static constexpr std::uint8_t FONT_SIZE = 24;
+
+        float _wideWidth = 0.0f, _shortWidth = 0.0f;
+        std::vector<ui::TextLinePtr> _lines;
+    };
+}
+
+namespace test {
     class stage_img9slice_rendering_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -651,6 +729,7 @@ namespace test {
         REGISTER_PIXEL_TEST("stage_tests", stage_image_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_joystick_thumb_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_text_block_rendering_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_text_line_rendering_test);
         REGISTER_SCREENSHOT_TEST("stage_tests", stage_img9slice_rendering_test);
         REGISTER_SCREENSHOT_TEST("stage_tests", stage_img_custom_rendering_test);
     }
