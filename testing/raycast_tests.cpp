@@ -383,6 +383,53 @@ namespace test {
         EXPECT_EQ(edgeMiss.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
         return true;
     }
+
+    bool raycast_mixed_shapes_nearest_test(const API &api) {
+        util::Description spheresDesc;
+        spheresDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::SPHERES));
+        spheresDesc.setNumber("radiuses", 1.0);
+        util::Description boxesDesc;
+        boxesDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::BOXES));
+        boxesDesc.setVector3f("sizes", math::vector3f(2.0f, 2.0f, 2.0f));
+
+        spheresDesc.setVector3f("points", math::vector3f(140.0f, 0.0f, 10.0f));
+        const core::RaycastInterface::ShapePtr farSphere = api.raycast->addShape(spheresDesc, 81);
+        boxesDesc.setVector3f("points", math::vector3f(140.0f, 0.0f, 5.0f));
+        const core::RaycastInterface::ShapePtr nearBox = api.raycast->addShape(boxesDesc, 82);
+        boxesDesc.setVector3f("points", math::vector3f(150.0f, 0.0f, 10.0f));
+        const core::RaycastInterface::ShapePtr farBox = api.raycast->addShape(boxesDesc, 83);
+        spheresDesc.setVector3f("points", math::vector3f(150.0f, 0.0f, 5.0f));
+        const core::RaycastInterface::ShapePtr nearSphere = api.raycast->addShape(spheresDesc, 84);
+
+        const math::vector3f dir = math::vector3f(0.0f, 0.0f, 1.0f);
+        const core::RaycastInterface::RaycastResult boxFirst = api.raycast->rayCast(math::vector3f(140.6f, 0.0f, 0.0f), dir, 20.0f);
+        EXPECT_EQ(boxFirst.uniqueId, 82u);
+        EXPECT_EQ_F(boxFirst.point.z, 4.5f);
+        EXPECT_EQ_F(boxFirst.normal.x, 0.0f);
+        EXPECT_EQ_F(boxFirst.normal.z, -1.0f);
+
+        const core::RaycastInterface::RaycastResult sphereFirst = api.raycast->rayCast(math::vector3f(150.6f, 0.0f, 0.0f), dir, 20.0f);
+        EXPECT_EQ(sphereFirst.uniqueId, 84u);
+        EXPECT_EQ_F(sphereFirst.point.z, 4.2f);
+        EXPECT_EQ_F(sphereFirst.normal.x, 0.6f);
+        EXPECT_EQ_F(sphereFirst.normal.z, -0.8f);
+
+        const core::RaycastInterface::RaycastResult sphereAhead = api.raycast->rayCast(math::vector3f(140.6f, 0.0f, 7.0f), dir, 20.0f);
+        EXPECT_EQ(sphereAhead.uniqueId, 81u);
+        EXPECT_EQ_F(sphereAhead.point.z, 9.2f);
+        EXPECT_EQ_F(sphereAhead.normal.x, 0.6f);
+        EXPECT_EQ_F(sphereAhead.normal.z, -0.8f);
+
+        const core::RaycastInterface::RaycastResult boxAhead = api.raycast->rayCast(math::vector3f(150.6f, 0.0f, 7.0f), dir, 20.0f);
+        EXPECT_EQ(boxAhead.uniqueId, 83u);
+        EXPECT_EQ_F(boxAhead.point.z, 9.5f);
+        EXPECT_EQ_F(boxAhead.normal.x, 0.0f);
+        EXPECT_EQ_F(boxAhead.normal.z, -1.0f);
+
+        const core::RaycastInterface::RaycastResult allBehind = api.raycast->rayCast(math::vector3f(140.6f, 0.0f, 12.0f), dir, 20.0f);
+        EXPECT_EQ(allBehind.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        return true;
+    }
 }
 
 namespace test {
@@ -400,5 +447,6 @@ namespace test {
         REGISTER_UNIT_TEST(raycast_statistics_test);
         REGISTER_UNIT_TEST(raycast_oblique_sphere_test);
         REGISTER_UNIT_TEST(raycast_oblique_box_test);
+        REGISTER_UNIT_TEST(raycast_mixed_shapes_nearest_test);
     }
 }
