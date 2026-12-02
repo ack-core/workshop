@@ -229,13 +229,15 @@ namespace test {
     bool stage_interaction_dispatch_order_test(const API &api) {
         api.platform->setSuppressOutput(true, false);
         using EventType = foundation::PlatformPointerEventArgs::EventType;
-        const ui::ImageParams params = {.anchorOffset = {10.0f, 20.0f}, .texture = "stage_tests/stage_texture"};
         std::string presses;
 
-        ui::ImagePtr parent = api.stage->addImage(std::nullopt, nullptr, params);
-        ui::ImagePtr child = api.stage->addImage(std::nullopt, parent, {.texture = "stage_tests/stage_texture"});
-        ui::ImagePtr passive = api.stage->addImage(std::nullopt, nullptr, params);
-        ui::ImagePtr last = api.stage->addImage(std::nullopt, nullptr, params);
+        const auto addImage = [&](const ui::ElementPtr &parent) {
+            return api.stage->addImage(std::nullopt, parent, {.anchorOffset = parent ? math::vector2f(0.0f, 0.0f) : math::vector2f(10.0f, 20.0f), .texture = "stage_tests/stage_texture"});
+        };
+        ui::ImagePtr parent = addImage(nullptr);
+        ui::ImagePtr child = addImage(parent);
+        ui::ImagePtr passive = addImage(nullptr);
+        ui::ImagePtr last = addImage(nullptr);
 
         const auto setHandler = [&](const ui::ImagePtr &image, const char *name) {
             image->setActionHandler([&presses, name](ui::Action action, float x, float y) {
