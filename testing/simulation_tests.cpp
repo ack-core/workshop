@@ -2,11 +2,11 @@
 #include "runner.h"
 
 namespace {
-    core::SimulationInterface::BodyPtr addTestCircle(const test::API &api, const math::vector3f &position, const math::vector3f &velocity, float mass = 1.0f) {
+    core::SimulationInterface::BodyPtr addTestCircle(const test::API &api, const math::vector3f &position, const math::vector3f &velocity, float mass = 1.0f, float radius = 0.5f) {
         util::Description desc;
         desc.setInteger("type", int(core::SimulationInterface::ShapeType::CircleXZ));
         desc.setNumber("mass", mass);
-        desc.setNumber("radius", 0.5);
+        desc.setNumber("radius", radius);
 
         core::SimulationInterface::BodyPtr body = api.simulation->addBody(desc);
         body->setTransform(math::transform3f::identity().translated(position));
@@ -358,6 +358,47 @@ namespace test {
 }
 
 namespace test {
+    class simulation_debug_visual_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<simulation_debug_visual_test>();
+        }
+        void init(const API &api) override {
+            api.scene->setLinesDrawingEnabled(true);
+            api.scene->setCameraLookAt({0.0f, 10.0f, 4.0f}, {0.0f, 0.0f, 0.0f});
+
+            _small = addTestCircle(api, {-3.0f, 0.0f, -1.0f}, {0.0f, 0.0f, 0.0f});
+            _big = addTestCircle(api, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, 1.0f, 1.0f);
+            _big->setTransform(math::transform3f::identity().translated({-3.0f, 0.0f, 2.0f}));
+
+            util::Description desc;
+            desc.setInteger("type", int(core::SimulationInterface::ShapeType::ObstaclePolygonXZ));
+            desc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f), false);
+            desc.setVector3f("points", math::vector3f(3.0f, 0.0f, 0.0f), false);
+            desc.setVector3f("points", math::vector3f(0.0f, 0.0f, 1.0f), false);
+            _triangle = api.simulation->addBody(desc);
+            _triangle->setTransform(math::transform3f({0, 1, 0}, 1.5707963f).translated({2.0f, 0.0f, -2.0f}));
+
+            core::SimulationInterface::BodyPtr released = addTestCircle(api, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f});
+            released->setTransform(math::transform3f::identity().translated({0.0f, 0.0f, 2.0f}));
+            api.simulation->update(0.0f);
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 64;
+        }
+
+    private:
+        core::SimulationInterface::BodyPtr _small;
+        core::SimulationInterface::BodyPtr _big;
+        core::SimulationInterface::BodyPtr _triangle;
+    };
+}
+
+namespace test {
     void registerSimulationTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(simulationCircleMovesByVelocity);
         REGISTER_UNIT_TEST(simulationCircleObstacleStopAndSlide);
@@ -375,5 +416,6 @@ namespace test {
         REGISTER_UNIT_TEST(simulationBodyInitialState);
         REGISTER_UNIT_TEST(simulationReleasedConstraintAndBody);
         REGISTER_UNIT_TEST(simulationStatistics);
+        REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
