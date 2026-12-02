@@ -305,6 +305,63 @@ namespace test {
 }
 
 namespace test {
+    class stage_img_button_extension_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<stage_img_button_extension_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            _button = api.stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::ImgButtonParams {
+                .anchorOffset = {8.0f, 8.0f}, .textureBase = BASE, .textureOver = OVER, .texturePress = PRESS, .textureDisabled = DISABLED,
+                .onPress = [this]() {
+                    _presses++;
+                }
+            });
+            _plain = api.stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::ImgButtonParams {
+                .anchorOffset = {8.0f, 56.0f}, .textureBase = BASE, .textureOver = OVER, .texturePress = "stage_tests/unknown", .textureDisabled = DISABLED
+            });
+        }
+        bool testResult(const API &api) override {
+            EXPECT_EQ_F(_button->getSize().x, 32.0f);
+            stage_send_pointer(api, EventType::START, 24.0f, 24.0f);
+            EXPECT_EQ_F(_button->getSize().x, 16.0f);
+            EXPECT_EQ(_presses, 0);
+            stage_send_pointer(api, EventType::FINISH, 24.0f, 24.0f);
+            EXPECT_EQ_F(_button->getSize().x, 32.0f);
+            EXPECT_EQ(_presses, 1);
+
+            _button->setLocked(true);
+            EXPECT_EQ_F(_button->getSize().x, 48.0f);
+            stage_send_pointer(api, EventType::START, 24.0f, 24.0f);
+            stage_send_pointer(api, EventType::FINISH, 24.0f, 24.0f);
+            EXPECT_EQ_F(_button->getSize().x, 48.0f);
+            EXPECT_EQ(_presses, 1);
+            _button->setLocked(false);
+            EXPECT_EQ_F(_button->getSize().x, 32.0f);
+
+            EXPECT_EQ_F(_plain->getSize().x, 32.0f);
+            stage_send_pointer(api, EventType::START, 24.0f, 72.0f);
+            EXPECT_EQ_F(_plain->getSize().x, 32.0f);
+            stage_send_pointer(api, EventType::FINISH, 24.0f, 72.0f);
+            _plain->setLocked(true);
+            EXPECT_EQ_F(_plain->getSize().x, 32.0f);
+            return true;
+        }
+
+    private:
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        static constexpr const char *BASE = "stage_tests/stage_image_rendering_test_red";
+        static constexpr const char *OVER = "stage_tests/stage_texture";
+        static constexpr const char *PRESS = "stage_tests/stage_image_rendering_test_blue";
+        static constexpr const char *DISABLED = "stage_tests/stage_img9slice_rendering_test";
+
+        ui::InteractorPtr _button, _plain;
+        int _presses = 0;
+    };
+}
+
+namespace test {
     template<bool EMPTY> class stage_text_line_size_test_base : public StepTestInterface {
     public:
         static auto make() -> std::unique_ptr<StepTestInterface> {
@@ -724,6 +781,7 @@ namespace test {
         REGISTER_UNIT_TEST(stage_interactor_active_area_test);
         REGISTER_UNIT_TEST(stage_joystick_extension_test);
         REGISTER_STEP_TEST(stage_pivot_screen_world_position_test);
+        REGISTER_STEP_TEST(stage_img_button_extension_test);
         REGISTER_STEP_TEST(stage_text_line_empty_size_test);
         REGISTER_STEP_TEST(stage_text_line_size_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_image_rendering_test);
