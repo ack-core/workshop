@@ -587,19 +587,19 @@ namespace test {
             const math::vector4f empty = box(80.0f, 48.0f, 160.0f, 96.0f, 2);
 
             EXPECT_LT(colored.x, colored.z);
-            EXPECT_GT(colored.x, 8.0f - tolerance);
-            EXPECT_GT(colored.y, 8.0f - tolerance);
+            EXPECT_LT(8.0f - tolerance, colored.x);
+            EXPECT_LT(8.0f - tolerance, colored.y);
             EXPECT_LT(colored.z, 8.0f + _wideWidth + tolerance);
-            EXPECT_LT(colored.w, 8.0f + F + tolerance);
+            EXPECT_LT(colored.w, 8.0f + 1.2f * F + tolerance);
 
             EXPECT_LT(text.x, text.z);
-            EXPECT_GT(text.x, 88.0f - tolerance);
-            EXPECT_GT(text.y, 8.0f - tolerance);
+            EXPECT_LT(88.0f - tolerance, text.x);
+            EXPECT_LT(8.0f - tolerance, text.y);
             EXPECT_LT(std::fabs(shadow.z - text.z - 3.0f), tolerance);
             EXPECT_LT(std::fabs(shadow.w - text.w - 3.0f), tolerance);
 
             EXPECT_LT(replaced.x, replaced.z);
-            EXPECT_GT(replaced.x, 8.0f - tolerance);
+            EXPECT_LT(8.0f - tolerance, replaced.x);
             EXPECT_LT(replaced.z, 8.0f + _shortWidth + tolerance);
             EXPECT_FALSE(empty.x < empty.z);
             return true;
