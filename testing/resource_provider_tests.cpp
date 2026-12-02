@@ -567,9 +567,40 @@ namespace test {
 }
 
 namespace test {
+    bool resource_provider_prefabs_replace_test(const API &api) {
+        const resource::ResourceProviderPtr provider = resource::ResourceProvider::instance(api.platform, api.rendering);
+        api.platform->setSuppressOutput(false, true);
+
+        auto makeData = [](const std::vector<std::string> &strings) {
+            std::vector<std::uint8_t> data = {'P', 'R', 'E', 'F', 'A', 'B', 'S', '!', std::uint8_t(strings.size() / 2), 0, 0, 0};
+            for (const std::string &str : strings) {
+                const std::uint32_t size = std::uint32_t(str.length() + 5);
+                data.insert(data.end(), reinterpret_cast<const std::uint8_t *>(&size), reinterpret_cast<const std::uint8_t *>(&size) + 4);
+                data.insert(data.end(), str.begin(), str.end());
+                data.push_back(0);
+            }
+            return data;
+        };
+
+        const std::vector<std::uint8_t> oldData = makeData({"prefabs/old", "i : integer = 1", "prefabs/shared", "i : integer = 2"});
+        const std::vector<std::uint8_t> newData = makeData({"prefabs/shared", "i : integer = 3", "prefabs/new", "i : integer = 4"});
+
+        EXPECT_TRUE(provider->setPrefabsData(oldData.data(), oldData.size()));
+        EXPECT_TRUE(provider->setPrefabsData(newData.data(), newData.size()));
+        EXPECT_EQ(provider->getPrefab("prefabs/old"), nullptr);
+        EXPECT_NOT_EQ(provider->getPrefab("prefabs/shared"), nullptr);
+        EXPECT_EQ(provider->getPrefab("prefabs/shared")->getInteger("i", 0), 3);
+        EXPECT_NOT_EQ(provider->getPrefab("prefabs/new"), nullptr);
+        EXPECT_EQ(provider->getPrefab("prefabs/new")->getInteger("i", 0), 4);
+        return true;
+    }
+}
+
+namespace test {
     void registerResourceProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(resource_provider_non_uniquity_test);
         REGISTER_UNIT_TEST(resource_provider_prefabs_test);
+        REGISTER_UNIT_TEST(resource_provider_prefabs_replace_test);
         REGISTER_STEP_TEST(resource_provider_texture_loading_test);
         REGISTER_STEP_TEST(resource_provider_texture_info_and_remove_test);
         REGISTER_STEP_TEST(resource_provider_cube_texture_loading_test);
