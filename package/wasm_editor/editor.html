@@ -111,6 +111,9 @@
         var resourcesExtMapping = {
             "null" : []
         };
+        var resourcesBinExtMapping = {
+            "null" : []
+        };
         var texturesRoot = null;
         var uiNodeTree = null;
         var uiNodeName = null;
@@ -480,15 +483,21 @@
             deleteResource: async function(e) {
                 let path = uiResourceList.value;
                 if (path.length) {
-                    try {
-                        let [dir, name] = await utility.getPathDirectoryAndName(dirResources, path);
-                        const exts = resourcesExtMapping[uiInspectType];
-                        for (const ext of exts) {
-                            let file = await dir.getFileHandle(name + ext);
-                            await file.remove();
+                    for (const [root, exts] of [[dirResources, resourcesExtMapping[uiInspectType]], [dirBinaryData, resourcesBinExtMapping[uiInspectType]]]) {
+                        try {
+                            let [dir, name] = await utility.getPathDirectoryAndName(root, path);
+                            for (const ext of exts) {
+                                let file = await dir.getFileHandle(name + ext);
+                                await file.remove();
+                            }
                         }
-                    } 
-                    catch (error) {}
+                        catch (error) {}
+                    }
+                    if (uiInspectType == "inspect_prefab") {
+                        await utility.hostUpdateResources(() => {
+                            uiEditor.sendMsg("editor.reloadPrefabs", "");
+                        });
+                    }
                 }
                 listResources[uiInspectType] = listResources[uiInspectType].filter(item => item !== path);
                 uiResourceList.selectedOptions[0]?.remove();
@@ -554,6 +563,7 @@
 
             uiInspectMappingEdit["inspect_mesh"] = ["voxel_mesh_edit_0", "voxel_mesh_edit_1"];
             resourcesExtMapping["inspect_mesh"] = [".vox", ".txt"];
+            resourcesBinExtMapping["inspect_mesh"] = [".vxm"];
 
             uiBindings.meshOffset = function() {
                 let args = utility.elementValue("inspect_mesh_cx") + " " + utility.elementValue("inspect_mesh_cy") + " " + utility.elementValue("inspect_mesh_cz");
@@ -663,6 +673,7 @@
 
             uiInspectMappingEdit["inspect_ground"] = ["ground_edit_0"];
             resourcesExtMapping["inspect_ground"] = [".png"];
+            resourcesBinExtMapping["inspect_ground"] = [".grd"];
 
             utility.addNodeMenuItem("12", "Add Ground Mesh");
             utility.addInspectSection({
@@ -695,6 +706,7 @@
 
             uiInspectMappingEdit["inspect_particles"] = ["particles_edit_0", "particles_edit_1", "particles_edit_2"];
             resourcesExtMapping["inspect_particles"] = [".txt", ".tga"];
+            resourcesBinExtMapping["inspect_particles"] = [".bin"];
 
             uiBindings.particlesEmission = function(e) {
                 if (e.id == "inspect_ptc_lifetime") {
@@ -906,6 +918,7 @@
 
             uiInspectMappingEdit["inspect_raycast"] = ["raycast_edit_0"];
             resourcesExtMapping["inspect_raycast"] = [".txt"];
+            resourcesBinExtMapping["inspect_raycast"] = [".txt"];
 
             uiBindings.raycastPointType = function(e) {
                 uiEditor.sendMsg("editor.raycast.pointType", e.value);
@@ -995,6 +1008,7 @@
 
             uiInspectMappingEdit["inspect_collision"] = ["collision_edit_0"];
             resourcesExtMapping["inspect_collision"] = [".txt"];
+            resourcesBinExtMapping["inspect_collision"] = [".txt"];
 
             uiBindings.collisionShapeType = function(e) {
                 uiEditor.sendMsg("editor.collision.shapeType", e.value);
@@ -1085,6 +1099,7 @@
 
             uiInspectMappingEdit["inspect_prefab"] = [];
             resourcesExtMapping["inspect_prefab"] = [".txt"];
+            resourcesBinExtMapping["inspect_prefab"] = [];
 
             utility.addNodeMenuItem("0", "Add Prefab");
             
