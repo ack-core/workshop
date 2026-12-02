@@ -299,4 +299,49 @@ module.exports = {
             await EXPECT_TRUE(page, `() => Number(testing_value('${id}')) == ${value}`);
         }
     },
+    scenario_voxel_mesh_inspector_values: async page => {
+        const position = { inspect_node_x: 1, inspect_node_y: 2, inspect_node_z: 3 };
+        const meshes = {
+            'meshes/1x1x1': { offset: [0, 0, 0], animations: {} },
+            'meshes/knight': { offset: [7, 0, 7], animations: { attack: [7, 13, 700], death: [14, 23, 1200], idle: [0, 0, 1000], walk: [1, 6, 1000] } },
+            'meshes/ruins': { offset: [0, 0, 0], animations: {} },
+        };
+        const expectNode = async mesh => {
+            await EXPECT_TRUE(page, `() => document.getElementById('node_resource_list').value == '${mesh}'`);
+            await EXPECT_VISIBLE(page, 'node_1_resource_list');
+            await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0');
+            for (const [id, value] of Object.entries(position)) {
+                await EXPECT_TRUE(page, `() => Number(testing_value('${id}')) == ${value}`);
+            }
+            await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
+        };
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_10');
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0');
+        for (const [id, value] of Object.entries(position)) {
+            await ACTION(page, id, String(value));
+        }
+        for (const [mesh, { offset, animations }] of Object.entries(meshes)) {
+            await ACTION(page, 'node_resource_list', mesh);
+            await expectNode(mesh);
+            await ACTION(page, 'button_resource_edit');
+            await EXPECT_VISIBLE(page, 'voxel_mesh_edit_0');
+            for (const [i, id] of ['inspect_mesh_cx', 'inspect_mesh_cy', 'inspect_mesh_cz'].entries()) {
+                await EXPECT_TRUE(page, `() => Number(testing_value('${id}')) == ${offset[i]}`);
+            }
+            await EXPECT_TRUE(page, `() => testing_value('inspect_mesh_anim_list') == "${Object.keys(animations).map(a => `'${a}'`).join(' ')}"`);
+            for (const [name, [first, last, time]] of Object.entries(animations)) {
+                await ACTION(page, 'inspect_mesh_anim_list', name);
+                await EXPECT_TRUE(page, `() => testing_value('inspect_mesh_anim_name') == '${name}'`);
+                await EXPECT_TRUE(page, `() => [${first}, ${last}, ${time}].join() == ['first', 'last', 'time'].map(k => Number(testing_value('inspect_mesh_anim_' + k))).join()`);
+            }
+            await ACTION(page, 'button_resource_discard');
+            await EXPECT_HIDDEN(page, 'voxel_mesh_edit_0');
+            await expectNode(mesh);
+        }
+        await page.evaluate(() => uiBindings.spaceClick(null));
+        await EXPECT_HIDDEN(page, 'node_1_resource_list');
+        await page.evaluate(() => utility.selectNode('new0'));
+        await expectNode('meshes/ruins');
+    },
 };
