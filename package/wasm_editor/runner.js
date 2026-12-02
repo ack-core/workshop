@@ -48,7 +48,7 @@ function standInFileSystem(rootUrl) {
         async getFile() { return new File([await request(this.url, 'GET').then(r => r.blob())], this.name); }
         async createWritable() {
             const chunks = [];
-            return { write: async data => chunks.push(data), close: () => request(this.url, 'PUT', new Blob(chunks)) };
+            return { write: async data => chunks.push(data), truncate: async () => {}, close:() => request(this.url, 'PUT', new Blob(chunks)) };
         }
         remove() { return request(this.url, 'DELETE'); }
     }
