@@ -439,8 +439,8 @@ namespace {
             "#define _smooth(a, b, k) smoothstep((a), (b), (k))\n"
             "#define _min(a, b) min((a), (b))\n"
             "#define _max(a, b) max((a), (b))\n"
-            "#define _tex2d(i, a) _texture##i.sample(_sampler, a)\n"
-            "#define _texcube(i, a) _texture##i.sample(_sampler, a)\n"
+            "#define _tex2d(i, a) _texture##i.sample(_sampler##i, a)\n"
+            "#define _texcube(i, a) _texture##i.sample(_sampler##i, a)\n"
             "#define _discard() discard_fragment()\n"
             "\n"
             "struct _FrameData {\n"
@@ -464,7 +464,10 @@ namespace {
             "thread const _T1 &_texture1;\n    "
             "thread const _T2 &_texture2;\n    "
             "thread const _T3 &_texture3;\n    "
-            "thread const sampler &_sampler;\n\n";        
+            "thread const sampler &_sampler0;\n    "
+            "thread const sampler &_sampler1;\n    "
+            "thread const sampler &_sampler2;\n    "
+            "thread const sampler &_sampler3;\n\n";
         
         vsout += transformCode(funcs);
         vsout += "};\n";
@@ -489,7 +492,10 @@ namespace {
             
         vsout += std::to_string(VS_INPUT_INSTANCE_COUNT);
         vsout += ")]],\n"
-            "    sampler _sampler [[sampler(0)]],\n"
+            "    sampler _sampler0 [[sampler(0)]],\n"
+            "    sampler _sampler1 [[sampler(1)]],\n"
+            "    sampler _sampler2 [[sampler(2)]],\n"
+            "    sampler _sampler3 [[sampler(3)]],\n"
             "    texture2d<float> _texture0 [[texture(0)]],\n"
             "    texture2d<float> _texture1 [[texture(1)]],\n"
             "    texture2d<float> _texture2 [[texture(2)]],\n"
@@ -507,7 +513,7 @@ namespace {
         }
         
         vsout += variables;
-        vsout += "    _FN<texture2d<float>, texture2d<float>, texture2d<float>, texture2d<float>> _fn {framedata, constants, _texture0, _texture1, _texture2, _texture3, _sampler};\n    _InOut output;\n    output.pointSize = 1.0;\n\n";
+        vsout += "    _FN<texture2d<float>, texture2d<float>, texture2d<float>, texture2d<float>> _fn {framedata, constants, _texture0, _texture1, _texture2, _texture3, _sampler0, _sampler1, _sampler2, _sampler3};\n    _InOut output;\n    output.pointSize = 1.0;\n\n";
         vsout += transformCode(cb);
         vsout += "\n    (void)repeat_ID; (void)vertex_ID; (void)instance_ID;(void)_fn;\n";
         vsout += "    return output;\n}\n\n";
@@ -524,7 +530,10 @@ namespace {
             "};\n\n"
             "fragment _Output main_fragment(\n    "
             "_InOut input [[stage_in]],\n    "
-            "sampler _sampler [[sampler(0)]],\n";
+            "sampler _sampler0 [[sampler(0)]],\n    "
+            "sampler _sampler1 [[sampler(1)]],\n    "
+            "sampler _sampler2 [[sampler(2)]],\n    "
+            "sampler _sampler3 [[sampler(3)]],\n";
 
         for (int i = 0; i < 4; i++) {
             textureTypes[i] = textureCube[i] ? "texturecube<float>" : "texture2d<float>";
@@ -534,7 +543,7 @@ namespace {
         fsout += "    constant _FrameData &framedata [[buffer(0)]],\n";
         fsout += "    constant _Constants &constants [[buffer(1)]])\n{\n";
         fsout += "    float2 fragment_coord = input.position.xy / framedata.rtBounds.xy;\n";
-        fsout += "    float4 output_color[4] = {};\n    _FN<" + textureTypes[0] + ", " + textureTypes[1] + ", " + textureTypes[2] + ", " + textureTypes[3] + "> _fn {framedata, constants, _texture0, _texture1, _texture2, _texture3, _sampler};\n\n";
+        fsout += "    float4 output_color[4] = {};\n    _FN<" + textureTypes[0] + ", " + textureTypes[1] + ", " + textureTypes[2] + ", " + textureTypes[3] + "> _fn {framedata, constants, _texture0, _texture1, _texture2, _texture3, _sampler0, _sampler1, _sampler2, _sampler3};\n\n";
         
         std::string codeBlock = cb;
         transformTypes(codeBlock);
