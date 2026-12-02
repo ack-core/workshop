@@ -2,15 +2,29 @@
 
 import json
 import os
+import random
 import re
 import subprocess
 import sys
 import time
 
-LOOP_WAIT_MAX_SEC = 120
-OPEN_PR_MAX = 6
-CANDIDATES_MIN = 20
+LOOP_WAIT_MAX_SEC = 600
+OPEN_PR_MAX = 4
+CANDIDATES_MIN = 10
 USAGE_LIMIT_MAX = 0.75
+AREAS = {
+    "math": "testing everything declared/defined by math.h",
+    "util": "testing everything declared/defined by util.h/util.cpp",
+    "shader": "testing compilation of different shaders using makePlatformShaderSource from shader.h/shader.cpp. Read shader.cpp to understand how shaders are written",
+    "platform": "testing everything declared/defined by platform.h",
+    "rendering": "testing everything declared/defined by rendering.h and primitives rendering at different state of RenderingInterface",
+    "resource_provider": "testing everything declared/defined by resource_provider.h and that different resource types can be loaded",
+    "raycast": "testing everything declared/defined by raycast.h and that rays hit or miss differently oriented shapes with correct results",
+    "simulation": "testing everything declared/defined by simulation.h and how transforms and velocities of bodies with different descriptions change after one or more update steps",
+    "emitter_baker": "testing everything declared/defined by emitter_baker.h and how particles baked from different descriptions are rendered by scene",
+    "scene": "testing everything declared/defined by scene.h and how scene objects are rendered",
+    "stage": "testing everything declared/defined by stage.h and how ui elements are rendered and react to input",
+}
 REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
 REPORT_PATH = os.path.join(REPO_ROOT, "tmp", "tests-coverage-report.txt")
 LOG_PATH = os.path.join(REPO_ROOT, "dev-bot.log")
@@ -190,7 +204,8 @@ def step():
     log("Checking if there is enough candidates for new tests...")
     if candidates() < CANDIDATES_MIN:
         log("Test coverage report is short, appending candidates...")
-        claude("/test-coverage", "Read", "Glob", "Grep", "Edit(tmp/tests-coverage-report.txt)", "Write(tmp/tests-coverage-report.txt)", "Bash(gh pr list:*)")
+        area = random.choice(list(AREAS))
+        claude(f"/test-coverage {area} - {AREAS[area]}", "Read", "Glob", "Grep", "Edit(tmp/tests-coverage-report.txt)", "Write(tmp/tests-coverage-report.txt)", "Bash(gh pr list:*)")
 
 def main():
     sys.stdout.reconfigure(errors="replace")
@@ -202,6 +217,8 @@ def main():
             step()
         except Exception as e:
             log(f"Error: {e}")
+        
+        log("Resting...")
         time.sleep(LOOP_WAIT_MAX_SEC)
 
 
