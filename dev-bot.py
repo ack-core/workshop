@@ -11,7 +11,7 @@ import time
 LOOP_WAIT_MAX_SEC = 600
 OPEN_PR_MAX = 4
 CANDIDATES_MIN = 10
-USAGE_LIMIT_MAX = 0.75
+USAGE_LIMIT_MAX = 0.85
 AREAS = {
     "math": "testing everything declared/defined by math.h",
     "util": "testing everything declared/defined by util.h/util.cpp",
