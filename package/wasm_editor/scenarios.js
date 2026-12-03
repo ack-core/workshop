@@ -302,8 +302,8 @@ module.exports = {
     scenario_voxel_mesh_inspector_values: async page => {
         const position = { inspect_node_x: 1, inspect_node_y: 2, inspect_node_z: 3 };
         const meshes = {
-            'meshes/1x1x1': { offset: [0, 0, 0], animations: {} },
             'meshes/knight': { offset: [7, 0, 7], animations: { attack: [7, 13, 700], death: [14, 23, 1200], idle: [0, 0, 1000], walk: [1, 6, 1000] } },
+            'meshes/1x1x1': { offset: [0, 0, 0], animations: {} },
             'meshes/ruins': { offset: [0, 0, 0], animations: {} },
         };
         const expectNode = async mesh => {
@@ -330,6 +330,7 @@ module.exports = {
                 await EXPECT_TRUE(page, `() => Number(testing_value('${id}')) == ${offset[i]}`);
             }
             await EXPECT_TRUE(page, `() => [...document.getElementById('inspect_mesh_anim_list').options].map(o => o.value).sort().join() == '${Object.keys(animations)}'`);
+            await EXPECT_TRUE(page, () => testing_value('inspect_mesh_anim_name') == document.getElementById('inspect_mesh_anim_list').value);
             for (const [name, [first, last, time]] of Object.entries(animations)) {
                 await ACTION(page, 'inspect_mesh_anim_list', name);
                 await EXPECT_TRUE(page, `() => testing_value('inspect_mesh_anim_name') == '${name}'`);

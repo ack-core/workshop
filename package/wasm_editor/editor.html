@@ -654,6 +654,7 @@
             }
             uiEditor["engine.mesh.editing"] = function(data) {
                 document.getElementById("inspect_mesh_anim_list").replaceChildren();
+                ["name", "first", "last", "time"].forEach(k => utility.setElementValue("inspect_mesh_anim_" + k, ""));
                 utility.showSection("node_1_resource_list", false);
                 document.getElementById("edit_resource_buttons").hidden = false;
                 uiInspectMappingEdit["inspect_mesh"].forEach(item => {
