@@ -14,7 +14,8 @@ namespace core {
         
         enum class ShapeType {
             SPHERES = 1,
-            BOXES = 2
+            BOXES = 2,
+            CYLINDERS = 3
         };
         struct RaycastResult {
             std::uint64_t uniqueId = INVALID_UNIQUE_ID;
@@ -24,6 +25,7 @@ namespace core {
         struct StatInfo {
             std::size_t spheresShapesCount = 0;
             std::size_t boxesShapesCount = 0;
+            std::size_t cylindersShapesCount = 0;
         };
 
     public:
@@ -46,7 +48,9 @@ namespace core {
         //             points   : vector3f, repeated, element positions in local space
         //   SPHERES:  radiuses : number, repeated, radius of each sphere with center at points[i]
         //   BOXES:    sizes    : vector3f, repeated, box with min corner at points[i] - 0.5 and max corner at points[i] + sizes[i] - 0.5
-        // 
+        //   CYLINDERS: radiuses : number, repeated, radius of each cylinder with center at points[i]
+        //              heights  : number, repeated, cylinder along local Y from points[i].y - heights[i] / 2 to points[i].y + heights[i] / 2
+        //
         // @uniqueId - returned in RaycastResult on hit
         // @mask     - shape is checked only if (mask & rayCast mask) != 0
         // @return nullptr if type is unknown
