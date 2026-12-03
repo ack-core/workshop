@@ -296,6 +296,36 @@ namespace test {
         return true;
     }
 
+    bool simulationPolygonObstacleEdges(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", int(core::SimulationInterface::ShapeType::ObstaclePolygonXZ));
+        desc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f), false);
+        desc.setVector3f("points", math::vector3f(4.0f, 0.0f, 0.0f), false);
+        desc.setVector3f("points", math::vector3f(0.0f, 0.0f, 4.0f), false);
+        core::SimulationInterface::BodyPtr triangle = api.simulation->addBody(desc);
+        triangle->setTransform(math::transform3f({0, 1, 0}, 1.5707963f));
+
+        core::SimulationInterface::BodyPtr sliding = addTestCircle(api, {-4, 0, 2}, {1, 0, 0});
+        core::SimulationInterface::BodyPtr cornered = addTestCircle(api, {0.3f, 0, 4.6f}, {0, 0, -1});
+        const float halfSqrt2 = 0.7071068f;
+
+        api.simulation->update(0.3f);
+        EXPECT_LT(std::fabs(cornered->getTransform().v3.x - 0.5f * halfSqrt2), 1.0e-4f);
+        EXPECT_LT(std::fabs(cornered->getTransform().v3.z - 4.0f - 0.5f * halfSqrt2), 1.0e-4f);
+
+        for (int i = 0; i < 9; i++) {
+            api.simulation->update(0.3f);
+            const math::vector3f pos = sliding->getTransform().v3.xyz;
+            EXPECT_LT(0.5f - 1.0e-4f, (pos.z - pos.x - 4.0f) * halfSqrt2);
+        }
+
+        EXPECT_LT(std::fabs(sliding->getTransform().v3.x + 1.5f + 0.5f * halfSqrt2), 1.0e-4f);
+        EXPECT_LT(std::fabs(sliding->getTransform().v3.z - 2.5f - 0.5f * halfSqrt2), 1.0e-4f);
+        EXPECT_LT(std::fabs(sliding->getVelocity().x - 0.5f), 1.0e-4f);
+        EXPECT_LT(std::fabs(sliding->getVelocity().z - 0.5f), 1.0e-4f);
+        return true;
+    }
+
     bool simulationBodyInitialState(const API &api) {
         util::Description desc;
         desc.setInteger("type", int(core::SimulationInterface::ShapeType::CircleXZ));
@@ -413,6 +443,7 @@ namespace test {
         REGISTER_UNIT_TEST(simulationCircleObstacleDistanceConstraint);
         REGISTER_UNIT_TEST(simulationBodyProperties);
         REGISTER_UNIT_TEST(simulationObstacleTransform);
+        REGISTER_UNIT_TEST(simulationPolygonObstacleEdges);
         REGISTER_UNIT_TEST(simulationBodyInitialState);
         REGISTER_UNIT_TEST(simulationReleasedConstraintAndBody);
         REGISTER_UNIT_TEST(simulationStatistics);
