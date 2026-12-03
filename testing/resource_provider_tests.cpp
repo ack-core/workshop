@@ -533,6 +533,56 @@ namespace test {
 }
 
 namespace test {
+    class resource_provider_missing_texture_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<resource_provider_missing_texture_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            const char *content = "not an image";
+            api.platform->saveFile(FILE, reinterpret_cast<const std::uint8_t *>(content), std::strlen(content), [this, api](bool) {
+                api.resourceProvider->getOrLoadTexture(MISSING, [this](const foundation::RenderTexturePtr &texture) {
+                    _missingLoaded = true;
+                    _missing = texture;
+                });
+                api.resourceProvider->getOrLoadTexture(INVALID, [this, api](const foundation::RenderTexturePtr &texture) {
+                    _invalidLoaded = true;
+                    _invalid = texture;
+                    api.platform->saveFile(FILE, nullptr, 0, [](bool) {});
+                });
+                api.resourceProvider->getOrLoadTexture(VALID, [this](const foundation::RenderTexturePtr &texture) {
+                    _valid = texture;
+                });
+            });
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_missingLoaded);
+            EXPECT_EQ(_missing, nullptr);
+            EXPECT_TRUE(_invalidLoaded);
+            EXPECT_EQ(_invalid, nullptr);
+            EXPECT_EQ(api.resourceProvider->getTextureInfo(MISSING), nullptr);
+            EXPECT_EQ(api.resourceProvider->getTextureInfo(INVALID), nullptr);
+            EXPECT_NOT_EQ(_valid, nullptr);
+            EXPECT_EQ(_valid->getWidth(), 32);
+            return true;
+        }
+
+    private:
+        static constexpr const char *MISSING = "resource_provider_tests/missing_texture";
+        static constexpr const char *INVALID = "resource_provider_tests/invalid_texture";
+        static constexpr const char *FILE = "resource_provider_tests/invalid_texture.png";
+        static constexpr const char *VALID = "resource_provider_tests/resource_provider_texture_loading_test";
+
+        foundation::RenderTexturePtr _missing;
+        foundation::RenderTexturePtr _invalid;
+        foundation::RenderTexturePtr _valid;
+        bool _missingLoaded = false;
+        bool _invalidLoaded = false;
+    };
+}
+
+namespace test {
     bool resource_provider_prefabs_test(const API &api) {
         const resource::ResourceProviderPtr provider = resource::ResourceProvider::instance(api.platform, api.rendering);
         api.platform->setSuppressOutput(false, true);
@@ -612,5 +662,6 @@ namespace test {
         REGISTER_STEP_TEST(resource_provider_ground_loading_test);
         REGISTER_STEP_TEST(resource_provider_statistics_test);
         REGISTER_STEP_TEST(resource_provider_mixed_requests_queue_test);
+        REGISTER_STEP_TEST(resource_provider_missing_texture_test);
     }
 }
