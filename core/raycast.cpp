@@ -15,7 +15,7 @@ namespace {
         int boxAxis;
         float boxSign;
         const math::transform3f *boxTransform;
-        math::vector3f cylinderNormal;
+        float cylinderCap;
         const math::transform3f *cylinderTransform;
     };
 }
@@ -289,7 +289,7 @@ namespace core {
                 );
                 const float rSq = cylinder.radius * cylinder.radius;
                 float tBest = std::numeric_limits<float>::max();
-                math::vector3f normal;
+                float cap = 0.0f;
 
                 const float a = d.x * d.x + d.z * d.z;
                 if (a > std::numeric_limits<float>::epsilon()) {
@@ -300,7 +300,6 @@ namespace core {
                         for (const float t : {(-halfB - sqrtD) / a, (-halfB + sqrtD) / a}) {
                             if (t >= 0.0f && std::fabs(o.y + d.y * t) <= cylinder.halfHeight) {
                                 tBest = t;
-                                normal = math::vector3f(o.x + d.x * t, 0.0f, o.z + d.z * t);
                                 break;
                             }
                         }
@@ -313,7 +312,7 @@ namespace core {
                         const float pz = o.z + d.z * t;
                         if (t >= 0.0f && t < tBest && px * px + pz * pz <= rSq) {
                             tBest = t;
-                            normal = math::vector3f(0.0f, sign, 0.0f);
+                            cap = sign;
                         }
                     }
                 }
@@ -322,20 +321,17 @@ namespace core {
                 }
                 im.t = tBest;
                 im.shape = this;
-                im.cylinderNormal = normal;
+                im.cylinderCap = cap;
                 im.cylinderTransform = &cylinder.finalTransform;
             }
         }
         RaycastInterface::RaycastResult completeCast(const math::vector3f &start, const math::vector3f &dir, float length, const IntersectIntermediateInfo &im) const override {
             RaycastInterface::RaycastResult result;
-            const math::vector3f &n = im.cylinderNormal;
             const math::transform3f &tr = *im.cylinderTransform;
-            result.normal = math::vector3f(
-                n.x * tr.m11 + n.y * tr.m21 + n.z * tr.m31,
-                n.x * tr.m12 + n.y * tr.m22 + n.z * tr.m32,
-                n.x * tr.m13 + n.y * tr.m23 + n.z * tr.m33
-            ).normalized(1.0f);
+            const math::vector3f axis(tr.m21, tr.m22, tr.m23);
             result.point = start + dir * im.t;
+            const math::vector3f delta = result.point - math::vector3f(tr.m41, tr.m42, tr.m43);
+            result.normal = (im.cylinderCap != 0.0f ? axis * im.cylinderCap : delta - axis * axis.dot(delta)).normalized(1.0f);
             result.uniqueId = uniqueId;
             return result;
         }

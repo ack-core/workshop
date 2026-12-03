@@ -534,32 +534,81 @@ namespace test {
         const core::RaycastInterface::ShapePtr shape = api.raycast->addShape(desc, 93);
         EXPECT_NOT_EQ(shape, nullptr);
 
+        const float c = std::cos(MATH_PI / 6.0f);
+        const math::vector3f center = math::vector3f(0.0f, 40.0f, 5.0f);
+        const math::vector3f radial = math::vector3f(c, 0.5f, 0.0f);
+        const math::vector3f axis = math::vector3f(-0.5f, c, 0.0f);
         shape->setTransform({
-            math::vector4f(0.0f, -1.0f, 0.0f, 0.0f),
-            math::vector4f(1.0f, 0.0f, 0.0f, 0.0f),
+            math::vector4f(radial, 0.0f),
+            math::vector4f(axis, 0.0f),
             math::vector4f(0.0f, 0.0f, 1.0f, 0.0f),
-            math::vector4f(220.0f, 0.0f, 5.0f, 1.0f)
+            math::vector4f(center, 1.0f)
         });
 
-        const core::RaycastInterface::RaycastResult side = api.raycast->rayCast(math::vector3f(221.5f, 0.0f, 0.0f), math::vector3f(0.0f, 0.0f, 1.0f), 10.0f);
+        const math::vector3f sideStart = center + axis + radial * 0.6f - math::vector3f(0.0f, 0.0f, 5.0f);
+        const core::RaycastInterface::RaycastResult side = api.raycast->rayCast(sideStart, math::vector3f(0.0f, 0.0f, 1.0f), 10.0f);
         EXPECT_EQ(side.uniqueId, 93u);
-        EXPECT_EQ_F(side.point.x, 221.5f);
-        EXPECT_EQ_F(side.point.z, 4.0f);
-        EXPECT_EQ_F(side.normal.x, 0.0f);
-        EXPECT_EQ_F(side.normal.y, 0.0f);
-        EXPECT_EQ_F(side.normal.z, -1.0f);
+        EXPECT_EQ_F(side.point.x, sideStart.x);
+        EXPECT_EQ_F(side.point.y, sideStart.y);
+        EXPECT_EQ_F(side.point.z, 4.2f);
+        EXPECT_EQ_F(side.normal.x, 0.6f * c);
+        EXPECT_EQ_F(side.normal.y, 0.3f);
+        EXPECT_EQ_F(side.normal.z, -0.8f);
 
-        const core::RaycastInterface::RaycastResult cap = api.raycast->rayCast(math::vector3f(230.0f, 0.5f, 5.0f), math::vector3f(-1.0f, 0.0f, 0.0f), 10.0f);
+        const core::RaycastInterface::RaycastResult cap = api.raycast->rayCast(center + axis * 5.0f + radial * 0.5f, axis * -1.0f, 10.0f);
+        const math::vector3f capPoint = center + axis * 2.0f + radial * 0.5f;
         EXPECT_EQ(cap.uniqueId, 93u);
-        EXPECT_EQ_F(cap.point.x, 222.0f);
-        EXPECT_EQ_F(cap.normal.x, 1.0f);
-        EXPECT_EQ_F(cap.normal.y, 0.0f);
+        EXPECT_EQ_F(cap.point.x, capPoint.x);
+        EXPECT_EQ_F(cap.point.y, capPoint.y);
+        EXPECT_EQ_F(cap.point.z, capPoint.z);
+        EXPECT_EQ_F(cap.normal.x, axis.x);
+        EXPECT_EQ_F(cap.normal.y, axis.y);
         EXPECT_EQ_F(cap.normal.z, 0.0f);
 
-        const core::RaycastInterface::RaycastResult unrotated = api.raycast->rayCast(math::vector3f(220.0f, 1.5f, 0.0f), math::vector3f(0.0f, 0.0f, 1.0f), 10.0f);
+        const core::RaycastInterface::RaycastResult unrotated = api.raycast->rayCast(math::vector3f(0.9f, 41.9f, 0.0f), math::vector3f(0.0f, 0.0f, 1.0f), 10.0f);
         EXPECT_EQ(unrotated.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
         return true;
     }
+}
+
+namespace test {
+    class raycast_cylinder_visual_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<raycast_cylinder_visual_test>();
+        }
+        void init(const API &api) override {
+            api.scene->setLinesDrawingEnabled(true);
+            api.scene->setCameraLookAt({0.0f, 6.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+
+            util::Description desc;
+            desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::CYLINDERS));
+            desc.setVector3f("points", math::vector3f(-3.0f, 0.0f, 0.0f), false);
+            desc.setVector3f("points", math::vector3f(3.0f, 0.0f, 0.0f), false);
+            desc.setNumber("radiuses", 1.0, false);
+            desc.setNumber("radiuses", 2.0, false);
+            desc.setNumber("heights", 3.0, false);
+            desc.setNumber("heights", 1.0, false);
+            _upright = api.raycast->addShape(desc, 1);
+
+            desc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f));
+            desc.setNumber("radiuses", 0.5);
+            desc.setNumber("heights", 4.0);
+            _rotated = api.raycast->addShape(desc, 2);
+            _rotated->setTransform(math::transform3f({0.0f, 0.0f, 1.0f}, MATH_PI / 6.0f).translated({0.0f, 0.0f, -2.0f}));
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 64;
+        }
+
+    private:
+        core::RaycastInterface::ShapePtr _upright;
+        core::RaycastInterface::ShapePtr _rotated;
+    };
 }
 
 namespace test {
@@ -581,5 +630,6 @@ namespace test {
         REGISTER_UNIT_TEST(raycast_cylinder_hit_test);
         REGISTER_UNIT_TEST(raycast_start_inside_cylinder_test);
         REGISTER_UNIT_TEST(raycast_rotated_cylinder_test);
+        REGISTER_SCREENSHOT_TEST("raycast_tests", raycast_cylinder_visual_test);
     }
 }
