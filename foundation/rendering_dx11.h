@@ -37,6 +37,7 @@ namespace foundation {
     class Direct3D11Texture : public RenderTexture {
     public:
         Direct3D11Texture(const ComPtr<ID3D11Texture2D> &texture, const ComPtr<ID3D11ShaderResourceView> &view, RenderTextureFormat format, std::uint32_t w, std::uint32_t h, std::uint32_t mipCount);
+        Direct3D11Texture(const Direct3D11Texture &base, std::uint32_t w, std::uint32_t h, const math::vector2f &uvStart, const math::vector2f &uvSize);
         ~Direct3D11Texture() override;
 
         auto getWidth() const -> std::uint32_t override;
@@ -55,6 +56,8 @@ namespace foundation {
         std::uint32_t _width;
         std::uint32_t _height;
         std::uint32_t _mipCount;
+        math::vector2f _uvStart = {0.0f, 0.0f};
+        math::vector2f _uvSize = {1.0f, 1.0f};
     };
 
     class Direct3D11Target : public RenderTarget {
@@ -124,6 +127,7 @@ namespace foundation {
         auto createShader(const char *src, const InputLayout &layout, bool suppressErrors) -> RenderShaderPtr override;
         auto createTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const std::initializer_list<const void *> &mipsData) -> RenderTexturePtr override;
         auto createCubeTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const void *(&faceData)[6]) -> RenderTexturePtr override;
+        auto createAtlasTexture(const RenderTexturePtr &texture, const math::vector2f &startUV, const math::vector2f &sizeUV) -> RenderTexturePtr override;
         auto createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer) -> RenderTargetPtr override;
         auto createData(const InputLayout &layout, const void *data, std::uint32_t vcnt, const std::uint32_t *indexes, std::uint32_t icnt) -> RenderDataPtr override;
 

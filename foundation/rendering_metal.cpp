@@ -116,12 +116,14 @@ namespace foundation {
         g_statistics.texturesCount--;
     }
 
-    MetalTexture::MetalTexture(id<MTLTexture> texture, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h, std::uint32_t mipCount)
+    MetalTexture::MetalTexture(id<MTLTexture> texture, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h, std::uint32_t mipCount, const math::vector2f &uvStart, const math::vector2f &uvSize)
         : _texture(texture)
         , _format(fmt)
         , _width(w)
         , _height(h)
         , _mipCount(mipCount)
+        , _uvStart(uvStart)
+        , _uvSize(uvSize)
     {
     }
     
@@ -146,11 +148,11 @@ namespace foundation {
     }
 
     math::vector2f MetalTexture::getUVStart() const {
-        return math::vector2f(0.0f, 0.0f);
+        return _uvStart;
     }
 
     math::vector2f MetalTexture::getUVSize() const {
-        return math::vector2f(1.0f, 1.0f);
+        return _uvSize;
     }
 
     id<MTLTexture> MetalTexture::getNativeTexture() const {
@@ -424,6 +426,14 @@ namespace foundation {
 
             return std::make_shared<MetalTexture>(texture, format, w, h, 1);
         }
+    }
+
+    RenderTexturePtr MetalRendering::createAtlasTexture(const RenderTexturePtr &texture, const math::vector2f &startUV, const math::vector2f &sizeUV) {
+        const std::uint32_t w = std::uint32_t(float(texture->getWidth()) * sizeUV.x + 0.5f);
+        const std::uint32_t h = std::uint32_t(float(texture->getHeight()) * sizeUV.y + 0.5f);
+        const math::vector2f uvStart = texture->getUVStart() + startUV * texture->getUVSize();
+        const id<MTLTexture> native = static_cast<const MetalTexBase *>(texture.get())->getNativeTexture();
+        return std::make_shared<MetalTexture>(native, texture->getFormat(), w, h, texture->getMipCount(), uvStart, sizeUV * texture->getUVSize());
     }
     
     RenderTargetPtr MetalRendering::createRenderTarget(RenderTextureFormat format, std::uint32_t count, std::uint32_t w, std::uint32_t h, bool withZBuffer) {

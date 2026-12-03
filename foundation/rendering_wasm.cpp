@@ -198,6 +198,14 @@ namespace foundation {
     bool WASMTexture::isCube() const {
         return _cube;
     }
+    WASMAtlasTexture::WASMAtlasTexture(const RenderTexturePtr &base, std::uint32_t w, std::uint32_t h, const math::vector2f &uvStart, const math::vector2f &uvSize)
+        : _base(std::static_pointer_cast<WASMTexBase>(base))
+        , _width(w)
+        , _height(h)
+        , _uvStart(uvStart)
+        , _uvSize(uvSize)
+    {
+    }
 }
 
 namespace foundation {
@@ -358,6 +366,13 @@ namespace foundation {
         return result;
     }
 
+    RenderTexturePtr WASMRendering::createAtlasTexture(const RenderTexturePtr &texture, const math::vector2f &startUV, const math::vector2f &sizeUV) {
+        const std::uint32_t w = std::uint32_t(float(texture->getWidth()) * sizeUV.x + 0.5f);
+        const std::uint32_t h = std::uint32_t(float(texture->getHeight()) * sizeUV.y + 0.5f);
+        const math::vector2f uvStart = texture->getUVStart() + startUV * texture->getUVSize();
+        return std::make_shared<WASMAtlasTexture>(texture, w, h, uvStart, sizeUV * texture->getUVSize());
+    }
+
     RenderTargetPtr WASMRendering::createRenderTarget(RenderTextureFormat format, std::uint32_t count, std::uint32_t w, std::uint32_t h, bool withZBuffer) {
         RenderTargetPtr result = nullptr;
         
@@ -470,7 +485,7 @@ namespace foundation {
     void WASMRendering::applyTextures(const std::initializer_list<std::pair<RenderTexturePtr, SamplerType>> &textures) {
         if (_currentShader) {
             for (std::size_t i = 0; i < textures.size(); i++) {
-                const WASMTexture *platformTexture = static_cast<const WASMTexture *>(textures.begin()[i].first.get());
+                const WASMTexBase *platformTexture = static_cast<const WASMTexBase *>(textures.begin()[i].first.get());
                 webgl_applyTexture(i, platformTexture ? platformTexture->getWebGLTexture() : 0, int(textures.begin()[i].second), platformTexture && platformTexture->isCube());
             }
         }
@@ -479,7 +494,7 @@ namespace foundation {
     void WASMRendering::applyTextures(const std::vector<std::pair<RenderTexturePtr, SamplerType>> &textures) {
         if (_currentShader) {
             for (std::size_t i = 0; i < textures.size(); i++) {
-                const WASMTexture *platformTexture = static_cast<const WASMTexture *>(textures.begin()[i].first.get());
+                const WASMTexBase *platformTexture = static_cast<const WASMTexBase *>(textures.begin()[i].first.get());
                 webgl_applyTexture(i, platformTexture ? platformTexture->getWebGLTexture() : 0, int(textures.begin()[i].second), platformTexture && platformTexture->isCube());
             }
         }

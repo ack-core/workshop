@@ -134,6 +134,19 @@ namespace foundation {
         g_statistics.texturesCount++;
     }
 
+    Direct3D11Texture::Direct3D11Texture(const Direct3D11Texture &base, std::uint32_t w, std::uint32_t h, const math::vector2f &uvStart, const math::vector2f &uvSize)
+        : _texture(base._texture)
+        , _view(base._view)
+        , _format(base._format)
+        , _width(w)
+        , _height(h)
+        , _mipCount(base._mipCount)
+        , _uvStart(uvStart)
+        , _uvSize(uvSize)
+    {
+        g_statistics.texturesCount++;
+    }
+
     Direct3D11Texture::~Direct3D11Texture() {
         g_statistics.texturesCount--;
     }
@@ -155,11 +168,11 @@ namespace foundation {
     }
 
     auto Direct3D11Texture::getUVStart() const -> math::vector2f {
-        return math::vector2f(0.0f, 0.0f);
+        return _uvStart;
     }
 
     auto Direct3D11Texture::getUVSize() const -> math::vector2f {
-        return math::vector2f(1.0f, 1.0f);
+        return _uvSize;
     }
 
     auto Direct3D11Texture::getShaderResourceView() const -> ID3D11ShaderResourceView * {
@@ -645,6 +658,13 @@ namespace foundation {
         _device->CreateShaderResourceView(texture.Get(), &viewDesc, &view);
 
         return std::make_shared<Direct3D11Texture>(texture, view, format, w, h, 1);
+    }
+
+    auto Direct3D11Rendering::createAtlasTexture(const RenderTexturePtr &texture, const math::vector2f &startUV, const math::vector2f &sizeUV) -> RenderTexturePtr {
+        const std::uint32_t w = std::uint32_t(float(texture->getWidth()) * sizeUV.x + 0.5f);
+        const std::uint32_t h = std::uint32_t(float(texture->getHeight()) * sizeUV.y + 0.5f);
+        const math::vector2f uvStart = texture->getUVStart() + startUV * texture->getUVSize();
+        return std::make_shared<Direct3D11Texture>(*static_cast<const Direct3D11Texture *>(texture.get()), w, h, uvStart, sizeUV * texture->getUVSize());
     }
 
     auto Direct3D11Rendering::createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer) -> RenderTargetPtr {
