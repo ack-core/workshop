@@ -25,10 +25,12 @@ namespace test {
             ui::Img9SlicePtr slice = api.stage->addImg9Slice(std::nullopt, nullptr, {.texture = STAGE_TEXTURE});
             ui::TextLinePtr line = api.stage->addTextLine(std::nullopt, nullptr, {});
             ui::TextBlockPtr block = api.stage->addTextBlock(std::nullopt, nullptr, {});
-            api.stage->updateAndDraw(0.0f);
-
             EXPECT_NOT_EQ(image, nullptr);
             EXPECT_NOT_EQ(slice, nullptr);
+
+            const std::uint32_t pixel = 0xffffffff;
+            image->setTexture(api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, {&pixel}));
+            api.stage->updateAndDraw(0.0f);
 
             const ui::StageInterface::StatInfo stats = api.stage->getStatistics();
             EXPECT_EQ(stats.totalElementsCount, 5);
@@ -39,6 +41,7 @@ namespace test {
             EXPECT_EQ(stats.img9SlicesCount, 1);
             EXPECT_EQ(stats.textLinesCount, 1);
             EXPECT_EQ(stats.textBlocksCount, 1);
+            EXPECT_LT(0, stats.drawCallsCount);
         }
         api.stage->updateAndDraw(0.0f);
 
@@ -50,6 +53,7 @@ namespace test {
         EXPECT_EQ(after.img9SlicesCount, 0);
         EXPECT_EQ(after.textLinesCount, 0);
         EXPECT_EQ(after.textBlocksCount, 0);
+        EXPECT_EQ(after.drawCallsCount, 0);
         return true;
     }
 
@@ -126,6 +130,7 @@ namespace test {
             ui::TextBlockPtr block = api.stage->addTextBlock(std::nullopt, nullptr, {});
             api.stage->clear();
         }
+        api.stage->updateAndDraw(0.0f);
 
         const ui::StageInterface::StatInfo stats = api.stage->getStatistics();
         EXPECT_EQ(stats.totalElementsCount, 0);
