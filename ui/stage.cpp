@@ -23,7 +23,17 @@ namespace ui {
         virtual ~StageFacility() = default;
 
     public:
+        void setCropRect(const math::vector2f &lt, const math::vector2f &rb) {
+            const float scale = getPlatform()->getScreenScale();
+            cropLT = lt;
+            cropRB = rb;
+            getRendering()->setCullingRect(lt * scale, rb * scale);
+        }
+
+    public:
         StageInterface::StatInfo statistics;
+        math::vector2f cropLT = math::vector2f(0, 0);
+        math::vector2f cropRB = math::vector2f(0, 0);
     };
 }
 
@@ -344,6 +354,40 @@ namespace ui {
         
         math::vector2f _screenPosition = {0, 0};
         math::vector3f _worldPosition = {0, 0, 0};
+    };
+}
+
+//---
+
+namespace ui {
+    class CropImpl : public ElementImpl, public StageInterface::Crop {
+    public:
+        CropImpl(StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size) : ElementImpl(facility, parent) {
+            _facility.statistics.cropsCount++;
+            _size = size;
+        }
+        ~CropImpl() override {
+            _facility.statistics.cropsCount--;
+        }
+
+    public:
+        void setSize(const math::vector2f &size) override {
+            _size = size;
+        }
+        bool onInteraction(ui::Action action, std::size_t id, float x, float y) override {
+            const bool isInside = x >= _globalPosition.x && y >= _globalPosition.y && x < _globalPosition.x + _size.x && y < _globalPosition.y + _size.y;
+            return (isInside || action != ui::Action::PRESS) && ElementImpl::onInteraction(action, id, x, y);
+        }
+        void draw() override {
+            const math::vector2f prevLT = _facility.cropLT;
+            const math::vector2f prevRB = _facility.cropRB;
+            const math::vector2f lt = math::vector2f(std::max(prevLT.x, _globalPosition.x), std::max(prevLT.y, _globalPosition.y));
+            const math::vector2f rb = math::vector2f(std::min(prevRB.x, _globalPosition.x + _size.x), std::min(prevRB.y, _globalPosition.y + _size.y));
+
+            _facility.setCropRect(lt, math::vector2f(std::max(lt.x, rb.x), std::max(lt.y, rb.y)));
+            ElementImpl::draw();
+            _facility.setCropRect(prevLT, prevRB);
+        }
     };
 }
 
@@ -850,6 +894,7 @@ namespace ui {
         auto getStatistics() const -> const StatInfo & override { return _statistics; }
         auto getNamedElement(const std::string &name) -> std::shared_ptr<Element> override;
         auto addPivot(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, PivotParams &&params) -> std::shared_ptr<Pivot> override;
+        auto addCrop(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, CropParams &&params) -> std::shared_ptr<Crop> override;
         auto addImage(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ImageParams &&params) -> std::shared_ptr<Image> override;
         auto addImgCustom(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) -> std::shared_ptr<ImgCustom> override;
         auto addImg9Slice(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) -> std::shared_ptr<Img9Slice> override;
@@ -980,7 +1025,24 @@ namespace ui {
         
         return result;
     }
-    
+
+    std::shared_ptr<StageInterface::Crop> StageInterfaceImpl::addCrop(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, CropParams &&params) {
+        std::shared_ptr<CropImpl> result = std::make_shared<CropImpl>(*this, parent, params.size);
+        result->setAnchor(params.anchorTarget, params.anchorH, params.anchorV, params.anchorOffset.x, params.anchorOffset.y);
+
+        if (parent == nullptr) {
+            _topLevelElements.emplace_back(result);
+        }
+        else {
+            std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
+        }
+        if (name.has_value()) {
+            _namedElements.emplace(*name, result);
+        }
+
+        return result;
+    }
+
     std::shared_ptr<StageInterface::Image> StageInterfaceImpl::addImage(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ImageParams &&params) {
         std::shared_ptr<ImageImpl> result;
         
@@ -1125,6 +1187,8 @@ namespace ui {
             for (const auto &topLevelElement : _topLevelElements) {
                 topLevelElement->updateCoordinates();
             }
+            cropLT = math::vector2f(0.0f, 0.0f);
+            cropRB = math::vector2f(_platform->getScreenWidth(), _platform->getScreenHeight()) / _platform->getScreenScale();
             for (const auto &topLevelElement : _topLevelElements) {
                 topLevelElement->draw();
             }
