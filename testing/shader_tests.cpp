@@ -617,6 +617,61 @@ namespace test {
         EXPECT_NOT_EQ(api.rendering->createShader(swizzledSrc, layout), nullptr);
         return true;
     }
+
+    bool shader_float_vertex_attribute_formats_test(const API& api) {
+        // HALF, FLOAT and normalized formats are read as float types in 'vssrc' code with repeat = 1 and repeat > 1
+        //
+        const char* shaderSrc = R"(
+            vssrc {
+                float4 h = float4(vertex_h2, 0.0, 0.0) + vertex_h4;
+                float4 f = float4(vertex_f1, vertex_f2, 0.0) + float4(vertex_f3, 1.0) + vertex_f4;
+                float4 sn = float4(vertex_s2n, 0.0, 0.0) + vertex_s4n;
+                float4 usn = float4(vertex_us2n, 0.0, 0.0) + vertex_us4n;
+                output_position = h + f + sn + usn + vertex_b4n;
+            }
+            fssrc {
+                output_color[0] = float4(1.0, 1.0, 1.0, 1.0);
+            }
+        )";
+        using F = foundation::InputAttributeFormat;
+        const std::vector<foundation::InputLayout::Attribute> attributes = {
+            {"h2", F::HALF2}, {"h4", F::HALF4},
+            {"f1", F::FLOAT1}, {"f2", F::FLOAT2}, {"f3", F::FLOAT3}, {"f4", F::FLOAT4},
+            {"s2n", F::SHORT2_NRM}, {"s4n", F::SHORT4_NRM},
+            {"us2n", F::USHORT2_NRM}, {"us4n", F::USHORT4_NRM},
+            {"b4n", F::BYTE4_NRM},
+        };
+        EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 1, .attributes = attributes }), nullptr);
+        EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4, .attributes = attributes }), nullptr);
+        return true;
+    }
+
+    bool shader_integer_vertex_attribute_formats_test(const API& api) {
+        // SHORT, USHORT, BYTE4, INT and UINT formats are read as integer types in 'vssrc' code with repeat = 1 and repeat > 1
+        //
+        const char* shaderSrc = R"(
+            vssrc {
+                float4 s = float4(float2(vertex_s2), float2(vertex_us2)) + float4(vertex_s4) + float4(vertex_us4) + float4(vertex_b4);
+                int4 i = vertex_i4 + int4(vertex_i3, vertex_i1) + int4(vertex_i2, vertex_i2);
+                uint4 u = vertex_u4 + uint4(vertex_u3, vertex_u1) + uint4(vertex_u2, vertex_u2);
+                output_position = s + float4(i) + float4(u);
+            }
+            fssrc {
+                output_color[0] = float4(1.0, 1.0, 1.0, 1.0);
+            }
+        )";
+        using F = foundation::InputAttributeFormat;
+        const std::vector<foundation::InputLayout::Attribute> attributes = {
+            {"s2", F::SHORT2}, {"s4", F::SHORT4},
+            {"us2", F::USHORT2}, {"us4", F::USHORT4},
+            {"b4", F::BYTE4},
+            {"i1", F::INT1}, {"i2", F::INT2}, {"i3", F::INT3}, {"i4", F::INT4},
+            {"u1", F::UINT1}, {"u2", F::UINT2}, {"u3", F::UINT3}, {"u4", F::UINT4},
+        };
+        EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 1, .attributes = attributes }), nullptr);
+        EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4, .attributes = attributes }), nullptr);
+        return true;
+    }
 }
 
 namespace test {
@@ -636,5 +691,7 @@ namespace test {
         REGISTER_UNIT_TEST(shader_frame_data_test);
         REGISTER_UNIT_TEST(shader_block_errors_test);
         REGISTER_UNIT_TEST(shader_multiple_output_colors_test);
+        REGISTER_UNIT_TEST(shader_float_vertex_attribute_formats_test);
+        REGISTER_UNIT_TEST(shader_integer_vertex_attribute_formats_test);
     }
 }
