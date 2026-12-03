@@ -358,17 +358,17 @@ namespace test {
                  0.5f,  0.5f, 0.0f,
                  0.0f,  0.0f, 0.0f,
             };
-            const std::uint32_t initialIndexes[] = { 0, 1, 4, 1, 3, 4 };
-            const std::uint32_t replacedIndexes[] = { 3, 2, 4, 2, 0, 4 };
+            const std::uint32_t initialIndexes[] = { 0, 1, 4, 1, 3, 4, 2, 0, 4 };
+            const std::uint32_t replacedIndexes[] = { 3, 2, 4 };
 
             api.scene->setCameraLookAt({0.0f, 0.0f, 5.0f}, {0.0f, 0.0f, 0.0f});
             _gbufferMesh = api.scene->addCustomMesh(layout, gbufferShaderSrc, true);
-            _gbufferMesh->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 5, initialIndexes, 6);
-            _gbufferMesh->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 5, replacedIndexes, 6);
+            _gbufferMesh->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 5, initialIndexes, 9);
+            _gbufferMesh->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 5, replacedIndexes, 3);
             _gbufferMesh->setShaderConstants(math::transform3f::identity().translated({-1.0f, 0.0f, 0.0f}).flat);
             _screenMesh = api.scene->addCustomMesh(layout, screenShaderSrc, false);
-            _screenMesh->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 5, initialIndexes, 6);
-            _screenMesh->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 5, replacedIndexes, 6);
+            _screenMesh->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 5, initialIndexes, 9);
+            _screenMesh->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 5, replacedIndexes, 3);
             _screenMesh->setShaderConstants(math::transform3f::identity().translated({1.0f, 0.0f, 0.0f}).flat);
         }
         void updateAndDraw(const API &api) override {}
