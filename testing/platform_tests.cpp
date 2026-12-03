@@ -368,6 +368,50 @@ namespace test {
 }
 
 namespace test {
+    class platform_file_overwrite_and_multiple_loading_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<platform_file_overwrite_and_multiple_loading_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            const char *first = "first-content";
+            api.platform->saveFile("platform_tests/file_saved.txt", reinterpret_cast<const std::uint8_t *>(first), 13, [this, platform = api.platform](bool) {
+                const char *second = "second";
+                platform->saveFile("platform_tests/file_saved.txt", reinterpret_cast<const std::uint8_t *>(second), 6, [this, platform](bool result) {
+                    _saved = result;
+                    for (std::size_t i = 0; i < 3; i++) {
+                        platform->loadFile("platform_tests/file_saved.txt", [this](ByteDataPtr &&data, std::size_t size) {
+                            _loaded.emplace_back(std::move(data), size);
+                        });
+                    }
+                    _loadTasksCount = platform->getStatistics().fileLoadTasksCount;
+                });
+            });
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_saved);
+            EXPECT_EQ(_loadTasksCount, 3);
+            EXPECT_EQ(api.platform->getStatistics().fileLoadTasksCount, 0);
+            EXPECT_EQ(_loaded.size(), 3);
+            for (const auto &[data, size] : _loaded) {
+                EXPECT_EQ(size, 6);
+                EXPECT_EQ(std::string(reinterpret_cast<const char *>(data.get()), size), "second");
+            }
+            EXPECT_NOT_EQ(_loaded[0].first.get(), _loaded[1].first.get());
+            EXPECT_NOT_EQ(_loaded[1].first.get(), _loaded[2].first.get());
+            EXPECT_NOT_EQ(_loaded[0].first.get(), _loaded[2].first.get());
+            return true;
+        }
+
+    private:
+        bool _saved = false;
+        std::size_t _loadTasksCount = 0;
+        std::vector<std::pair<ByteDataPtr, std::size_t>> _loaded;
+    };
+}
+
+namespace test {
     class platform_file_delete_and_loading_fail_test : public StepTestInterface {
     public:
         static auto make() -> std::unique_ptr<StepTestInterface> {
@@ -483,6 +527,7 @@ namespace test {
         REGISTER_UNIT_TEST(platform_event_handlers_count_test);
         REGISTER_STEP_TEST(platform_file_loading_test);
         REGISTER_STEP_TEST(platform_file_save_and_loading_chain_test);
+        REGISTER_STEP_TEST(platform_file_overwrite_and_multiple_loading_test);
         REGISTER_STEP_TEST(platform_file_delete_and_loading_fail_test);
         REGISTER_STEP_TEST(platform_execute_async_test);
         REGISTER_STEP_TEST(platform_async_work_in_progress_test);
