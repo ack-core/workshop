@@ -26,44 +26,44 @@ namespace test {
             ui::Img9SlicePtr slice = api.stage->addImg9Slice(std::nullopt, nullptr, {.texture = STAGE_TEXTURE});
             ui::TextLinePtr line = api.stage->addTextLine(std::nullopt, nullptr, {});
             ui::TextBlockPtr block = api.stage->addTextBlock(std::nullopt, nullptr, {});
-            EXPECT_NOT_EQ(image, nullptr);
-            EXPECT_NOT_EQ(slice, nullptr);
+            EXPECT_NOT_EQ(image, nullptr);                  // image with existing texture is created
+            EXPECT_NOT_EQ(slice, nullptr);                  // 9-slice with existing texture is created
 
             const std::uint32_t pixel = 0xffffffff;
             image->setTexture(api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, {&pixel}));
             api.stage->updateAndDraw(0.0f);
 
             const ui::StageInterface::StatInfo stats = api.stage->getStatistics();
-            EXPECT_EQ(stats.totalElementsCount, 6);
-            EXPECT_EQ(stats.topLevelElementsCount, 6);
-            EXPECT_EQ(stats.pivotsCount, 1);
-            EXPECT_EQ(stats.cropsCount, 1);
-            EXPECT_EQ(stats.imagesCount, 1);
-            EXPECT_EQ(stats.imgCustomsCount, 0);
-            EXPECT_EQ(stats.img9SlicesCount, 1);
-            EXPECT_EQ(stats.textLinesCount, 1);
-            EXPECT_EQ(stats.textBlocksCount, 1);
-            EXPECT_LT(0, stats.drawCallsCount);
+            EXPECT_EQ(stats.totalElementsCount, 6);         // all elements
+            EXPECT_EQ(stats.topLevelElementsCount, 6);      // all elements are top level
+            EXPECT_EQ(stats.pivotsCount, 1);                // one pivot
+            EXPECT_EQ(stats.cropsCount, 1);                 // one crop
+            EXPECT_EQ(stats.imagesCount, 1);                // one image
+            EXPECT_EQ(stats.imgCustomsCount, 0);            // no custom images
+            EXPECT_EQ(stats.img9SlicesCount, 1);            // one 9-slice
+            EXPECT_EQ(stats.textLinesCount, 1);             // text block isn't counted as line
+            EXPECT_EQ(stats.textBlocksCount, 1);            // one text block
+            EXPECT_LT(0, stats.drawCallsCount);             // something is drawn
         }
         api.stage->updateAndDraw(0.0f);
 
         const ui::StageInterface::StatInfo after = api.stage->getStatistics();
-        EXPECT_EQ(after.totalElementsCount, 0);
-        EXPECT_EQ(after.topLevelElementsCount, 0);
-        EXPECT_EQ(after.pivotsCount, 0);
-        EXPECT_EQ(after.cropsCount, 0);
-        EXPECT_EQ(after.imagesCount, 0);
-        EXPECT_EQ(after.img9SlicesCount, 0);
-        EXPECT_EQ(after.textLinesCount, 0);
-        EXPECT_EQ(after.textBlocksCount, 0);
-        EXPECT_EQ(after.drawCallsCount, 0);
+        EXPECT_EQ(after.totalElementsCount, 0);             // released elements are removed
+        EXPECT_EQ(after.topLevelElementsCount, 0);          // top level list is cleaned up
+        EXPECT_EQ(after.pivotsCount, 0);                    // pivot destructor
+        EXPECT_EQ(after.cropsCount, 0);                     // crop destructor
+        EXPECT_EQ(after.imagesCount, 0);                    // image destructor
+        EXPECT_EQ(after.img9SlicesCount, 0);                // 9-slice destructor
+        EXPECT_EQ(after.textLinesCount, 0);                 // text line destructor
+        EXPECT_EQ(after.textBlocksCount, 0);                // text block destructor
+        EXPECT_EQ(after.drawCallsCount, 0);                 // nothing to draw
         return true;
     }
 
     bool stage_named_element_test(const API &api) {
         ui::PivotPtr pivot = api.stage->addPivot("stage_named_pivot", nullptr, {});
-        EXPECT_EQ(api.stage->getNamedElement("stage_named_pivot"), pivot);
-        EXPECT_EQ(api.stage->getNamedElement("stage_unknown"), nullptr);
+        EXPECT_EQ(api.stage->getNamedElement("stage_named_pivot"), pivot);  // found by name
+        EXPECT_EQ(api.stage->getNamedElement("stage_unknown"), nullptr);    // unknown name
         return true;
     }
 
@@ -72,14 +72,14 @@ namespace test {
         std::weak_ptr<ui::StageInterface::Pivot> child = api.stage->addPivot(std::nullopt, parent, {});
         api.stage->updateAndDraw(0.0f);
 
-        EXPECT_FALSE(child.expired());
-        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 2);
+        EXPECT_FALSE(child.expired());                                  // child is owned by parent
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 2);    // parent and child
 
         parent = nullptr;
         api.stage->updateAndDraw(0.0f);
 
-        EXPECT_TRUE(child.expired());
-        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 0);
+        EXPECT_TRUE(child.expired());                                   // child is released with parent
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 0);    // nothing left
         return true;
     }
 
@@ -105,24 +105,24 @@ namespace test {
         });
         api.stage->updateAndDraw(0.0f);
 
-        EXPECT_EQ_F(lt->getPosition().x, 3.0f);
-        EXPECT_EQ_F(lt->getPosition().y, 4.0f);
-        EXPECT_EQ_F(center->getPosition().x, std::floor(0.5f * (w - size.x)));
-        EXPECT_EQ_F(center->getPosition().y, std::floor(0.5f * (h - size.y)));
-        EXPECT_EQ_F(rb->getPosition().x, w - size.x - 3.0f);
-        EXPECT_EQ_F(rb->getPosition().y, h - size.y - 4.0f);
-        EXPECT_EQ_F(outsideRB->getPosition().x, 24.0f);
-        EXPECT_EQ_F(outsideRB->getPosition().y, 16.0f);
-        EXPECT_EQ_F(outsideLT->getPosition().x, -18.0f);
-        EXPECT_EQ_F(outsideLT->getPosition().y, -8.0f);
+        EXPECT_EQ_F(lt->getPosition().x, 3.0f);                                     // left: offset from left
+        EXPECT_EQ_F(lt->getPosition().y, 4.0f);                                     // top: offset from top
+        EXPECT_EQ_F(center->getPosition().x, std::floor(0.5f * (w - size.x)));     // center
+        EXPECT_EQ_F(center->getPosition().y, std::floor(0.5f * (h - size.y)));     // middle
+        EXPECT_EQ_F(rb->getPosition().x, w - size.x - 3.0f);                        // right: offset from right
+        EXPECT_EQ_F(rb->getPosition().y, h - size.y - 4.0f);                        // bottom: offset from bottom
+        EXPECT_EQ_F(outsideRB->getPosition().x, 24.0f);                             // right side of target
+        EXPECT_EQ_F(outsideRB->getPosition().y, 16.0f);                             // bottom side of target
+        EXPECT_EQ_F(outsideLT->getPosition().x, -18.0f);                            // left side of target
+        EXPECT_EQ_F(outsideLT->getPosition().y, -8.0f);                             // top side of target
 
         lt->setAnchorOffset({5.0f, 6.0f});
         api.stage->updateAndDraw(0.0f);
 
-        EXPECT_EQ_F(lt->getPosition().x, 5.0f);
-        EXPECT_EQ_F(lt->getPosition().y, 6.0f);
-        EXPECT_EQ_F(outsideRB->getPosition().x, 26.0f);
-        EXPECT_EQ_F(outsideRB->getPosition().y, 18.0f);
+        EXPECT_EQ_F(lt->getPosition().x, 5.0f);                                     // new offset applied
+        EXPECT_EQ_F(lt->getPosition().y, 6.0f);                                     // new offset applied
+        EXPECT_EQ_F(outsideRB->getPosition().x, 26.0f);                             // follows moved target
+        EXPECT_EQ_F(outsideRB->getPosition().y, 18.0f);                             // follows moved target
         return true;
     }
 
@@ -136,12 +136,12 @@ namespace test {
         api.stage->updateAndDraw(0.0f);
 
         const ui::StageInterface::StatInfo stats = api.stage->getStatistics();
-        EXPECT_EQ(stats.totalElementsCount, 0);
-        EXPECT_EQ(stats.topLevelElementsCount, 0);
-        EXPECT_EQ(stats.pivotsCount, 0);
-        EXPECT_EQ(stats.textLinesCount, 0);
-        EXPECT_EQ(stats.textBlocksCount, 0);
-        EXPECT_EQ(api.stage->getNamedElement("stage_clear_pivot"), nullptr);
+        EXPECT_EQ(stats.totalElementsCount, 0);                                 // all elements released
+        EXPECT_EQ(stats.topLevelElementsCount, 0);                              // top level list is empty
+        EXPECT_EQ(stats.pivotsCount, 0);                                        // pivot released
+        EXPECT_EQ(stats.textLinesCount, 0);                                     // child line released
+        EXPECT_EQ(stats.textBlocksCount, 0);                                    // block released
+        EXPECT_EQ(api.stage->getNamedElement("stage_clear_pivot"), nullptr);    // names are cleared
         return true;
     }
 
@@ -165,37 +165,37 @@ namespace test {
         const float cy = 20.0f + 0.5f * image->getSize().y;
 
         const math::vector2f press = stage_send_pointer(api, EventType::START, cx, cy);
-        EXPECT_EQ(calls, "P");
-        EXPECT_EQ_F(point.x, press.x);
-        EXPECT_EQ_F(point.y, press.y);
+        EXPECT_EQ(calls, "P");              // press inside
+        EXPECT_EQ_F(point.x, press.x);      // press x
+        EXPECT_EQ_F(point.y, press.y);      // press y
         const math::vector2f move = stage_send_pointer(api, EventType::MOVE, 2.0f, 3.0f);
-        EXPECT_EQ(calls, "PM");
-        EXPECT_EQ_F(point.x, move.x);
-        EXPECT_EQ_F(point.y, move.y);
+        EXPECT_EQ(calls, "PM");             // move outside after press
+        EXPECT_EQ_F(point.x, move.x);       // move x
+        EXPECT_EQ_F(point.y, move.y);       // move y
         const math::vector2f release = stage_send_pointer(api, EventType::FINISH, 4.0f, 5.0f);
-        EXPECT_EQ(calls, "PMR");
-        EXPECT_EQ_F(point.x, release.x);
-        EXPECT_EQ_F(point.y, release.y);
+        EXPECT_EQ(calls, "PMR");            // release outside after press
+        EXPECT_EQ_F(point.x, release.x);    // release x
+        EXPECT_EQ_F(point.y, release.y);    // release y
 
         calls.clear();
         stage_send_pointer(api, EventType::START, 9.0f, cy);
         stage_send_pointer(api, EventType::MOVE, cx, cy);
         stage_send_pointer(api, EventType::FINISH, cx, cy);
-        EXPECT_TRUE(calls.empty());
+        EXPECT_TRUE(calls.empty());         // press outside: no move/release
 
         image->setLocked(true);
         image->setLocked(true);
-        EXPECT_EQ(states, "L");
+        EXPECT_EQ(states, "L");             // state handler once per change
         stage_send_pointer(api, EventType::START, cx, cy);
         stage_send_pointer(api, EventType::MOVE, cx, cy);
         stage_send_pointer(api, EventType::FINISH, cx, cy);
-        EXPECT_TRUE(calls.empty());
+        EXPECT_TRUE(calls.empty());         // locked: no actions
 
         image->setLocked(false);
-        EXPECT_EQ(states, "LU");
+        EXPECT_EQ(states, "LU");            // unlocked
         stage_send_pointer(api, EventType::START, cx, cy);
         stage_send_pointer(api, EventType::FINISH, cx, cy);
-        EXPECT_EQ(calls, "PR");
+        EXPECT_EQ(calls, "PR");             // actions restored
         return true;
     }
 
@@ -220,17 +220,17 @@ namespace test {
             return calls;
         };
 
-        EXPECT_EQ(tap(30.0f, 30.0f), "PR");
-        EXPECT_EQ(tap(13.0f, 30.0f), "PR");
-        EXPECT_EQ(tap(11.0f, 30.0f), "");
-        EXPECT_EQ(tap(47.0f, 30.0f), "PR");
-        EXPECT_EQ(tap(49.0f, 30.0f), "");
-        EXPECT_EQ(tap(30.0f, 37.0f), "PR");
-        EXPECT_EQ(tap(30.0f, 39.0f), "");
-        EXPECT_EQ(tap(14.0f, 24.0f), "PR");
-        EXPECT_EQ(tap(12.0f, 22.0f), "");
-        EXPECT_EQ(tap(46.0f, 36.0f), "PR");
-        EXPECT_EQ(tap(48.0f, 38.0f), "");
+        EXPECT_EQ(tap(30.0f, 30.0f), "PR");     // center
+        EXPECT_EQ(tap(13.0f, 30.0f), "PR");     // left edge within radius
+        EXPECT_EQ(tap(11.0f, 30.0f), "");       // left edge beyond radius
+        EXPECT_EQ(tap(47.0f, 30.0f), "PR");     // right edge within radius
+        EXPECT_EQ(tap(49.0f, 30.0f), "");       // right edge beyond radius
+        EXPECT_EQ(tap(30.0f, 37.0f), "PR");     // bottom edge within radius
+        EXPECT_EQ(tap(30.0f, 39.0f), "");       // bottom edge beyond radius
+        EXPECT_EQ(tap(14.0f, 24.0f), "PR");     // top-left corner within radius
+        EXPECT_EQ(tap(12.0f, 22.0f), "");       // top-left corner beyond radius
+        EXPECT_EQ(tap(46.0f, 36.0f), "PR");     // bottom-right corner within radius
+        EXPECT_EQ(tap(48.0f, 38.0f), "");       // bottom-right corner beyond radius
         return true;
     }
 
@@ -268,11 +268,11 @@ namespace test {
             return presses;
         };
 
-        EXPECT_EQ(tap(), "C");
+        EXPECT_EQ(tap(), "C");      // child before parent
         child->setLocked(true);
-        EXPECT_EQ(tap(), "P");
+        EXPECT_EQ(tap(), "P");      // locked child passes to parent
         parent->setLocked(true);
-        EXPECT_EQ(tap(), "L");
+        EXPECT_EQ(tap(), "L");      // passive image without handler is skipped
         return true;
     }
 
@@ -291,18 +291,18 @@ namespace test {
 
         stage_send_pointer(api, EventType::START, 34.0f, 44.0f);
         stage_send_pointer(api, EventType::FINISH, 34.0f, 44.0f);
-        EXPECT_TRUE(calls.empty());
+        EXPECT_TRUE(calls.empty());     // press outside crop is not passed
 
         stage_send_pointer(api, EventType::START, 18.0f, 28.0f);
         stage_send_pointer(api, EventType::MOVE, 34.0f, 44.0f);
         stage_send_pointer(api, EventType::FINISH, 34.0f, 44.0f);
-        EXPECT_EQ(calls, "PMR");
+        EXPECT_EQ(calls, "PMR");        // move/release outside crop after press inside
 
         calls.clear();
         crop->setSize({32.0f, 32.0f});
         stage_send_pointer(api, EventType::START, 34.0f, 44.0f);
         stage_send_pointer(api, EventType::FINISH, 34.0f, 44.0f);
-        EXPECT_EQ(calls, "PR");
+        EXPECT_EQ(calls, "PR");         // resized crop covers the point
         return true;
     }
 
@@ -324,25 +324,25 @@ namespace test {
         });
         api.stage->updateAndDraw(0.0f);
 
-        EXPECT_NOT_EQ(joystick, nullptr);
+        EXPECT_NOT_EQ(joystick, nullptr);                               // created
         stage_send_pointer(api, EventType::START, c + u, c - u);
-        EXPECT_EQ(directions.size(), 1);
-        EXPECT_LT(std::fabs(directions[0].x - u / 8.0f), 0.001f);
-        EXPECT_LT(std::fabs(directions[0].y - u / 8.0f), 0.001f);
+        EXPECT_EQ(directions.size(), 1);                                // press changes direction
+        EXPECT_LT(std::fabs(directions[0].x - u / 8.0f), 0.001f);       // small offset right
+        EXPECT_LT(std::fabs(directions[0].y - u / 8.0f), 0.001f);       // small offset up
         stage_send_pointer(api, EventType::MOVE, c, c + 40.0f * u);
-        EXPECT_EQ(directions.size(), 2);
-        EXPECT_LT(std::fabs(directions[1].x), 0.001f);
-        EXPECT_LT(std::fabs(directions[1].y + 1.0f), 0.001f);
+        EXPECT_EQ(directions.size(), 2);                                // move changes direction
+        EXPECT_LT(std::fabs(directions[1].x), 0.001f);                  // no horizontal offset
+        EXPECT_LT(std::fabs(directions[1].y + 1.0f), 0.001f);           // clamped to max down
         stage_send_pointer(api, EventType::FINISH, c, c + 40.0f * u);
-        EXPECT_EQ(directions.size(), 3);
-        EXPECT_EQ_F(directions[2].x, 0.0f);
-        EXPECT_EQ_F(directions[2].y, 0.0f);
+        EXPECT_EQ(directions.size(), 3);                                // release changes direction
+        EXPECT_EQ_F(directions[2].x, 0.0f);                             // reset
+        EXPECT_EQ_F(directions[2].y, 0.0f);                             // reset
 
         stage_send_pointer(api, EventType::START, c + 60.0f, c);
         stage_send_pointer(api, EventType::FINISH, c + 60.0f, c);
-        EXPECT_EQ(directions.size(), 3);
+        EXPECT_EQ(directions.size(), 3);                                // press outside is ignored
 
-        EXPECT_EQ(api.stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::JoystickParams {.textureBackground = "stage_tests/unknown"}), nullptr);
+        EXPECT_EQ(api.stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::JoystickParams {.textureBackground = "stage_tests/unknown"}), nullptr);  // unknown texture
         return true;
     }
 }
@@ -367,14 +367,14 @@ namespace test {
         bool testResult(const API &api) override {
             const math::vector2f expected = api.scene->getScreenCoordinates(WORLD_POSITION) / api.platform->getScreenScale();
 
-            EXPECT_EQ_F(_screen->getPosition().x, 30.0f);
-            EXPECT_EQ_F(_screen->getPosition().y, 40.0f);
-            EXPECT_EQ_F(_screenChild->getPosition().x, 31.0f);
-            EXPECT_EQ_F(_screenChild->getPosition().y, 42.0f);
-            EXPECT_LT(std::fabs(_world->getPosition().x - expected.x), 0.01f);
-            EXPECT_LT(std::fabs(_world->getPosition().y - expected.y), 0.01f);
-            EXPECT_LT(std::fabs(_worldChild->getPosition().x - expected.x - 1.0f), 0.01f);
-            EXPECT_LT(std::fabs(_worldChild->getPosition().y - expected.y - 2.0f), 0.01f);
+            EXPECT_EQ_F(_screen->getPosition().x, 30.0f);                                   // last set screen position wins: x
+            EXPECT_EQ_F(_screen->getPosition().y, 40.0f);                                   // last set screen position wins: y
+            EXPECT_EQ_F(_screenChild->getPosition().x, 31.0f);                              // child of screen pivot: x
+            EXPECT_EQ_F(_screenChild->getPosition().y, 42.0f);                              // child of screen pivot: y
+            EXPECT_LT(std::fabs(_world->getPosition().x - expected.x), 0.01f);              // last set world position wins: x
+            EXPECT_LT(std::fabs(_world->getPosition().y - expected.y), 0.01f);              // last set world position wins: y
+            EXPECT_LT(std::fabs(_worldChild->getPosition().x - expected.x - 1.0f), 0.01f);  // child of world pivot: x
+            EXPECT_LT(std::fabs(_worldChild->getPosition().y - expected.y - 2.0f), 0.01f);  // child of world pivot: y
             return true;
         }
 
@@ -403,29 +403,29 @@ namespace test {
             });
         }
         bool testResult(const API &api) override {
-            EXPECT_EQ_F(_button->getSize().x, 32.0f);
+            EXPECT_EQ_F(_button->getSize().x, 32.0f);   // base texture
             stage_send_pointer(api, EventType::START, 24.0f, 24.0f);
-            EXPECT_EQ_F(_button->getSize().x, 16.0f);
-            EXPECT_EQ(_presses, 0);
+            EXPECT_EQ_F(_button->getSize().x, 16.0f);   // press texture
+            EXPECT_EQ(_presses, 0);                     // no press callback until release
             stage_send_pointer(api, EventType::FINISH, 24.0f, 24.0f);
-            EXPECT_EQ_F(_button->getSize().x, 32.0f);
-            EXPECT_EQ(_presses, 1);
+            EXPECT_EQ_F(_button->getSize().x, 32.0f);   // base texture after release
+            EXPECT_EQ(_presses, 1);                     // press callback on release
 
             _button->setLocked(true);
-            EXPECT_EQ_F(_button->getSize().x, 48.0f);
+            EXPECT_EQ_F(_button->getSize().x, 48.0f);   // disabled texture
             stage_send_pointer(api, EventType::START, 24.0f, 24.0f);
             stage_send_pointer(api, EventType::FINISH, 24.0f, 24.0f);
-            EXPECT_EQ_F(_button->getSize().x, 48.0f);
-            EXPECT_EQ(_presses, 1);
+            EXPECT_EQ_F(_button->getSize().x, 48.0f);   // disabled ignores taps
+            EXPECT_EQ(_presses, 1);                     // no callback when disabled
             _button->setLocked(false);
-            EXPECT_EQ_F(_button->getSize().x, 32.0f);
+            EXPECT_EQ_F(_button->getSize().x, 32.0f);   // base texture after unlock
 
-            EXPECT_EQ_F(_plain->getSize().x, 32.0f);
+            EXPECT_EQ_F(_plain->getSize().x, 32.0f);    // base texture
             stage_send_pointer(api, EventType::START, 24.0f, 72.0f);
-            EXPECT_EQ_F(_plain->getSize().x, 32.0f);
+            EXPECT_EQ_F(_plain->getSize().x, 32.0f);    // unknown press texture: base stays
             stage_send_pointer(api, EventType::FINISH, 24.0f, 72.0f);
             _plain->setLocked(true);
-            EXPECT_EQ_F(_plain->getSize().x, 32.0f);
+            EXPECT_EQ_F(_plain->getSize().x, 32.0f);    // no callback: no state change on lock
             return true;
         }
 
@@ -456,11 +456,11 @@ namespace test {
         }
         bool testResult(const API &api) override {
             const math::vector2f expected = api.fontAtlasProvider->getTextWidth(TEXT, FONT_SIZE);
-            EXPECT_EQ(expected.x > 0.0f, !EMPTY);
-            EXPECT_EQ_F(_line->getSize().x, expected.x);
-            EXPECT_EQ_F(_line->getSize().y, float(FONT_SIZE));
-            EXPECT_EQ_F(_next->getPosition().x, 3.0f + expected.x);
-            EXPECT_TRUE(EMPTY || _line->getTexture() != nullptr);
+            EXPECT_EQ(expected.x > 0.0f, !EMPTY);                       // width only for non-empty text
+            EXPECT_EQ_F(_line->getSize().x, expected.x);                // line width is text width
+            EXPECT_EQ_F(_line->getSize().y, float(FONT_SIZE));          // line height is font size
+            EXPECT_EQ_F(_next->getPosition().x, 3.0f + expected.x);     // anchored element follows line size
+            EXPECT_TRUE(EMPTY || _line->getTexture() != nullptr);       // font atlas texture
             return true;
         }
 
@@ -510,21 +510,21 @@ namespace test {
                 return std::abs(p[0] - color[0]) <= 16 && std::abs(p[1] - color[1]) <= 16 && std::abs(p[2] - color[2]) <= 16;
             };
 
-            EXPECT_TRUE(is(24.0f, 24.0f, RED_COLOR));
-            EXPECT_TRUE(is(44.0f, 24.0f, bg));
-            EXPECT_TRUE(is(24.0f, 44.0f, bg));
+            EXPECT_TRUE(is(24.0f, 24.0f, RED_COLOR));       // texture size image: inside
+            EXPECT_TRUE(is(44.0f, 24.0f, bg));              // texture size image: right
+            EXPECT_TRUE(is(24.0f, 44.0f, bg));              // texture size image: bottom
 
-            EXPECT_TRUE(is(64.0f, 16.0f, RED_COLOR));
-            EXPECT_TRUE(is(76.0f, 16.0f, bg));
-            EXPECT_TRUE(is(64.0f, 28.0f, bg));
+            EXPECT_TRUE(is(64.0f, 16.0f, RED_COLOR));       // resized image: inside
+            EXPECT_TRUE(is(76.0f, 16.0f, bg));              // resized image: right
+            EXPECT_TRUE(is(64.0f, 28.0f, bg));              // resized image: bottom
 
-            EXPECT_TRUE(is(20.0f, 68.0f, GREEN_COLOR));
-            EXPECT_TRUE(is(36.0f, 68.0f, bg));
-            EXPECT_TRUE(is(20.0f, 84.0f, bg));
+            EXPECT_TRUE(is(20.0f, 68.0f, GREEN_COLOR));     // texture object image: inside
+            EXPECT_TRUE(is(36.0f, 68.0f, bg));              // texture object image: right
+            EXPECT_TRUE(is(20.0f, 84.0f, bg));              // texture object image: bottom
 
-            EXPECT_TRUE(is(64.0f, 64.0f, BLUE_COLOR));
-            EXPECT_TRUE(is(76.0f, 64.0f, bg));
-            EXPECT_TRUE(is(64.0f, 76.0f, bg));
+            EXPECT_TRUE(is(64.0f, 64.0f, BLUE_COLOR));      // texture path image: inside
+            EXPECT_TRUE(is(76.0f, 64.0f, bg));              // texture path image: right
+            EXPECT_TRUE(is(64.0f, 76.0f, bg));              // texture path image: bottom
             return true;
         }
 
@@ -565,15 +565,15 @@ namespace test {
                 return std::abs(p[0] - color[0]) <= 16 && std::abs(p[1] - color[1]) <= 16 && std::abs(p[2] - color[2]) <= 16;
             };
 
-            EXPECT_TRUE(is(16.0f, 16.0f, RED_COLOR));
-            EXPECT_TRUE(is(32.0f, 16.0f, bg));
-            EXPECT_TRUE(is(16.0f, 32.0f, bg));
+            EXPECT_TRUE(is(16.0f, 16.0f, RED_COLOR));       // crop: inside
+            EXPECT_TRUE(is(32.0f, 16.0f, bg));              // crop: image cut on the right
+            EXPECT_TRUE(is(16.0f, 32.0f, bg));              // crop: image cut on the bottom
 
-            EXPECT_TRUE(is(72.0f, 24.0f, RED_COLOR));
-            EXPECT_TRUE(is(84.0f, 24.0f, bg));
-            EXPECT_TRUE(is(72.0f, 36.0f, bg));
+            EXPECT_TRUE(is(72.0f, 24.0f, RED_COLOR));       // nested crops: intersection
+            EXPECT_TRUE(is(84.0f, 24.0f, bg));              // nested crops: cut by outer on the right
+            EXPECT_TRUE(is(72.0f, 36.0f, bg));              // nested crops: cut by outer on the bottom
 
-            EXPECT_TRUE(is(120.0f, 24.0f, RED_COLOR));
+            EXPECT_TRUE(is(120.0f, 24.0f, RED_COLOR));      // crop rect is restored after crop
             return true;
         }
 
@@ -618,10 +618,10 @@ namespace test {
                 return std::abs(p[0] - color[0]) <= 16 && std::abs(p[1] - color[1]) <= 16 && std::abs(p[2] - color[2]) <= 16;
             };
 
-            EXPECT_TRUE(is(48.0f, 32.0f, BLUE_COLOR));
-            EXPECT_TRUE(is(28.0f, 32.0f, RED_COLOR));
-            EXPECT_TRUE(is(112.0f, 32.0f, BLUE_COLOR));
-            EXPECT_TRUE(is(112.0f, 44.0f, RED_COLOR));
+            EXPECT_TRUE(is(48.0f, 32.0f, BLUE_COLOR));      // moved thumb is clamped to the right
+            EXPECT_TRUE(is(28.0f, 32.0f, RED_COLOR));       // background left of center
+            EXPECT_TRUE(is(112.0f, 32.0f, BLUE_COLOR));     // released thumb is centered
+            EXPECT_TRUE(is(112.0f, 44.0f, RED_COLOR));      // background below center
             return true;
         }
 
@@ -694,20 +694,20 @@ namespace test {
             const math::vector4f replaced1 = line(84.0f, 56.0f, 0, 1);
             const math::vector4f replaced2 = line(84.0f, 56.0f, 1, 1);
 
-            EXPECT_LT(left1.x, left1.z);
-            EXPECT_LT(left2.x, left2.z);
-            EXPECT_LT(left2.z - left2.x, left1.z - left1.x);
-            EXPECT_LT(std::fabs(center2.x - left2.x - 0.5f * (_blockWidth - _shortWidth)), tolerance);
-            EXPECT_LT(std::fabs(center2.z - left2.z - 0.5f * (_blockWidth - _shortWidth)), tolerance);
-            EXPECT_LT(std::fabs(right2.x - left2.x - (_blockWidth - _shortWidth)), tolerance);
-            EXPECT_LT(std::fabs(right2.z - left2.z - (_blockWidth - _shortWidth)), tolerance);
+            EXPECT_LT(left1.x, left1.z);                                                                    // first line is drawn
+            EXPECT_LT(left2.x, left2.z);                                                                    // wrapped second line is drawn
+            EXPECT_LT(left2.z - left2.x, left1.z - left1.x);                                                // second line is shorter
+            EXPECT_LT(std::fabs(center2.x - left2.x - 0.5f * (_blockWidth - _shortWidth)), tolerance);      // center align: left
+            EXPECT_LT(std::fabs(center2.z - left2.z - 0.5f * (_blockWidth - _shortWidth)), tolerance);      // center align: right
+            EXPECT_LT(std::fabs(right2.x - left2.x - (_blockWidth - _shortWidth)), tolerance);              // right align: left
+            EXPECT_LT(std::fabs(right2.z - left2.z - (_blockWidth - _shortWidth)), tolerance);              // right align: right
 
-            EXPECT_LT(text.x, text.z);
-            EXPECT_LT(std::fabs(shadow.z - text.z - 3.0f), tolerance);
-            EXPECT_LT(std::fabs(shadow.w - text.w - 3.0f), tolerance);
+            EXPECT_LT(text.x, text.z);                                                                      // shadowed text is drawn
+            EXPECT_LT(std::fabs(shadow.z - text.z - 3.0f), tolerance);                                      // shadow x offset
+            EXPECT_LT(std::fabs(shadow.w - text.w - 3.0f), tolerance);                                      // shadow y offset
 
-            EXPECT_LT(std::fabs((replaced1.z - replaced1.x) - (left2.z - left2.x)), tolerance);
-            EXPECT_FALSE(replaced2.x < replaced2.z);
+            EXPECT_LT(std::fabs((replaced1.z - replaced1.x) - (left2.z - left2.x)), tolerance);             // replaced text width
+            EXPECT_FALSE(replaced2.x < replaced2.z);                                                        // replaced text has no second line
             return true;
         }
 
@@ -771,22 +771,22 @@ namespace test {
             const math::vector4f replaced = box(0.0f, 48.0f, 80.0f, 96.0f, 1);
             const math::vector4f empty = box(80.0f, 48.0f, 160.0f, 96.0f, 2);
 
-            EXPECT_LT(colored.x, colored.z);
-            EXPECT_LT(8.0f - tolerance, colored.x);
-            EXPECT_LT(8.0f - tolerance, colored.y);
-            EXPECT_LT(colored.z, 8.0f + _wideWidth + tolerance);
-            EXPECT_LT(colored.w, 8.0f + 1.2f * F + tolerance);
+            EXPECT_LT(colored.x, colored.z);                                // colored text is drawn
+            EXPECT_LT(8.0f - tolerance, colored.x);                         // colored text: left bound
+            EXPECT_LT(8.0f - tolerance, colored.y);                         // colored text: top bound
+            EXPECT_LT(colored.z, 8.0f + _wideWidth + tolerance);            // colored text: right bound
+            EXPECT_LT(colored.w, 8.0f + 1.2f * F + tolerance);              // colored text: bottom bound
 
-            EXPECT_LT(text.x, text.z);
-            EXPECT_LT(88.0f - tolerance, text.x);
-            EXPECT_LT(8.0f - tolerance, text.y);
-            EXPECT_LT(std::fabs(shadow.z - text.z - 3.0f), tolerance);
-            EXPECT_LT(std::fabs(shadow.w - text.w - 3.0f), tolerance);
+            EXPECT_LT(text.x, text.z);                                      // shadowed text is drawn
+            EXPECT_LT(88.0f - tolerance, text.x);                           // shadowed text: left bound
+            EXPECT_LT(8.0f - tolerance, text.y);                            // shadowed text: top bound
+            EXPECT_LT(std::fabs(shadow.z - text.z - 3.0f), tolerance);      // shadow x offset
+            EXPECT_LT(std::fabs(shadow.w - text.w - 3.0f), tolerance);      // shadow y offset
 
-            EXPECT_LT(replaced.x, replaced.z);
-            EXPECT_LT(8.0f - tolerance, replaced.x);
-            EXPECT_LT(replaced.z, 8.0f + _shortWidth + tolerance);
-            EXPECT_FALSE(empty.x < empty.z);
+            EXPECT_LT(replaced.x, replaced.z);                              // replaced text is drawn
+            EXPECT_LT(8.0f - tolerance, replaced.x);                        // replaced text: left bound
+            EXPECT_LT(replaced.z, 8.0f + _shortWidth + tolerance);          // replaced text: new width
+            EXPECT_FALSE(empty.x < empty.z);                                // empty text is not drawn
             return true;
         }
 
@@ -878,8 +878,8 @@ namespace test {
             return 4;
         }
         bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
-            EXPECT_EQ(_invalid, nullptr);
-            EXPECT_TRUE(_drawnOnce);
+            EXPECT_EQ(_invalid, nullptr);   // invalid shader source
+            EXPECT_TRUE(_drawnOnce);        // draw handler once per frame
             return outOfThresholdPixelCount == 0;
         }
 
