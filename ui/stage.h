@@ -66,6 +66,7 @@ namespace ui {
             std::size_t img9SlicesCount = 0;
             std::size_t textLinesCount = 0;
             std::size_t textBlocksCount = 0;
+            std::size_t drawCallsCount = 0;
         };
 
     public:
