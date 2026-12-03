@@ -23,14 +23,7 @@ namespace ui {
         virtual ~StageFacility() = default;
 
     public:
-        std::size_t totalElementsCount = 0;
-        std::size_t pivotsCount = 0;
-        std::size_t imagesCount = 0;
-        std::size_t imgCustomsCount = 0;
-        std::size_t img9SlicesCount = 0;
-        std::size_t textLinesCount = 0;
-        std::size_t textBlocksCount = 0;
-        std::size_t drawCallsCount = 0;
+        StageInterface::StatInfo statistics;
     };
 }
 
@@ -40,10 +33,10 @@ namespace ui {
     class ElementImpl : public virtual StageInterface::Element {
     public:
         ElementImpl(StageFacility &facility, const std::shared_ptr<Element> &parent) : _facility(facility), _parent(std::dynamic_pointer_cast<ElementImpl>(parent)) {
-            _facility.totalElementsCount++;
+            _facility.statistics.totalElementsCount++;
         }
         ~ElementImpl() override {
-            _facility.totalElementsCount--;
+            _facility.statistics.totalElementsCount--;
         }
         
         void setAnchor(const std::shared_ptr<Element> &target, HorizontalAnchor h, VerticalAnchor v, float hOffset, float vOffset) {
@@ -294,10 +287,10 @@ namespace ui {
     class PivotImpl : public ElementImpl, public StageInterface::Pivot {
     public:
         PivotImpl(StageFacility &facility, const std::shared_ptr<Element> &parent) : ElementImpl(facility, parent) {
-            _facility.pivotsCount++;
+            _facility.statistics.pivotsCount++;
         }
         ~PivotImpl() override {
-            _facility.pivotsCount--;
+            _facility.statistics.pivotsCount--;
         }
         
     public:
@@ -360,11 +353,11 @@ namespace ui {
     class ImageImpl : public InteractorImpl, public std::enable_shared_from_this<ImageImpl>, public StageInterface::Image {
     public:
         ImageImpl(StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size) : InteractorImpl(facility, parent) {
-            _facility.imagesCount++;
+            _facility.statistics.imagesCount++;
             _size = size;
         }
         ~ImageImpl() override {
-            _facility.imagesCount--;
+            _facility.statistics.imagesCount--;
         }
         
     public:
@@ -398,7 +391,7 @@ namespace ui {
                 
                 rendering->applyTextures({{_texture, foundation::SamplerType::LINEAR}});
                 rendering->draw(&instance, 1);
-                _facility.drawCallsCount++;
+                _facility.statistics.drawCallsCount++;
                 
                 for (auto &item : _attachedElements) {
                     item->draw();
@@ -417,11 +410,11 @@ namespace ui {
     class ImgCustomImpl : public ElementImpl, public std::enable_shared_from_this<ImgCustomImpl>, public StageInterface::ImgCustom {
     public:
         ImgCustomImpl(StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size, const foundation::RenderShaderPtr &shader) : ElementImpl(facility, parent), _shader(shader) {
-            _facility.imgCustomsCount++;
+            _facility.statistics.imgCustomsCount++;
             _size = size;
         }
         ~ImgCustomImpl() override {
-            _facility.imgCustomsCount--;
+            _facility.statistics.imgCustomsCount--;
         }
         
     public:
@@ -465,7 +458,7 @@ namespace ui {
                 rendering->applyShader(_shader, _topology, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED);
                 rendering->applyTextures({{_texture, foundation::SamplerType::LINEAR}});
                 rendering->draw(_vertexData.get(), _vertexCount, _indexData.data(), std::uint32_t(_indexData.size()));
-                _facility.drawCallsCount++;
+                _facility.statistics.drawCallsCount++;
                 
                 rendering->applyShader(_facility.getDefaultShader(), foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED);
                 for (auto &item : _attachedElements) {
@@ -491,11 +484,11 @@ namespace ui {
     class Img9SliceImpl : public InteractorImpl, public std::enable_shared_from_this<Img9SliceImpl>, public StageInterface::Img9Slice {
     public:
         Img9SliceImpl(StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size, FillType fill) : InteractorImpl(facility, parent), _fill(fill) {
-            _facility.img9SlicesCount++;
+            _facility.statistics.img9SlicesCount++;
             _size = size;
         }
         ~Img9SliceImpl() override {
-            _facility.img9SlicesCount--;
+            _facility.statistics.img9SlicesCount--;
         }
         
     public:
@@ -584,7 +577,7 @@ namespace ui {
                 
                 rendering->applyTextures({{_texture, foundation::SamplerType::LINEAR}});
                 rendering->draw(instances, index);
-                _facility.drawCallsCount++;
+                _facility.statistics.drawCallsCount++;
                 
                 for (auto &item : _attachedElements) {
                     item->draw();
@@ -605,10 +598,10 @@ namespace ui {
     class TextLineImpl : public InteractorImpl, public std::enable_shared_from_this<TextLineImpl>, public StageInterface::TextLine {
     public:
         TextLineImpl(StageFacility &facility, const std::shared_ptr<Element> &parent) : InteractorImpl(facility, parent) {
-            _facility.textLinesCount++;
+            _facility.statistics.textLinesCount++;
         }
         ~TextLineImpl() override {
-            _facility.textLinesCount--;
+            _facility.statistics.textLinesCount--;
         }
         
     public:
@@ -661,7 +654,7 @@ namespace ui {
                     if (_instanceCount) {
                         rendering->applyTextures({{texture, foundation::SamplerType::LINEAR}});
                         rendering->draw(_instances.data(), _instanceCount);
-                        _facility.drawCallsCount++;
+                        _facility.statistics.drawCallsCount++;
                     }
                 }
                 else {
@@ -713,12 +706,12 @@ namespace ui {
     class TextBlockImpl : public TextLineImpl, public StageInterface::TextBlock {
     public:
         TextBlockImpl(StageFacility &facility, const std::shared_ptr<Element> &parent) : TextLineImpl(facility, parent) {
-            _facility.textLinesCount--;
-            _facility.textBlocksCount++;
+            _facility.statistics.textLinesCount--;
+            _facility.statistics.textBlocksCount++;
         }
         ~TextBlockImpl() override {
-            _facility.textLinesCount++;
-            _facility.textBlocksCount--;
+            _facility.statistics.textLinesCount++;
+            _facility.statistics.textBlocksCount--;
         }
         
     public:
@@ -814,7 +807,7 @@ namespace ui {
                     if (_instanceCount) {
                         rendering->applyTextures({{texture, foundation::SamplerType::LINEAR}});
                         rendering->draw(_instances.data(), _instanceCount);
-                        _facility.drawCallsCount++;
+                        _facility.statistics.drawCallsCount++;
                     }
                 }
                 else {
@@ -1112,7 +1105,7 @@ namespace ui {
 
     void StageInterfaceImpl::updateAndDraw(float dtSec) {
         util::cleanupUnused(_topLevelElements);
-        drawCallsCount = 0;
+        statistics.drawCallsCount = 0;
 
         if (_uiShader == nullptr) {
             _uiShader = _rendering->createShader(g_uiShaderSrc, layouts::VTXUIUV);
@@ -1137,17 +1130,8 @@ namespace ui {
             }
         });
 
-        _statistics = StatInfo {
-            totalElementsCount,
-            _topLevelElements.size(),
-            pivotsCount,
-            imagesCount,
-            imgCustomsCount,
-            img9SlicesCount,
-            textLinesCount,
-            textBlocksCount,
-            drawCallsCount
-        };
+        statistics.topLevelElementsCount = _topLevelElements.size();
+        _statistics = statistics;
     }
     
 }
