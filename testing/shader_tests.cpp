@@ -189,6 +189,36 @@ namespace test {
         return true;
     }
 
+    bool shader_fixed_matrix_types_test(const API& api) {
+        // 'fixed' block should accept matrix3 and matrix4 (single and arrays) usable by '_transform' in vertex and fragment code
+        //
+        const char* shaderSrc = R"(
+            fixed {
+                scale : matrix3 = [0.5, 0, 0, 0, 0.5, 0, 0, 0, 1]
+                transform : matrix4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+                rotations[2] : matrix3 = [1, 0, 0, 0, 1, 0, 0, 0, 1][0, 1, 0, -1, 0, 0, 0, 0, 1]
+                tints[2] : matrix4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1][0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1]
+            }
+            vssrc {
+                float3 position = _transform(float3(repeat_ID & 0x1, repeat_ID >> 0x1, 0.5), fixed_scale);
+                position = _transform(position, fixed_rotations[repeat_ID & 0x1]);
+                output_position = _transform(float4(position, 1.0), fixed_transform);
+            }
+            fssrc {
+                float3 rgb = _transform(float3(1.0, 0.5, 0.25), fixed_rotations[1]);
+                output_color[0] = _transform(float4(rgb, 1.0), fixed_tints[1]);
+                output_color[0] = _transform(output_color[0], fixed_transform);
+                output_color[0].rgb = _transform(output_color[0].rgb, fixed_scale);
+            }
+        )";
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 4
+        };
+        foundation::RenderShaderPtr shader = api.rendering->createShader(shaderSrc, layout);
+        EXPECT_NOT_EQ(shader, nullptr);
+        return true;
+    }
+
     bool shader_const_block_test(const API& api) {
         // 'const' block allows only float4, int4, uint4, matrix4 types (and arrays of them)
         //
@@ -597,6 +627,7 @@ namespace test {
         REGISTER_UNIT_TEST(shader_ids_accessibility_test);
         REGISTER_UNIT_TEST(shader_variable_types_test);
         REGISTER_UNIT_TEST(shader_fixed_block_test);
+        REGISTER_UNIT_TEST(shader_fixed_matrix_types_test);
         REGISTER_UNIT_TEST(shader_const_block_test);
         REGISTER_UNIT_TEST(shader_inout_block_test);
         REGISTER_UNIT_TEST(shader_fndef_block_test);
