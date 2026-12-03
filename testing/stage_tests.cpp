@@ -21,6 +21,7 @@ namespace test {
         const char *STAGE_TEXTURE = "stage_tests/stage_texture";
         {
             ui::PivotPtr pivot = api.stage->addPivot(std::nullopt, nullptr, {});
+            ui::CropPtr crop = api.stage->addCrop(std::nullopt, nullptr, {});
             ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.texture = STAGE_TEXTURE});
             ui::Img9SlicePtr slice = api.stage->addImg9Slice(std::nullopt, nullptr, {.texture = STAGE_TEXTURE});
             ui::TextLinePtr line = api.stage->addTextLine(std::nullopt, nullptr, {});
@@ -33,9 +34,10 @@ namespace test {
             api.stage->updateAndDraw(0.0f);
 
             const ui::StageInterface::StatInfo stats = api.stage->getStatistics();
-            EXPECT_EQ(stats.totalElementsCount, 5);
-            EXPECT_EQ(stats.topLevelElementsCount, 5);
+            EXPECT_EQ(stats.totalElementsCount, 6);
+            EXPECT_EQ(stats.topLevelElementsCount, 6);
             EXPECT_EQ(stats.pivotsCount, 1);
+            EXPECT_EQ(stats.cropsCount, 1);
             EXPECT_EQ(stats.imagesCount, 1);
             EXPECT_EQ(stats.imgCustomsCount, 0);
             EXPECT_EQ(stats.img9SlicesCount, 1);
@@ -49,6 +51,7 @@ namespace test {
         EXPECT_EQ(after.totalElementsCount, 0);
         EXPECT_EQ(after.topLevelElementsCount, 0);
         EXPECT_EQ(after.pivotsCount, 0);
+        EXPECT_EQ(after.cropsCount, 0);
         EXPECT_EQ(after.imagesCount, 0);
         EXPECT_EQ(after.img9SlicesCount, 0);
         EXPECT_EQ(after.textLinesCount, 0);
@@ -270,6 +273,36 @@ namespace test {
         EXPECT_EQ(tap(), "P");
         parent->setLocked(true);
         EXPECT_EQ(tap(), "L");
+        return true;
+    }
+
+    bool stage_crop_interaction_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        std::string calls;
+
+        ui::CropPtr crop = api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {10.0f, 20.0f}, .size = {16.0f, 16.0f}});
+        ui::ImagePtr image = api.stage->addImage(std::nullopt, crop, {.texture = "stage_tests/stage_texture"});
+        image->setSize({32.0f, 32.0f});
+        image->setActionHandler([&](ui::Action action, float x, float y) {
+            calls += action == ui::Action::PRESS ? "P" : action == ui::Action::MOVE ? "M" : "R";
+        });
+        api.stage->updateAndDraw(0.0f);
+
+        stage_send_pointer(api, EventType::START, 34.0f, 44.0f);
+        stage_send_pointer(api, EventType::FINISH, 34.0f, 44.0f);
+        EXPECT_TRUE(calls.empty());
+
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f);
+        stage_send_pointer(api, EventType::MOVE, 34.0f, 44.0f);
+        stage_send_pointer(api, EventType::FINISH, 34.0f, 44.0f);
+        EXPECT_EQ(calls, "PMR");
+
+        calls.clear();
+        crop->setSize({32.0f, 32.0f});
+        stage_send_pointer(api, EventType::START, 34.0f, 44.0f);
+        stage_send_pointer(api, EventType::FINISH, 34.0f, 44.0f);
+        EXPECT_EQ(calls, "PR");
         return true;
     }
 
@@ -500,6 +533,54 @@ namespace test {
         static constexpr const char *BLUE = "stage_tests/stage_image_rendering_test_blue";
 
         foundation::RenderTexturePtr _green;
+        std::vector<ui::ImagePtr> _images;
+    };
+}
+
+namespace test {
+    class stage_crop_rendering_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_crop_rendering_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            api.resourceProvider->getOrLoadTexture(RED, [this, stage = api.stage](const foundation::RenderTexturePtr &) {
+                _crop = stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .size = {16.0f, 16.0f}});
+                _outer = stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {56.0f, 8.0f}, .size = {24.0f, 24.0f}});
+                _inner = stage->addCrop(std::nullopt, _outer, {.anchorOffset = {8.0f, 8.0f}, .size = {24.0f, 24.0f}});
+                _images.push_back(stage->addImage(std::nullopt, _crop, {.texture = RED}));
+                _images.push_back(stage->addImage(std::nullopt, _inner, {.texture = RED}));
+                _images.push_back(stage->addImage(std::nullopt, nullptr, {.anchorOffset = {104.0f, 8.0f}, .texture = RED}));
+            });
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const float s = api.platform->getScreenScale();
+            const std::uint8_t *bg = frame + (foundation::TESTING_RENDER_WIDTH * foundation::TESTING_RENDER_HEIGHT - 1) * 4;
+            const std::uint8_t RED_COLOR[] = {255, 0, 0};
+
+            auto is = [&](float x, float y, const std::uint8_t *color) {
+                const std::uint8_t *p = frame + (std::size_t(y * s) * foundation::TESTING_RENDER_WIDTH + std::size_t(x * s)) * 4;
+                return std::abs(p[0] - color[0]) <= 16 && std::abs(p[1] - color[1]) <= 16 && std::abs(p[2] - color[2]) <= 16;
+            };
+
+            EXPECT_TRUE(is(16.0f, 16.0f, RED_COLOR));
+            EXPECT_TRUE(is(32.0f, 16.0f, bg));
+            EXPECT_TRUE(is(16.0f, 32.0f, bg));
+
+            EXPECT_TRUE(is(72.0f, 24.0f, RED_COLOR));
+            EXPECT_TRUE(is(84.0f, 24.0f, bg));
+            EXPECT_TRUE(is(72.0f, 36.0f, bg));
+
+            EXPECT_TRUE(is(120.0f, 24.0f, RED_COLOR));
+            return true;
+        }
+
+    private:
+        static constexpr const char *RED = "stage_tests/stage_image_rendering_test_red";
+
+        ui::CropPtr _crop, _outer, _inner;
         std::vector<ui::ImagePtr> _images;
     };
 }
@@ -827,12 +908,14 @@ namespace test {
         REGISTER_UNIT_TEST(stage_interactor_action_handler_test);
         REGISTER_UNIT_TEST(stage_interactor_active_area_test);
         REGISTER_UNIT_TEST(stage_interaction_dispatch_order_test);
+        REGISTER_UNIT_TEST(stage_crop_interaction_test);
         REGISTER_UNIT_TEST(stage_joystick_extension_test);
         REGISTER_STEP_TEST(stage_pivot_screen_world_position_test);
         REGISTER_STEP_TEST(stage_img_button_extension_test);
         REGISTER_STEP_TEST(stage_text_line_empty_size_test);
         REGISTER_STEP_TEST(stage_text_line_size_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_image_rendering_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_crop_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_joystick_thumb_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_text_block_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_text_line_rendering_test);
