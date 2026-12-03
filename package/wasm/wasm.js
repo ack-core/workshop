@@ -65,7 +65,7 @@ class EventType {
 }
 
 var instance = null;
-var memory = new WebAssembly.Memory({ initial: 4, maximum: 65536, shared: true });
+var memory = new WebAssembly.Memory({ initial: 8, maximum: 65536, shared: true });
 var worker = new Worker("worker.js");
 var canvas = document.getElementById("render_target");
 var eventSource = document.getElementById("editor") || document.getElementById("render_target");

@@ -141,7 +141,7 @@ namespace ui {
             }
         }
         void updateTransform() {
-            const float angle = _rotation * math::MATH_PI / 180.0f;
+            const float angle = _rotation * MATH_PI / 180.0f;
             const math::vector2f center = _globalPosition + 0.5f * _size;
             _globalAngle = angle;
             _globalOffset = center - center.rotated(angle);
