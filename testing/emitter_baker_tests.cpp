@@ -610,14 +610,14 @@ namespace test {
             return std::make_unique<emitter_baker_rising_from_filled_disk_test>();
         }
         void init(const API &api) override {
-            // Looped emitter: particles rise from random points of filled disk (diameter 10) to random points of the same disk 10 units above
-            // Particles fill the whole cylinder volume, not only its surface
+            // Looped emitter: particles rise from random points of filled disk (diameter 10) toward random points of the same disk far above
+            // Paths are almost vertical, so particles fill the whole volume of 10 units high cylinder, not only its surface
             //
             util::Description desc;
             desc.setInteger("emissionTimeMs", 1000);
             desc.setInteger("particleLifeTimeMs", 1000);
             desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
-            desc.setInteger("particlesToEmit", 200);
+            desc.setInteger("particlesToEmit", 1000);
             desc.setBool("looped", true);
             desc.setInteger("randomSeed", 1);
             desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
@@ -626,12 +626,12 @@ namespace test {
             desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
             desc.setBool("endShapeFill", true);
             desc.setVector3f("endShapeArgs", math::vector3f(10.0f, 0.0f, 0.0f));
-            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
+            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 100.0f, 0.0f));
             desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::RANDOM));
             desc.setInteger("particleOrientation", 1);
             desc.setString("emissionGraphData", "0 1 0");
-            desc.setString("widthGraphData", "0 0.4 0");
-            desc.setString("heightGraphData", "0 0.4 0");
+            desc.setString("widthGraphData", "0 0.15 0");
+            desc.setString("heightGraphData", "0 0.15 0");
             desc.setString("speedGraphData", "0 10 0");
             desc.setString("alphaGraphData", "0 1 0");
 
@@ -639,7 +639,7 @@ namespace test {
             baker->setParameters(desc);
             baker->refresh();
 
-            api.scene->setCameraLookAt({20.0f, 25.0f, 20.0f}, {0.0f, 5.0f, 0.0f});
+            api.scene->setCameraLookAt({0.0f, 12.0f, 22.0f}, {0.0f, 5.0f, 0.0f});
             _particles = api.scene->addParticles(makeWhiteTexture(api), baker->getMap(api.rendering), baker->getDescription());
             _particles->setTimings(1.5f, 0.0f, {});
         }
