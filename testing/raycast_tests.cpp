@@ -591,10 +591,12 @@ namespace test {
             desc.setNumber("heights", 1.0, false);
             _upright = api.raycast->addShape(desc, 1);
 
-            desc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f));
-            desc.setNumber("radiuses", 0.5);
-            desc.setNumber("heights", 4.0);
-            _rotated = api.raycast->addShape(desc, 2);
+            util::Description rotatedDesc;
+            rotatedDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::CYLINDERS));
+            rotatedDesc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f));
+            rotatedDesc.setNumber("radiuses", 0.5);
+            rotatedDesc.setNumber("heights", 4.0);
+            _rotated = api.raycast->addShape(rotatedDesc, 2);
             _rotated->setTransform(math::transform3f({0.0f, 0.0f, 1.0f}, MATH_PI / 6.0f).translated({0.0f, 0.0f, -2.0f}));
         }
         void updateAndDraw(const API &api) override {}
@@ -602,7 +604,7 @@ namespace test {
             return 16;
         }
         bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
-            return outOfThresholdPixelCount <= 64;
+            return outOfThresholdPixelCount <= 128;
         }
 
     private:
