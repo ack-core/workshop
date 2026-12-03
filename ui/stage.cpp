@@ -11,6 +11,7 @@ namespace ui {
         math::vector4f uvCoords;
         math::color color;
         math::vector4f args; //[is R component only, 0, 0, 0]
+        math::vector4f transform; //[angle, tx, ty, 1]
     };
 
     class StageFacility {
@@ -72,6 +73,13 @@ namespace ui {
             _anchorOffsets = offset;
             _positionChanged = true;
         }
+        void setRotation(float angleDegrees) override {
+            _rotation = angleDegrees;
+            _positionChanged = true;
+        }
+        float getRotation() const override {
+            return _rotation;
+        }
         virtual void updateCoordinates() {
             const foundation::PlatformInterfacePtr &platform = _facility.getPlatform();
             math::vector2f lt = math::vector2f(0.0f, 0.0f);
@@ -125,10 +133,30 @@ namespace ui {
             else if (_vAnchor == VerticalAnchor::BOTTOMSIDE) {
                 _globalPosition.y = rb.y + _anchorOffsets.y;
             }
-            
+
+            updateTransform();
+
             for (auto &item : _attachedElements) {
                 item->updateCoordinates();
             }
+        }
+        void updateTransform() {
+            const float angle = _rotation * math::MATH_PI / 180.0f;
+            const math::vector2f center = _globalPosition + 0.5f * _size;
+            _globalAngle = angle;
+            _globalOffset = center - center.rotated(angle);
+
+            if (auto parent = _parent.lock()) {
+                _globalAngle += parent->_globalAngle;
+                _globalOffset = _globalOffset.rotated(parent->_globalAngle) + parent->_globalOffset;
+            }
+        }
+        math::vector4f getTransform() const {
+            const float scale = _facility.getPlatform()->getScreenScale();
+            return math::vector4f(_globalAngle, _globalOffset.x * scale, _globalOffset.y * scale, 1.0f);
+        }
+        math::vector2f toLocal(float x, float y) const {
+            return (math::vector2f(x, y) - _globalOffset).rotated(-_globalAngle);
         }
         virtual bool onInteraction(ui::Action action, std::size_t id, float x, float y) {
             for (auto &item : _attachedElements) {
@@ -159,6 +187,9 @@ namespace ui {
         math::vector2f _size = math::vector2f(0, 0);
         math::vector2f _globalPosition = math::vector2f(0, 0);
         math::vector2f _anchorOffsets = math::vector2f(0, 0);
+        math::vector2f _globalOffset = math::vector2f(0, 0);
+        float _globalAngle = 0.0f;
+        float _rotation = 0.0f;
 
         std::list<std::shared_ptr<ElementImpl>> _attachedElements;
         bool _positionChanged = false;
@@ -199,38 +230,39 @@ namespace ui {
                 return true;
             }
             
+            const math::vector2f local = toLocal(x, y);
             bool isInArea = false;
             const math::vector2f lt = math::vector2f(_globalPosition.x + _activeAreaOffset, _globalPosition.y + _activeAreaOffset);
             const math::vector2f rb = math::vector2f(_globalPosition.x + _size.x - _activeAreaOffset, _globalPosition.y + _size.y - _activeAreaOffset);
-            
-            if (x < lt.x) {
-                if (y < lt.y) {
-                    isInArea = math::vector2f(x, y).distanceTo(lt) < _activeAreaRadius;
+
+            if (local.x < lt.x) {
+                if (local.y < lt.y) {
+                    isInArea = local.distanceTo(lt) < _activeAreaRadius;
                 }
-                else if (y > rb.y) {
-                    isInArea = math::vector2f(x, y).distanceTo(math::vector2f(lt.x, rb.y)) < _activeAreaRadius;
+                else if (local.y > rb.y) {
+                    isInArea = local.distanceTo(math::vector2f(lt.x, rb.y)) < _activeAreaRadius;
                 }
                 else {
-                    isInArea = std::fabs(x - lt.x) < _activeAreaRadius;
+                    isInArea = std::fabs(local.x - lt.x) < _activeAreaRadius;
                 }
             }
-            else if (x > rb.x) {
-                if (y < lt.y) {
-                    isInArea = math::vector2f(x, y).distanceTo(math::vector2f(rb.x, lt.y)) < _activeAreaRadius;
+            else if (local.x > rb.x) {
+                if (local.y < lt.y) {
+                    isInArea = local.distanceTo(math::vector2f(rb.x, lt.y)) < _activeAreaRadius;
                 }
-                else if (y > rb.y) {
-                    isInArea = math::vector2f(x, y).distanceTo(rb) < _activeAreaRadius;
+                else if (local.y > rb.y) {
+                    isInArea = local.distanceTo(rb) < _activeAreaRadius;
                 }
                 else {
-                    isInArea = std::fabs(x - rb.x) < _activeAreaRadius;
+                    isInArea = std::fabs(local.x - rb.x) < _activeAreaRadius;
                 }
             }
             else {
-                if (y < lt.y) {
-                    isInArea = std::fabs(y - lt.y) < _activeAreaRadius;
+                if (local.y < lt.y) {
+                    isInArea = std::fabs(local.y - lt.y) < _activeAreaRadius;
                 }
-                else if (y > rb.y) {
-                    isInArea = std::fabs(y - rb.y) < _activeAreaRadius;
+                else if (local.y > rb.y) {
+                    isInArea = std::fabs(local.y - rb.y) < _activeAreaRadius;
                 }
                 else {
                     isInArea = true;
@@ -316,7 +348,9 @@ namespace ui {
                         _globalPosition.y = (1.0f - tpos.y) * 0.5f * platform->getScreenHeight() / platform->getScreenScale();
                     }
                 }
-                
+
+                updateTransform();
+
                 for (auto &item : _attachedElements) {
                     item->updateCoordinates();
                 }
@@ -388,7 +422,8 @@ namespace ui {
                 instance.uvCoords = math::vector4f(_texture->getUVStart(), _texture->getUVStart() + _texture->getUVSize() * _size / math::vector2f(float(_texture->getWidth()), float(_texture->getHeight())));
                 instance.color = math::vector4f(1.0f, 1.0f, 1.0f, 1.0f);
                 instance.args = math::vector4f(0.0f, 0.0f, 0.0f, 0.0f);
-                
+                instance.transform = getTransform();
+
                 rendering->applyTextures({{_texture, foundation::SamplerType::LINEAR}});
                 rendering->draw(&instance, 1);
                 _facility.statistics.drawCallsCount++;
@@ -567,12 +602,14 @@ namespace ui {
                 }
                 const math::vector4f uvStart = math::vector4f(_texture->getUVStart(), _texture->getUVStart());
                 const math::vector4f uvSize = math::vector4f(_texture->getUVSize(), _texture->getUVSize());
+                const math::vector4f transform = getTransform();
 
                 for (int i = 0; i < index; i++) {
                     instances[i].positionAndSize = instances[i].positionAndSize * _facility.getPlatform()->getScreenScale();
                     instances[i].uvCoords = uvStart + instances[i].uvCoords * uvSize;
                     instances[i].color = math::color(1.0f, 1.0f, 1.0f, 1.0f);
                     instances[i].args = math::vector4f(0.0f, 0.0f, 0.0f, 0.0f);
+                    instances[i].transform = transform;
                 }
                 
                 rendering->applyTextures({{_texture, foundation::SamplerType::LINEAR}});
@@ -625,6 +662,7 @@ namespace ui {
                         _instances[instanceCount].uvCoords = math::vector4f(ch.txLT, ch.txRB);
                         _instances[instanceCount].color = color;
                         _instances[instanceCount].args = math::vector4f(1.0f, 0.0f, 0.0f, 0.0f);
+                        _instances[instanceCount].transform = getTransform();
                         instanceCount++;
                     }
                     
@@ -771,6 +809,7 @@ namespace ui {
                             _instances[instanceCount].uvCoords = math::vector4f(ch.txLT, ch.txRB);
                             _instances[instanceCount].color = color;
                             _instances[instanceCount].args = math::vector4f(1.0f, 0.0f, 0.0f, 0.0f);
+                            _instances[instanceCount].transform = getTransform();
                             instanceCount++;
                         }
                         offsetX += ch.advance;
@@ -897,6 +936,9 @@ namespace {
             float2 vertexCoord = float2(repeat_ID & 0x1, repeat_ID >> 0x1);
             output_texcoord = _lerp(vertex_uv.xy, vertex_uv.zw, vertexCoord);
             vertexCoord = vertexCoord * vertex_position_size.zw + vertex_position_size.xy;
+            float rsin = _sin(vertex_transform.x);
+            float rcos = _cos(vertex_transform.x);
+            vertexCoord = float2(vertexCoord.x * rcos - vertexCoord.y * rsin, vertexCoord.x * rsin + vertexCoord.y * rcos) + vertex_transform.yz;
             output_position = float4(vertexCoord.xy * screenTransform + float2(-1.0, 1.0), 0.1, 1); //
             output_color = vertex_color;
             output_args = vertex_args;
