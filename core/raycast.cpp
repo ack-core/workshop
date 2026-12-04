@@ -15,6 +15,8 @@ namespace {
         int boxAxis;
         float boxSign;
         const math::transform3f *boxTransform;
+        float cylinderCap;
+        const math::transform3f *cylinderTransform;
     };
 }
 
@@ -229,6 +231,136 @@ namespace core {
 }
 
 namespace core {
+    class CylinderShapeImpl : public BaseShapeImpl {
+    public:
+        CylinderShapeImpl(const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<double> &radiuses, const std::vector<double> &heights, std::uint64_t id, std::uint64_t m)
+        : BaseShapeImpl(id, m, RaycastInterface::ShapeType::CYLINDERS)
+        {
+            const math::color color = math::color(1.0f, 0.0f, 1.0f, 0.7f);
+
+            for (std::size_t i = 0; i < points.size(); i++) {
+                Cylinder &element = _cylinders.emplace_back(Cylinder {});
+                element.position = points[i];
+                element.radius = float(radiuses[i]);
+                element.halfHeight = 0.5f * float(heights[i]);
+                element.finalTransform = math::transform3f::identity().translated(element.position);
+                element.visual = scene->addLineSet();
+
+                for (std::uint32_t s = 0; s < SEGMENTS; s++) {
+                    const float a0 = 2.0f * MATH_PI * float(s) / float(SEGMENTS);
+                    const float a1 = 2.0f * MATH_PI * float(s + 1) / float(SEGMENTS);
+                    const math::vector3f p0 = math::vector3f(std::cos(a0), 0.0f, std::sin(a0)) * element.radius;
+                    const math::vector3f p1 = math::vector3f(std::cos(a1), 0.0f, std::sin(a1)) * element.radius;
+                    const math::vector3f h = math::vector3f(0.0f, element.halfHeight, 0.0f);
+                    element.visual->setLine(s, p0 - h, p1 - h, color);
+                    element.visual->setLine(SEGMENTS + s, p0 + h, p1 + h, color);
+                    if (s % (SEGMENTS / 4) == 0) {
+                        element.visual->setLine(2 * SEGMENTS + s / (SEGMENTS / 4), p0 - h, p0 + h, color);
+                    }
+                }
+                element.visual->setTransform(element.finalTransform);
+            }
+        }
+        ~CylinderShapeImpl() override {
+
+        }
+        void setEnabled(bool value) override {
+            enabled = value;
+        }
+        void setTransform(const math::transform3f &trfm) override {
+            for (Cylinder &cylinder : _cylinders) {
+                cylinder.finalTransform = math::transform3f::identity().translated(cylinder.position) * trfm;
+                cylinder.visual->setTransform(cylinder.finalTransform);
+            }
+        }
+        void preCast(const math::vector3f &start, const math::vector3f &dir, float length, IntersectIntermediateInfo &im) const override {
+            for (const Cylinder &cylinder : _cylinders) {
+                const math::transform3f &tr = cylinder.finalTransform;
+                const math::vector3f delta(start.x - tr.m41, start.y - tr.m42, start.z - tr.m43);
+                const math::vector3f o(
+                    delta.x * tr.m11 + delta.y * tr.m12 + delta.z * tr.m13,
+                    delta.x * tr.m21 + delta.y * tr.m22 + delta.z * tr.m23,
+                    delta.x * tr.m31 + delta.y * tr.m32 + delta.z * tr.m33
+                );
+                const math::vector3f d(
+                    dir.x * tr.m11 + dir.y * tr.m12 + dir.z * tr.m13,
+                    dir.x * tr.m21 + dir.y * tr.m22 + dir.z * tr.m23,
+                    dir.x * tr.m31 + dir.y * tr.m32 + dir.z * tr.m33
+                );
+                const float rSq = cylinder.radius * cylinder.radius;
+                float tBest = std::numeric_limits<float>::max();
+                float cap = 0.0f;
+
+                const float a = d.x * d.x + d.z * d.z;
+                if (a > std::numeric_limits<float>::epsilon()) {
+                    const float halfB = o.x * d.x + o.z * d.z;
+                    const float disc = halfB * halfB - a * (o.x * o.x + o.z * o.z - rSq);
+                    if (disc >= 0.0f) {
+                        const float sqrtD = std::sqrt(disc);
+                        for (const float t : {(-halfB - sqrtD) / a, (-halfB + sqrtD) / a}) {
+                            if (t >= 0.0f && std::fabs(o.y + d.y * t) <= cylinder.halfHeight) {
+                                tBest = t;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (std::fabs(d.y) > std::numeric_limits<float>::epsilon()) {
+                    for (const float sign : {-1.0f, 1.0f}) {
+                        const float t = (sign * cylinder.halfHeight - o.y) / d.y;
+                        const float px = o.x + d.x * t;
+                        const float pz = o.z + d.z * t;
+                        if (t >= 0.0f && t < tBest && px * px + pz * pz <= rSq) {
+                            tBest = t;
+                            cap = sign;
+                        }
+                    }
+                }
+                if (tBest >= im.t || tBest > length) {
+                    continue;
+                }
+                im.t = tBest;
+                im.shape = this;
+                im.cylinderCap = cap;
+                im.cylinderTransform = &cylinder.finalTransform;
+            }
+        }
+        RaycastInterface::RaycastResult completeCast(const math::vector3f &start, const math::vector3f &dir, float length, const IntersectIntermediateInfo &im) const override {
+            RaycastInterface::RaycastResult result;
+            const math::transform3f &tr = *im.cylinderTransform;
+            const math::vector3f axis(tr.m21, tr.m22, tr.m23);
+            const math::vector3f center(tr.m41, tr.m42, tr.m43);
+            result.point = start + dir * im.t;
+
+            if (im.cylinderCap != 0.0f) {
+                result.normal = axis * im.cylinderCap;
+            }
+            else {
+                const math::vector3f toPoint = result.point - center;
+                const math::vector3f axialPart = axis * axis.dot(toPoint);
+                result.normal = toPoint - axialPart;
+            }
+
+            result.normal = result.normal.normalized(1.0f);
+            result.uniqueId = uniqueId;
+            return result;
+        }
+
+    private:
+        static const std::uint32_t SEGMENTS = 16;
+
+        struct Cylinder {
+            math::vector3f position;
+            float radius;
+            float halfHeight;
+            math::transform3f finalTransform;
+            core::SceneInterface::LineSetPtr visual;
+        };
+        std::vector<Cylinder> _cylinders;
+    };
+}
+
+namespace core {
     class RaycastInterfaceImpl : public RaycastInterface {
     public:
         RaycastInterfaceImpl(const foundation::PlatformInterfacePtr &platform, const core::SceneInterfacePtr &scene) : _platform(platform), _scene(scene) {}
@@ -249,6 +381,12 @@ namespace core {
                 const std::vector<math::vector3f> sizes = desc.getVector3fs("sizes");
                 result = _shapes.emplace_back(std::make_shared<BoxShapeImpl>(_scene, points, sizes, uniqueId, mask));
                 _stats.boxesShapesCount++;
+            }
+            else if (shapeType == core::RaycastInterface::ShapeType::CYLINDERS) {
+                const std::vector<double> radiuses = desc.getNumbers("radiuses");
+                const std::vector<double> heights = desc.getNumbers("heights");
+                result = _shapes.emplace_back(std::make_shared<CylinderShapeImpl>(_scene, points, radiuses, heights, uniqueId, mask));
+                _stats.cylindersShapesCount++;
             }
             else {
                 _platform->logError("[RaycastInterfaceImpl::addShape] Unknown raycast shape type");
@@ -276,8 +414,11 @@ namespace core {
                 if (shape->type == ShapeType::SPHERES) {
                     _stats.spheresShapesCount--;
                 }
-                else {
+                else if (shape->type == ShapeType::BOXES) {
                     _stats.boxesShapesCount--;
+                }
+                else {
+                    _stats.cylindersShapesCount--;
                 }
             });
         }
