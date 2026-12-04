@@ -586,6 +586,53 @@ namespace test {
 }
 
 namespace test {
+    class stage_texture_path_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_texture_path_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            const math::vector3f sliceArgs = {8.0f, 8.0f, 8.0f};
+            _images.push_back(api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .texture = RED}));
+            _images.push_back(api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {56.0f, 8.0f}, .texture = BLUE}));
+            _slices.push_back(api.stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {8.0f, 56.0f}, .size = {32.0f, 32.0f}, .texture = RED, .sliceArgs = sliceArgs}));
+            _slices.push_back(api.stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {56.0f, 56.0f}, .size = {32.0f, 32.0f}, .texture = BLUE, .sliceArgs = sliceArgs}));
+            _images[0]->setTexture(BLUE);
+            _images[1]->setTexture(RED);
+            _slices[0]->setTexture(BLUE, sliceArgs);
+            _slices[1]->setTexture(RED, sliceArgs);
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const float s = api.platform->getScreenScale();
+            const std::uint8_t *bg = frame + (foundation::TESTING_RENDER_WIDTH * foundation::TESTING_RENDER_HEIGHT - 1) * 4;
+            const std::uint8_t RED_COLOR[] = {255, 0, 0}, BLUE_COLOR[] = {0, 0, 255};
+
+            auto is = [&](float x, float y, const std::uint8_t *color) {
+                const std::uint8_t *p = frame + (std::size_t(y * s) * foundation::TESTING_RENDER_WIDTH + std::size_t(x * s)) * 4;
+                return std::abs(p[0] - color[0]) <= 16 && std::abs(p[1] - color[1]) <= 16 && std::abs(p[2] - color[2]) <= 16;
+            };
+
+            EXPECT_TRUE(is(12.0f, 12.0f, BLUE_COLOR));      // image red to blue: new texture
+            EXPECT_TRUE(is(32.0f, 32.0f, bg));              // image red to blue: shrunk to blue size
+            EXPECT_TRUE(is(60.0f, 12.0f, RED_COLOR));       // image blue to red: new texture
+            EXPECT_TRUE(is(84.0f, 36.0f, RED_COLOR));       // image blue to red: grown to red size
+            EXPECT_TRUE(is(24.0f, 72.0f, BLUE_COLOR));      // 9-slice red to blue: new texture
+            EXPECT_TRUE(is(72.0f, 72.0f, RED_COLOR));       // 9-slice blue to red: new texture
+            return true;
+        }
+
+    private:
+        static constexpr const char *RED = "stage_tests/stage_image_rendering_test_red";
+        static constexpr const char *BLUE = "stage_tests/stage_image_rendering_test_blue";
+
+        std::vector<ui::ImagePtr> _images;
+        std::vector<ui::Img9SlicePtr> _slices;
+    };
+}
+
+namespace test {
     class stage_joystick_thumb_rendering_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -950,6 +997,7 @@ namespace test {
         REGISTER_STEP_TEST(stage_text_line_size_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_image_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_crop_rendering_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_texture_path_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_joystick_thumb_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_text_block_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_text_line_rendering_test);
