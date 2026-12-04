@@ -416,6 +416,27 @@ namespace test {
         EXPECT_EQ_F(wall->getVelocity().length(), 0.0f);
         return true;
     }
+
+    bool simulationDisabledObstacle(const API &api) {
+        core::SimulationInterface::BodyPtr wall = addTestWall(api);
+        core::SimulationInterface::BodyPtr circle = addTestCircle(api, {0, 0, 0}, {1, 0, 0});
+        wall->setEnabled(false);
+
+        for (int i = 0; i < 7; i++) {
+            api.simulation->update(0.5f);
+            EXPECT_EQ_F(circle->getTransform().v3.x, 0.5f * float(i + 1));
+            EXPECT_EQ_F(circle->getVelocity().x, 1.0f);
+            EXPECT_EQ_F(circle->getVelocity().z, 0.0f);
+        }
+
+        circle->setVelocity({0, 0, 0});
+        wall->setEnabled(true);
+        api.simulation->update(0.1f);
+
+        EXPECT_EQ_F(circle->getTransform().v3.x, 4.5f);
+        EXPECT_EQ_F(circle->getTransform().v3.z, 0.0f);
+        return true;
+    }
 }
 
 namespace test {
@@ -479,6 +500,7 @@ namespace test {
         REGISTER_UNIT_TEST(simulationReleasedConstraintAndBody);
         REGISTER_UNIT_TEST(simulationStatistics);
         REGISTER_UNIT_TEST(simulationVelocityYIgnored);
+        REGISTER_UNIT_TEST(simulationDisabledObstacle);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
