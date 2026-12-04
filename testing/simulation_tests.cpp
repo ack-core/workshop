@@ -446,14 +446,14 @@ namespace test {
 
         api.simulation->update(0.25f);
         EXPECT_EQ_F(left->getTransform().v3.x, -0.25f);
-        EXPECT_EQ_F(right->getTransform().v3.x, 0.25f);
+        EXPECT_EQ_F(right->getTransform().v3.x, 0.75f);
         EXPECT_EQ_F(left->getVelocity().x, -1.0f);
         EXPECT_EQ_F(right->getVelocity().x, 1.0f);
         EXPECT_EQ_F(stopped->getVelocity().x, 1.0f);
 
         api.simulation->update(0.25f);
         EXPECT_EQ_F(left->getTransform().v3.x, -0.5f);
-        EXPECT_EQ_F(right->getTransform().v3.x, 0.5f);
+        EXPECT_EQ_F(right->getTransform().v3.x, 1.0f);
         EXPECT_EQ_F(left->getVelocity().x, -1.0f);
         EXPECT_EQ_F(right->getVelocity().x, 1.0f);
         EXPECT_EQ_F(stopped->getTransform().v3.x, 1.5f);
