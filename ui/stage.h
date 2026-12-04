@@ -75,6 +75,8 @@ namespace ui {
             virtual auto getPosition() const -> const math::vector2f & = 0;
             virtual auto getSize() const -> const math::vector2f & = 0;
             virtual void setAnchorOffset(const math::vector2f &offset) = 0;
+            virtual void setRotation(float angleDegrees) = 0;
+            virtual auto getRotation() const -> float = 0;
             virtual ~Element() = default;
         };
         struct Interactor : public virtual Element {

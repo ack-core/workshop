@@ -899,6 +899,40 @@ namespace test {
 }
 
 namespace test {
+    class stage_rotation_rendering_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<stage_rotation_rendering_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            // 9-slice parent rotated by 30 degrees, 9-slice child at its right-bottom corner rotated by 45 degrees more
+            //
+            api.resourceProvider->getOrLoadTexture(TEXTURE, [this, stage = api.stage](const foundation::RenderTexturePtr &) {
+                const math::vector3f sliceArgs = {12.0f, 12.0f, 16.0f};
+                _parent = stage->addImg9Slice(std::nullopt, nullptr, {.anchorH = ui::HorizontalAnchor::CENTER, .anchorV = ui::VerticalAnchor::MIDDLE, .size = {128.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _parent->setRotation(30.0f);
+                _child = stage->addImg9Slice(std::nullopt, _parent, {.anchorH = ui::HorizontalAnchor::RIGHT, .anchorV = ui::VerticalAnchor::BOTTOM, .size = {48.0f, 48.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _child->setRotation(45.0f);
+            });
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 32;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            EXPECT_EQ(_parent->getRotation(), 30.0f);
+            EXPECT_EQ(_child->getRotation(), 45.0f);
+            return outOfThresholdPixelCount < 32;
+        }
+
+    private:
+        static constexpr const char *TEXTURE = "stage_tests/stage_img9slice_rendering_test";
+        ui::Img9SlicePtr _parent, _child;
+    };
+}
+
+namespace test {
     void registerStageTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(stage_statistics_test);
         REGISTER_UNIT_TEST(stage_named_element_test);
@@ -921,5 +955,6 @@ namespace test {
         REGISTER_PIXEL_TEST("stage_tests", stage_text_line_rendering_test);
         REGISTER_SCREENSHOT_TEST("stage_tests", stage_img9slice_rendering_test);
         REGISTER_SCREENSHOT_TEST("stage_tests", stage_img_custom_rendering_test);
+        REGISTER_SCREENSHOT_TEST("stage_tests", stage_rotation_rendering_test);
     }
 }
