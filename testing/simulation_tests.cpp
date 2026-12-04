@@ -437,6 +437,36 @@ namespace test {
         EXPECT_EQ_F(circle->getTransform().v3.z, 0.0f);
         return true;
     }
+
+    bool simulationCollisionDerivedVelocity(const API &api) {
+        core::SimulationInterface::BodyPtr left = addTestCircle(api, {0, 0, 10}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr right = addTestCircle(api, {0.5f, 0, 10}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr wall = addTestWall(api);
+        core::SimulationInterface::BodyPtr stopped = addTestCircle(api, {1.25f, 0, 0}, {1, 0, 1});
+
+        api.simulation->update(0.25f);
+        EXPECT_EQ_F(left->getTransform().v3.x, -0.25f);
+        EXPECT_EQ_F(right->getTransform().v3.x, 0.25f);
+        EXPECT_EQ_F(left->getVelocity().x, -1.0f);
+        EXPECT_EQ_F(right->getVelocity().x, 1.0f);
+        EXPECT_EQ_F(stopped->getVelocity().x, 1.0f);
+
+        api.simulation->update(0.25f);
+        EXPECT_EQ_F(left->getTransform().v3.x, -0.5f);
+        EXPECT_EQ_F(right->getTransform().v3.x, 0.5f);
+        EXPECT_EQ_F(left->getVelocity().x, -1.0f);
+        EXPECT_EQ_F(right->getVelocity().x, 1.0f);
+        EXPECT_EQ_F(stopped->getTransform().v3.x, 1.5f);
+        EXPECT_EQ_F(stopped->getVelocity().x, 0.0f);
+        EXPECT_EQ_F(stopped->getVelocity().z, 1.0f);
+
+        api.simulation->update(0.25f);
+        EXPECT_EQ_F(stopped->getTransform().v3.x, 1.5f);
+        EXPECT_EQ_F(stopped->getTransform().v3.z, 0.75f);
+        EXPECT_EQ_F(stopped->getVelocity().x, 0.0f);
+        EXPECT_EQ_F(stopped->getVelocity().z, 1.0f);
+        return true;
+    }
 }
 
 namespace test {
@@ -501,6 +531,7 @@ namespace test {
         REGISTER_UNIT_TEST(simulationStatistics);
         REGISTER_UNIT_TEST(simulationVelocityYIgnored);
         REGISTER_UNIT_TEST(simulationDisabledObstacle);
+        REGISTER_UNIT_TEST(simulationCollisionDerivedVelocity);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
