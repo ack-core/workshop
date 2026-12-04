@@ -329,9 +329,19 @@ namespace core {
             RaycastInterface::RaycastResult result;
             const math::transform3f &tr = *im.cylinderTransform;
             const math::vector3f axis(tr.m21, tr.m22, tr.m23);
+            const math::vector3f center(tr.m41, tr.m42, tr.m43);
             result.point = start + dir * im.t;
-            const math::vector3f delta = result.point - math::vector3f(tr.m41, tr.m42, tr.m43);
-            result.normal = (im.cylinderCap != 0.0f ? axis * im.cylinderCap : delta - axis * axis.dot(delta)).normalized(1.0f);
+
+            if (im.cylinderCap != 0.0f) {
+                result.normal = axis * im.cylinderCap;
+            }
+            else {
+                const math::vector3f toPoint = result.point - center;
+                const math::vector3f axialPart = axis * axis.dot(toPoint);
+                result.normal = toPoint - axialPart;
+            }
+
+            result.normal = result.normal.normalized(1.0f);
             result.uniqueId = uniqueId;
             return result;
         }
