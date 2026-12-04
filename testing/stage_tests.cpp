@@ -633,6 +633,53 @@ namespace test {
 }
 
 namespace test {
+    class stage_draw_order_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_draw_order_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            const std::vector<std::uint32_t> greenPixels(24 * 24, 0xff00ff00);
+            const ui::ImagePtr earlier = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .texture = RED});
+            const ui::ImagePtr anchored = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {8.0f, 56.0f}, .texture = RED});
+            _images.push_back(earlier);
+            _images.push_back(anchored);
+            _images.push_back(api.stage->addImage(std::nullopt, earlier, {.texture = BLUE}));
+            _images.push_back(api.stage->addImage(std::nullopt, anchored, {.anchorH = ui::HorizontalAnchor::RIGHT, .anchorV = ui::VerticalAnchor::BOTTOM, .texture = BLUE}));
+            _images.push_back(api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {16.0f, 16.0f}, .texture = RED}));
+            _images.back()->setTexture(api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 24, 24, {greenPixels.data()}));
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const float s = api.platform->getScreenScale();
+            const std::uint8_t RED_COLOR[] = {255, 0, 0}, GREEN_COLOR[] = {0, 255, 0}, BLUE_COLOR[] = {0, 0, 255};
+
+            auto is = [&](float x, float y, const std::uint8_t *color) {
+                const std::uint8_t *p = frame + (std::size_t(y * s) * foundation::TESTING_RENDER_WIDTH + std::size_t(x * s)) * 4;
+                return std::abs(p[0] - color[0]) <= 16 && std::abs(p[1] - color[1]) <= 16 && std::abs(p[2] - color[2]) <= 16;
+            };
+
+            EXPECT_TRUE(is(12.0f, 12.0f, BLUE_COLOR));      // child over parent
+            EXPECT_TRUE(is(36.0f, 12.0f, RED_COLOR));       // parent outside child
+            EXPECT_TRUE(is(20.0f, 20.0f, GREEN_COLOR));     // later top-level over earlier's child
+            EXPECT_TRUE(is(36.0f, 36.0f, GREEN_COLOR));     // later top-level over earlier
+            EXPECT_TRUE(is(36.0f, 84.0f, BLUE_COLOR));      // right-bottom child: inside parent's corner
+            EXPECT_TRUE(is(28.0f, 76.0f, BLUE_COLOR));      // right-bottom child: near its left-top
+            EXPECT_TRUE(is(20.0f, 76.0f, RED_COLOR));       // right-bottom child: parent left of child
+            EXPECT_TRUE(is(28.0f, 68.0f, RED_COLOR));       // right-bottom child: parent above child
+            return true;
+        }
+
+    private:
+        static constexpr const char *RED = "stage_tests/stage_image_rendering_test_red";
+        static constexpr const char *BLUE = "stage_tests/stage_image_rendering_test_blue";
+
+        std::vector<ui::ImagePtr> _images;
+    };
+}
+
+namespace test {
     class stage_joystick_thumb_rendering_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -998,6 +1045,7 @@ namespace test {
         REGISTER_PIXEL_TEST("stage_tests", stage_image_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_crop_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_texture_path_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_draw_order_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_joystick_thumb_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_text_block_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_text_line_rendering_test);
