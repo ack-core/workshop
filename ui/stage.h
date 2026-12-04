@@ -61,6 +61,7 @@ namespace ui {
             std::size_t totalElementsCount = 0;
             std::size_t topLevelElementsCount = 0;
             std::size_t pivotsCount = 0;
+            std::size_t cropsCount = 0;
             std::size_t imagesCount = 0;
             std::size_t imgCustomsCount = 0;
             std::size_t img9SlicesCount = 0;
@@ -85,6 +86,10 @@ namespace ui {
         struct Pivot : public virtual Element {
             virtual void setScreenPosition(const math::vector2f &position) = 0;
             virtual void setWorldPosition(const math::vector3f &position) = 0;
+        };
+        struct Crop : public virtual Element {
+            virtual ~Crop() = default;
+            virtual void setSize(const math::vector2f &size) = 0;
         };
         struct Image : public virtual Interactor {
             virtual ~Image() = default;
@@ -208,6 +213,10 @@ namespace ui {
         //
         virtual auto addPivot(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::PivotParams &&params) -> std::shared_ptr<Pivot> = 0;
 
+        // Invisible element of @size. Children are drawn and touched only inside its rectangle
+        //
+        virtual auto addCrop(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::CropParams &&params) -> std::shared_ptr<Crop> = 0;
+
         // Image with texture size
         // @return        - element or nullptr if texture doesn't exist
         //
@@ -253,6 +262,7 @@ namespace ui {
     using ElementPtr = std::shared_ptr<StageInterface::Element>;
     using InteractorPtr = std::shared_ptr<StageInterface::Interactor>;
     using PivotPtr = std::shared_ptr<StageInterface::Pivot>;
+    using CropPtr = std::shared_ptr<StageInterface::Crop>;
     using ImagePtr = std::shared_ptr<StageInterface::Image>;
     using Img9SlicePtr = std::shared_ptr<StageInterface::Img9Slice>;
     using TextLinePtr = std::shared_ptr<StageInterface::TextLine>;
