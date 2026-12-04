@@ -631,6 +631,41 @@ namespace test {
         return true;
     }
 
+    bool util_description_parse_layout_test(const API &api) {
+        const util::Description desc = util::Description::parse(
+            "a\t:\tinteger\t=\t1\r\n"
+            "b : integer = 2 c : string = \"x\"\r\n"
+            "d { x : integer = 3 inner { y : integer = 4 } }\r\n"
+            "e { }\r\n"
+        );
+        EXPECT_EQ(desc.size(), 5u);
+        EXPECT_EQ(*desc.getInteger("a"), 1);
+        EXPECT_EQ(*desc.getInteger("b"), 2);
+        EXPECT_EQ(*desc.getString("c"), "x");
+
+        const util::Description *d = desc.getDescription("d");
+        EXPECT_TRUE(d != nullptr);
+        EXPECT_EQ(d->size(), 2u);
+        EXPECT_EQ(*d->getInteger("x"), 3);
+        EXPECT_EQ(*d->getDescription("inner")->getInteger("y"), 4);
+
+        const util::Description *e = desc.getDescription("e");
+        EXPECT_TRUE(e != nullptr);
+        EXPECT_TRUE(e->empty());
+
+        EXPECT_TRUE(util::Description::parse("").empty());
+        EXPECT_TRUE(util::Description::parse(" \t\r\n ").empty());
+
+        const std::string text = "a : integer = 1 b : integer = 2";
+        const util::Description cut = util::Description::parse(reinterpret_cast<const std::uint8_t *>(text.data()), 15);
+        EXPECT_EQ(cut.size(), 1u);
+        EXPECT_EQ(*cut.getInteger("a"), 1);
+        EXPECT_EQ(cut.getInteger("b"), nullptr);
+        EXPECT_TRUE(util::Description::parse(reinterpret_cast<const std::uint8_t *>(text.data()), 14).empty());
+
+        return true;
+    }
+
     bool util_description_serialize_test(const API &api) {
         util::Description src;
         src.setInteger("i", -5);
@@ -1007,6 +1042,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_description_set_get_test);
         REGISTER_UNIT_TEST(util_description_default_values_test);
         REGISTER_UNIT_TEST(util_description_parse_test);
+        REGISTER_UNIT_TEST(util_description_parse_layout_test);
         REGISTER_UNIT_TEST(util_description_serialize_test);
         REGISTER_UNIT_TEST(util_description_collections_test);
         REGISTER_UNIT_TEST(util_easing_test);
