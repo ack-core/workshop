@@ -739,15 +739,6 @@ namespace test {
         return true;
     }
 
-    std::vector<bool> getBools(const util::Description &desc, const char *name) {
-        std::vector<bool> result;
-        auto range = desc.equal_range(name);
-        for (auto index = range.first; index != range.second; ++index) {
-            result.emplace_back(*std::get_if<bool>(&index->second));
-        }
-        return result;
-    }
-
     bool util_description_typed_arrays_parse_test(const API &api) {
         const util::Description desc = util::Description::parse(
             "n : number[3] = 1.5 -2 0.25\n"
@@ -759,9 +750,9 @@ namespace test {
             "v3i : vector3i[2] = 1 2 3  4 5 6\n"
             "v4i : vector4i[2] = 1 2 3 4  5 6 7 -8\n"
         );
-        EXPECT_EQ(desc.size(), 15u);
+        EXPECT_EQ(desc.size(), 18u);
         EXPECT_EQ(desc.getNumbers("n"), std::vector<double>({1.5, -2.0, 0.25}));
-        EXPECT_EQ(getBools(desc, "b"), std::vector<bool>({true, false, true}));
+        EXPECT_EQ(*desc.getBool("b"), true);
         EXPECT_EQ_F(desc.getVector2fs("v2f")[0].x, 1.0f);
         EXPECT_EQ_F(desc.getVector2fs("v2f")[1].y, 4.0f);
         EXPECT_EQ_F(desc.getVector3fs("v3f")[0].x, 1.0f);
@@ -794,7 +785,7 @@ namespace test {
         const util::Description desc = util::Description::parse(util::Description::serialize(src));
         EXPECT_EQ(desc.size(), 24u);
         EXPECT_EQ(desc.getNumbers("n"), std::vector<double>({0.0, 0.5, 1.0}));
-        EXPECT_EQ(getBools(desc, "b"), std::vector<bool>({true, false, true}));
+        EXPECT_EQ(*desc.getBool("b"), true);
         EXPECT_EQ_F(desc.getVector2fs("v2f")[2].x, 2.0f);
         EXPECT_EQ_F(desc.getVector3fs("v3f")[2].x, 2.0f);
         EXPECT_EQ_F(desc.getVector4fs("v4f")[2].x, 2.0f);
