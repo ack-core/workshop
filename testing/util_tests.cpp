@@ -922,6 +922,46 @@ namespace test {
         return true;
     }
 
+    bool util_cleanup_unused_on_remove_test(const API &api) {
+        auto held1 = std::make_shared<int>(1);
+        auto held2 = std::make_shared<int>(2);
+        std::vector<int> removed;
+        std::vector<std::size_t> sizes;
+
+        std::vector<std::shared_ptr<int>> v = {std::make_shared<int>(0), held1, std::make_shared<int>(3), held2, std::make_shared<int>(4)};
+        util::cleanupUnused(v, [&](std::shared_ptr<int> &e) {
+            sizes.push_back(v.size());
+            removed.push_back(*e);
+        });
+        std::sort(removed.begin(), removed.end());
+        EXPECT_EQ(removed, std::vector<int>({0, 3, 4}));
+        EXPECT_EQ(sizes, std::vector<std::size_t>({5, 4, 3}));
+        EXPECT_EQ(v.size(), 2);
+
+        removed.clear();
+        sizes.clear();
+        std::list<std::shared_ptr<int>> l = {held1, std::make_shared<int>(5), std::make_shared<int>(6), held2, std::make_shared<int>(7)};
+        util::cleanupUnused(l, [&](std::shared_ptr<int> &e) {
+            sizes.push_back(l.size());
+            removed.push_back(*e);
+        });
+        EXPECT_EQ(removed, std::vector<int>({5, 6, 7}));
+        EXPECT_EQ(sizes, std::vector<std::size_t>({5, 4, 3}));
+        EXPECT_EQ(l.size(), 2);
+
+        removed.clear();
+        util::cleanupUnused(l, [&](std::shared_ptr<int> &e) { removed.push_back(*e); });
+        EXPECT_TRUE(removed.empty());
+
+        held1.reset();
+        v.clear();
+        util::cleanupUnused(l, [&](std::shared_ptr<int> &e) { removed.push_back(*e); });
+        EXPECT_EQ(removed, std::vector<int>({1}));
+        EXPECT_EQ(l.front(), held2);
+
+        return true;
+    }
+
     bool util_write_tga_test(const API &api) {
         const std::size_t width = 300;
         const std::size_t height = 2;
@@ -973,6 +1013,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_easing_formulas_test);
         REGISTER_UNIT_TEST(util_random_source_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
+        REGISTER_UNIT_TEST(util_cleanup_unused_on_remove_test);
         REGISTER_UNIT_TEST(util_write_tga_test);
     }
 }
