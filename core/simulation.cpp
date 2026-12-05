@@ -1,6 +1,5 @@
 
 #include "simulation.h"
-#include <array>
 #include <span>
 #include <vector>
 
@@ -102,6 +101,10 @@ namespace core {
 }
 
 namespace core {
+    struct QuadXZCorners {
+        math::vector3f points[4];
+    };
+
     class QuadXZImpl : public DynamicBodyBase {
     public:
         static constexpr float MOVING_SPEED = 0.01f;
@@ -148,11 +151,11 @@ namespace core {
             _angle += (r.z * offset.x - r.x * offset.z) * rotationFactor;
             applyAngle();
         }
-        auto corners() const -> std::array<math::vector3f, 4> {
+        auto corners() const -> QuadXZCorners {
             const math::vector3f &p = transform.v3.xyz;
             const math::vector3f x = transform.v0.xyz * halfWidth;
             const math::vector3f z = transform.v2.xyz * halfLength;
-            return {p - x - z, p + x - z, p + x + z, p - x + z};
+            return {{p - x - z, p + x - z, p + x + z, p - x + z}};
         }
         void updateVisual() {
             _visual->setTransform(transform);
@@ -240,22 +243,6 @@ namespace core {
         }
         return false;
     }
-    void resolveCollisionXZ(const CollisionInfo &info, DynamicBodyBase &a, DynamicBodyBase &b, const math::vector3f &contact) {
-        const math::vector3f push = info.normal * info.penetration;
-        if (a.movable && b.movable) {
-            const float invMassSumm = a.invMass + b.invMass;
-            const float aShare = invMassSumm > 0.0f ? a.invMass / invMassSumm : 0.5f;
-            a.push(push * -aShare, contact);
-            b.push(push * (1.0f - aShare), contact);
-        }
-        else if (a.movable) {
-            a.push(push * -1.0f, contact);
-        }
-        else if (b.movable) {
-            b.push(push, contact);
-        }
-    }
-
     bool checkCollisionQuadCircleXZ(const QuadXZImpl &a, const CircleXZImpl &b, CollisionInfo &info, math::vector3f &contact) {
         const math::vector3f &axisX = a.transform.v0.xyz;
         const math::vector3f &axisZ = a.transform.v2.xyz;
@@ -286,19 +273,32 @@ namespace core {
         return true;
     }
 
+    void projectXZ(std::span<const math::vector3f> points, const math::vector3f &axis, float &min, float &max) {
+        min = std::numeric_limits<float>::max();
+        max = -std::numeric_limits<float>::max();
+        for (const math::vector3f &point : points) {
+            const float projection = point.x * axis.x + point.z * axis.z;
+            min = std::min(min, projection);
+            max = std::max(max, projection);
+        }
+    }
+    math::vector3f deepestXZ(std::span<const math::vector3f> points, const math::vector3f &direction) {
+        float min, max;
+        projectXZ(points, direction, min, max);
+        math::vector3f summ = {0.0f, 0.0f, 0.0f};
+        float count = 0.0f;
+        for (const math::vector3f &point : points) {
+            if (point.x * direction.x + point.z * direction.z > max - 1.0e-4f) {
+                summ = summ + point;
+                count += 1.0f;
+            }
+        }
+        return summ / count;
+    }
+
     // Separating axis test for convex polygons. Normal points from a to b
     //
     bool checkCollisionPolygonsXZ(std::span<const math::vector3f> a, std::span<const math::vector3f> b, CollisionInfo &info, math::vector3f &contact) {
-        const auto project = [](std::span<const math::vector3f> points, const math::vector3f &axis, float &min, float &max) {
-            min = std::numeric_limits<float>::max();
-            max = -std::numeric_limits<float>::max();
-            for (const math::vector3f &point : points) {
-                const float projection = point.x * axis.x + point.z * axis.z;
-                min = std::min(min, projection);
-                max = std::max(max, projection);
-            }
-        };
-
         float penetration = std::numeric_limits<float>::max();
         math::vector3f normal = {0.0f, 0.0f, 0.0f};
         bool isAxisOfA = true;
@@ -310,8 +310,8 @@ namespace core {
                 if (length > std::numeric_limits<float>::epsilon()) {
                     const math::vector3f axis = math::vector3f(edge.z / length, 0.0f, -edge.x / length);
                     float amin, amax, bmin, bmax;
-                    project(a, axis, amin, amax);
-                    project(b, axis, bmin, bmax);
+                    projectXZ(a, axis, amin, amax);
+                    projectXZ(b, axis, bmin, bmax);
 
                     const float forward = amax - bmin;
                     const float backward = bmax - amin;
@@ -327,27 +327,58 @@ namespace core {
             }
         }
 
-        const auto deepest = [&project](std::span<const math::vector3f> points, const math::vector3f &direction) {
-            float min, max;
-            project(points, direction, min, max);
-            math::vector3f summ = {0.0f, 0.0f, 0.0f};
-            float count = 0.0f;
-            for (const math::vector3f &point : points) {
-                if (point.x * direction.x + point.z * direction.z > max - 1.0e-4f) {
-                    summ = summ + point;
-                    count += 1.0f;
-                }
-            }
-            return summ / count;
-        };
-
         if (penetration == std::numeric_limits<float>::max()) {
             return false;
         }
 
         info.penetration = penetration;
         info.normal = normal;
-        contact = isAxisOfA ? deepest(b, normal * -1.0f) : deepest(a, normal);
+        contact = isAxisOfA ? deepestXZ(b, normal * -1.0f) : deepestXZ(a, normal);
+        return true;
+    }
+
+    // Separating axis test with quad projected by its extents. Normal points from obstacle to quad
+    //
+    bool checkCollisionQuadObstacleXZ(const QuadXZImpl &quad, const ObstaclePolygonXZImpl &obstacle, CollisionInfo &info, math::vector3f &contact) {
+        const math::vector3f &p = quad.transform.v3.xyz;
+        const math::vector3f &axisX = quad.transform.v0.xyz;
+        const math::vector3f &axisZ = quad.transform.v2.xyz;
+        float penetration = std::numeric_limits<float>::max();
+        math::vector3f normal = {0.0f, 0.0f, 0.0f};
+        bool isObstacleAxis = true;
+
+        const auto separated = [&](const math::vector3f &axis, bool obstacleAxis) {
+            float omin, omax;
+            projectXZ(obstacle.points, axis, omin, omax);
+            const float center = p.x * axis.x + p.z * axis.z;
+            const float extent = quad.halfWidth * std::fabs(axisX.x * axis.x + axisX.z * axis.z) + quad.halfLength * std::fabs(axisZ.x * axis.x + axisZ.z * axis.z);
+            const float forward = omax - center + extent;
+            const float backward = center + extent - omin;
+            if (forward <= 0.0f || backward <= 0.0f) {
+                return true;
+            }
+            if (std::min(forward, backward) < penetration) {
+                penetration = std::min(forward, backward);
+                normal = forward < backward ? axis : axis * -1.0f;
+                isObstacleAxis = obstacleAxis;
+            }
+            return false;
+        };
+
+        for (std::size_t i = 0; i < obstacle.points.size(); i++) {
+            const math::vector3f edge = obstacle.points[(i + 1) % obstacle.points.size()] - obstacle.points[i];
+            const float length = edge.xz.length();
+            if (length > std::numeric_limits<float>::epsilon() && separated(math::vector3f(edge.z / length, 0.0f, -edge.x / length), true)) {
+                return false;
+            }
+        }
+        if (separated(axisX, false) || separated(axisZ, false) || penetration == std::numeric_limits<float>::max()) {
+            return false;
+        }
+
+        info.penetration = penetration;
+        info.normal = normal;
+        contact = isObstacleAxis ? deepestXZ(quad.corners().points, normal * -1.0f) : deepestXZ(obstacle.points, normal);
         return true;
     }
 
@@ -386,6 +417,22 @@ namespace core {
         }
         
         return false;
+    }
+
+    void resolveCollisionXZ(const CollisionInfo &info, DynamicBodyBase &a, DynamicBodyBase &b, const math::vector3f &contact) {
+        const math::vector3f push = info.normal * info.penetration;
+        if (a.movable && b.movable) {
+            const float invMassSumm = a.invMass + b.invMass;
+            const float aShare = invMassSumm > 0.0f ? a.invMass / invMassSumm : 0.5f;
+            a.push(push * -aShare, contact);
+            b.push(push * (1.0f - aShare), contact);
+        }
+        else if (a.movable) {
+            a.push(push * -1.0f, contact);
+        }
+        else if (b.movable) {
+            b.push(push, contact);
+        }
     }
     void resolveCollisionCircleObstacleXZ(const CollisionInfo &info, CircleXZImpl &obj, ObstaclePolygonXZImpl &obstacle) {
         if (obj.movable) {
@@ -553,14 +600,14 @@ namespace core {
                 }
                 for (std::size_t c = i + 1; c < _quadsXZ.size(); c++) {
                     if (_quadsXZ[c]->enabled) {
-                        if (checkCollisionPolygonsXZ(quad.corners(), _quadsXZ[c]->corners(), info, contact)) {
+                        if (checkCollisionPolygonsXZ(quad.corners().points, _quadsXZ[c]->corners().points, info, contact)) {
                             resolveCollisionXZ(info, quad, *_quadsXZ[c], contact);
                         }
                     }
                 }
                 for (std::size_t c = 0; c < _obstaclesXZ.size(); c++) {
                     if (_obstaclesXZ[c]->enabled && quad.movable) {
-                        if (checkCollisionPolygonsXZ(_obstaclesXZ[c]->points, quad.corners(), info, contact)) {
+                        if (checkCollisionQuadObstacleXZ(quad, *_obstaclesXZ[c], info, contact)) {
                             quad.push(info.normal * info.penetration, contact);
                         }
                     }
