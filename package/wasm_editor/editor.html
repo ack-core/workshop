@@ -376,7 +376,10 @@
                 const db = await utility.openDB();
                 editorRootDirectory = await db.get("handles", "rootDirectory");
                 if (editorRootDirectory) {
-                    const permission = await editorRootDirectory.queryPermission({ mode: "readwrite" });
+                    const permission = await Promise.race([
+                        editorRootDirectory.queryPermission({ mode: "readwrite" }),
+                        new Promise(resolve => setTimeout(() => resolve("prompt"), 1000))
+                    ]);
                     if (permission === "granted") {
                         let success = await utility.setWorkingDirectories();
                         if (success) {
