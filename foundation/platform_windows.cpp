@@ -186,11 +186,13 @@ namespace {
             }
         }
 
+#if !defined(IS_TESTS)
         if (args.coordinateX != x || args.coordinateY != y) { // handler replaced pointer coordinates
             POINT cursorPosition { LONG(args.coordinateX), LONG(args.coordinateY) };
             ::ClientToScreen(hwnd, &cursorPosition);
             ::SetCursorPos(cursorPosition.x, cursorPosition.y);
         }
+#endif
     }
 
     LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {

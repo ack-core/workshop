@@ -284,12 +284,14 @@ namespace {
             }
         }
 
+#if !defined(IS_TESTS)
         if (args.coordinateX != x || args.coordinateY != y) { // handler replaced pointer coordinates
             const CGFloat scale = g_window.backingScaleFactor;
             const NSPoint viewPosition = NSMakePoint(args.coordinateX / scale, g_view.bounds.size.height - args.coordinateY / scale);
             const NSPoint screenPosition = [g_window convertPointToScreen:[g_view convertPoint:viewPosition toView:nil]];
             ::CGWarpMouseCursorPosition(CGPointMake(screenPosition.x, NSScreen.screens.firstObject.frame.size.height - screenPosition.y));
         }
+#endif
     }
 }
 
