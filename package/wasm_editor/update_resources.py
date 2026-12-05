@@ -23,6 +23,10 @@ def main():
     shutil.copytree(resourcesRoot + "/raycast", binaryRoot + "/data/raycast", dirs_exist_ok = True)
     print("Copying collision dir")
     shutil.copytree(resourcesRoot + "/collision", binaryRoot + "/data/collision", dirs_exist_ok = True)
+    print("Copying auxiliary dir")
+    shutil.copytree(resourcesRoot + "/auxiliary", binaryRoot + "/data/auxiliary", dirs_exist_ok = True)
+    print("Copying missing textures")
+    shutil.copytree(resourcesRoot + "/textures", binaryRoot + "/data/textures", dirs_exist_ok = True, copy_function = lambda src, dst: os.path.exists(dst) or shutil.copy2(src, dst))
     print("Finished")
 
 if __name__ == "__main__":

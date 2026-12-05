@@ -30,6 +30,7 @@ REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
 REPORT_PATH = os.path.join(REPO_ROOT, "tmp", "tests-coverage-report.txt")
 LOG_PATH = os.path.join(REPO_ROOT, "dev-bot.log")
 usage_windows = {}
+agent_runs = 0
 
 
 def run(*cmd):
@@ -146,6 +147,8 @@ def claude(prompt, *allowed_tools):
             raise
     if proc.returncode != 0:
         raise subprocess.CalledProcessError(proc.returncode, cmd)
+    global agent_runs
+    agent_runs += 1
     log("--- agent end -------------------------------------------------------------")
 
 
@@ -214,13 +217,14 @@ def main():
         log("Repo is dirty")
         return
     while True:
+        runs = agent_runs
         try:
             step()
         except Exception as e:
             log(f"Error: {e}")
-        
-        log("Resting...")
-        time.sleep(LOOP_WAIT_MAX_SEC)
+        if runs == agent_runs:
+            log("Resting...")
+            time.sleep(LOOP_WAIT_MAX_SEC)
 
 
 if __name__ == "__main__":
