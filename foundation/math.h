@@ -419,22 +419,25 @@ namespace math {
     template<int Ix, int Iy>
     template<int Ox, int Oy>
     inline vector2f &swizzle2f<Ix, Iy>::operator=(const swizzle2f<Ox, Oy> &other) {
+        const scalar ox = other[Ox], oy = other[Oy];
         scalar (&flat)[4] = asFlat();
-        flat[Ix] = other[Ox]; flat[Iy] = other[Oy];
+        flat[Ix] = ox; flat[Iy] = oy;
         return *reinterpret_cast<vector2f *>(this);
     }
     template<int Ix, int Iy, int Iz>
     template<int Ox, int Oy, int Oz>
     inline vector3f &swizzle3f<Ix, Iy, Iz>::operator=(const swizzle3f<Ox, Oy, Oz> &other) {
+        const scalar ox = other[Ox], oy = other[Oy], oz = other[Oz];
         scalar (&flat)[4] = asFlat();
-        flat[Ix] = other[Ox]; flat[Iy] = other[Oy]; flat[Iz] = other[Oz];
+        flat[Ix] = ox; flat[Iy] = oy; flat[Iz] = oz;
         return *reinterpret_cast<vector3f *>(this);
     }
     template<int Ix, int Iy, int Iz, int Iw>
     template<int Ox, int Oy, int Oz, int Ow>
     inline vector4f &swizzle4f<Ix, Iy, Iz, Iw>::operator=(const swizzle4f<Ox, Oy, Oz, Ow> &other) {
+        const scalar ox = other[Ox], oy = other[Oy], oz = other[Oz], ow = other[Ow];
         scalar (&flat)[4] = asFlat();
-        flat[Ix] = other[Ox]; flat[Iy] = other[Oy]; flat[Iz] = other[Oz]; flat[Iw] = other[Ow];
+        flat[Ix] = ox; flat[Iy] = oy; flat[Iz] = oz; flat[Iw] = ow;
         return *reinterpret_cast<vector4f *>(this);
     }
 

@@ -853,7 +853,7 @@ namespace test {
         math::vector4f v4(1.0f, 2.0f, 3.0f, 4.0f);
         v4.wzyx = v4;
         EXPECT_TRUE(eq4(v4, 4.0f, 3.0f, 2.0f, 1.0f));
-        v4.zwxy = v4.xyzw;
+        v4.zwxy = v4;
         EXPECT_TRUE(eq4(v4, 2.0f, 1.0f, 4.0f, 3.0f));
 
         return true;
