@@ -833,7 +833,7 @@ namespace test {
     }
 
     bool util_easing_test(const API &api) {
-        util::Easing easing (util::Easing::Formula::INCUBIC, 2.0f);
+        core::Easing easing (core::Easing::Formula::INCUBIC, 2.0f);
 
         // starts at 0 heading to 0
         EXPECT_FALSE(easing.inProgress());
@@ -877,9 +877,9 @@ namespace test {
     }
 
     bool util_easing_formulas_test(const API &api) {
-        util::Easing inout1 (util::Easing::Formula::INOUT1, 4.0f);
-        util::Easing inout2 (util::Easing::Formula::INOUT2, 4.0f);
-        util::Easing outcubic (util::Easing::Formula::OUTCUBIC, 4.0f);
+        core::Easing inout1 (core::Easing::Formula::INOUT1, 4.0f);
+        core::Easing inout2 (core::Easing::Formula::INOUT2, 4.0f);
+        core::Easing outcubic (core::Easing::Formula::OUTCUBIC, 4.0f);
 
         EXPECT_EQ_F(inout1.getKoeff(), 0.0f);
         EXPECT_EQ_F(inout2.getKoeff(), 0.0f);

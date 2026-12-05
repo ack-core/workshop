@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include "providers/resource_provider.h"
+#include "core/util.h"
 #include "core/scene.h"
 #include "core/world.h"
 #include "core/raycast.h"

@@ -4,6 +4,8 @@ get_filename_component(m_source_root "${CMAKE_CURRENT_SOURCE_DIR}" ABSOLUTE)
 set(
 	m_sources_list
 	"${m_source_root}/palette.h"
+	"${m_source_root}/util.h"
+	"${m_source_root}/util.cpp"
 	"${m_source_root}/scene.h"
 	"${m_source_root}/scene.cpp"
 	"${m_source_root}/world.h"
