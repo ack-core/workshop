@@ -16,6 +16,15 @@ namespace game {
         boxes.setVector3f("points", {0, 10, 0}, false);
         boxes.setVector3f("sizes", {5, 10, 5}, false);
 
+        util::Description cylinders;
+        cylinders.setInteger("type", int(core::RaycastInterface::ShapeType::CYLINDERS));
+        cylinders.setVector3f("points", {0, 0, 0}, false);
+        cylinders.setNumber("radiuses", 5.0, false);
+        cylinders.setNumber("heights", 20.0, false);
+        cylinders.setVector3f("points", {10, 5, 0}, false);
+        cylinders.setNumber("radiuses", 3.0, false);
+        cylinders.setNumber("heights", 10.0, false);
+
         const math::vector3f tilted = math::vector3f(1, 1, 0).normalized();
         const std::pair<const util::Description &, math::transform3f> shapes[] = {
             {spheres, math::transform3f::identity().translated({-40, 0, -30})},
@@ -23,6 +32,7 @@ namespace game {
             {boxes, math::transform3f::identity().translated({-40, 0, 30})},
             {boxes, math::transform3f::identity().rotated({0, 1, 0}, -0.7f)},
             {boxes, math::transform3f::identity().rotated(tilted, 0.9f).translated({40, 10, 30})},
+            {cylinders, math::transform3f::identity().rotated(tilted, -0.8f).translated({0, 10, -60})},
         };
         for (const auto &[desc, transform] : shapes) {
             _shapes.emplace_back(_api.raycast->addShape(desc, _shapes.size()));

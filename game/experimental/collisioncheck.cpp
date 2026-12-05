@@ -1,7 +1,7 @@
-#include "collision.h"
+#include "collisioncheck.h"
 
 namespace game {
-    CollisionContext::CollisionContext(API &&api) : _api(std::move(api)) {
+    CollisionCheckContext::CollisionCheckContext(API &&api) : _api(std::move(api)) {
         util::Description playerDesc;
         playerDesc.setInteger("type", int(core::SimulationInterface::ShapeType::CircleXZ));
         playerDesc.setNumber("mass", 3.0);
@@ -16,7 +16,7 @@ namespace game {
         _tie = _api.simulation->addConstraint(_player, _tied, 1.0f);
 
         _circles.emplace_back(_api.simulation->addBody(playerDesc));
-        _circles.back()->setTransform(math::transform3f::identity().translated({-2, 0, 1}));
+        _circles.back()->setTransform(math::transform3f::identity().translated({-3, 0, -5}));
 
         util::Description bigDesc = playerDesc;
         bigDesc.setNumber("mass", 12.0);
@@ -64,14 +64,17 @@ namespace game {
             }
             return true;
         });
+
+        _api.simulation->setDamping(50);
+        _api.simulation->setGravity({ 0, 0, 5 });
     }
 
-    CollisionContext::~CollisionContext() {
+    CollisionCheckContext::~CollisionCheckContext() {
         _api.platform->removeEventHandler(_keyboardToken);
         _api.platform->removeEventHandler(_pointerToken);
     }
 
-    void CollisionContext::update(float dtSec) {
+    void CollisionCheckContext::update(float dtSec) {
         _player->setVelocity(_direction.normalized(4.0f));
         for (auto &circle : _circles) {
             circle->setVelocity({0, 0, 0});
