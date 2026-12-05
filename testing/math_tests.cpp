@@ -839,6 +839,26 @@ namespace test {
         return true;
     }
 
+    bool math_swizzle_self_assignment_test(const API &api) {
+        math::vector2f v2(1.0f, 2.0f);
+        v2.yx = v2;
+        EXPECT_TRUE(eq2(v2, 2.0f, 1.0f));
+
+        math::vector3f v3(1.0f, 2.0f, 3.0f);
+        v3.zxy = v3;
+        EXPECT_TRUE(eq3(v3, 2.0f, 3.0f, 1.0f));
+        v3.yzx = v3.zxy;
+        EXPECT_TRUE(eq3(v3, 3.0f, 1.0f, 2.0f));
+
+        math::vector4f v4(1.0f, 2.0f, 3.0f, 4.0f);
+        v4.wzyx = v4;
+        EXPECT_TRUE(eq4(v4, 4.0f, 3.0f, 2.0f, 1.0f));
+        v4.zwxy = v4;
+        EXPECT_TRUE(eq4(v4, 2.0f, 1.0f, 4.0f, 3.0f));
+
+        return true;
+    }
+
     bool math_vector_int_ctors_test(const API &api) {
         EXPECT_TRUE(eq2i(math::vector2i(-3), -3, -3));
         EXPECT_TRUE(eq3i(math::vector3i(7), 7, 7, 7));
@@ -938,6 +958,7 @@ namespace test {
         REGISTER_UNIT_TEST(math_ray_geometry_test);
         REGISTER_UNIT_TEST(math_quaternion_axis_rotation_test);
         REGISTER_UNIT_TEST(math_swizzle_atv4_test);
+        REGISTER_UNIT_TEST(math_swizzle_self_assignment_test);
         REGISTER_UNIT_TEST(math_vector_int_ctors_test);
         REGISTER_UNIT_TEST(math_vector_comparison_test);
     }
