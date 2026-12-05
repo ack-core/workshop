@@ -107,7 +107,7 @@ namespace core {
 
     class QuadXZImpl : public DynamicBodyBase {
     public:
-        static constexpr float MOVING_SPEED = 0.01f;
+        static constexpr float MIN_MOVING_SPEED = 0.01f;
 
         const float halfWidth;
         const float halfLength;
@@ -137,7 +137,7 @@ namespace core {
             const math::vector3f d = transform.v3.xyz - prevpos;
             _prevAngle = _angle;
 
-            if (d.xz.length() > MOVING_SPEED * dtSec) {
+            if (d.xz.length() > MIN_MOVING_SPEED * dtSec) {
                 _angle = _prevAngle = std::atan2(d.x, d.z);
             }
             else {
@@ -273,27 +273,29 @@ namespace core {
         return true;
     }
 
-    void projectXZ(std::span<const math::vector3f> points, const math::vector3f &axis, float &min, float &max) {
-        min = std::numeric_limits<float>::max();
-        max = -std::numeric_limits<float>::max();
-        for (const math::vector3f &point : points) {
-            const float projection = point.x * axis.x + point.z * axis.z;
-            min = std::min(min, projection);
-            max = std::max(max, projection);
-        }
-    }
-    math::vector3f deepestXZ(std::span<const math::vector3f> points, const math::vector3f &direction) {
-        float min, max;
-        projectXZ(points, direction, min, max);
-        math::vector3f summ = {0.0f, 0.0f, 0.0f};
-        float count = 0.0f;
-        for (const math::vector3f &point : points) {
-            if (point.x * direction.x + point.z * direction.z > max - 1.0e-4f) {
-                summ = summ + point;
-                count += 1.0f;
+    namespace {
+        void projectXZ(std::span<const math::vector3f> points, const math::vector3f &axis, float &min, float &max) {
+            min = std::numeric_limits<float>::max();
+            max = -std::numeric_limits<float>::max();
+            for (const math::vector3f &point : points) {
+                const float projection = point.x * axis.x + point.z * axis.z;
+                min = std::min(min, projection);
+                max = std::max(max, projection);
             }
         }
-        return summ / count;
+        math::vector3f deepestXZ(std::span<const math::vector3f> points, const math::vector3f &direction) {
+            float min, max;
+            projectXZ(points, direction, min, max);
+            math::vector3f summ = {0.0f, 0.0f, 0.0f};
+            float count = 0.0f;
+            for (const math::vector3f &point : points) {
+                if (point.x * direction.x + point.z * direction.z > max - 1.0e-4f) {
+                    summ = summ + point;
+                    count += 1.0f;
+                }
+            }
+            return summ / count;
+        }
     }
 
     // Separating axis test for convex polygons. Normal points from a to b
@@ -303,7 +305,7 @@ namespace core {
         math::vector3f normal = {0.0f, 0.0f, 0.0f};
         bool isAxisOfA = true;
 
-        for (std::span<const math::vector3f> polygon : {a, b}) {
+        for (const std::span<const math::vector3f> &polygon : {a, b}) {
             for (std::size_t i = 0; i < polygon.size(); i++) {
                 const math::vector3f edge = polygon[(i + 1) % polygon.size()] - polygon[i];
                 const float length = edge.xz.length();
