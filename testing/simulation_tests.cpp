@@ -14,6 +14,18 @@ namespace {
         return body;
     }
 
+    core::SimulationInterface::BodyPtr addTestQuad(const test::API &api, const math::vector3f &position, float angle = 0.0f, float mass = 1.0f) {
+        util::Description desc;
+        desc.setInteger("type", int(core::SimulationInterface::ShapeType::QuadXZ));
+        desc.setNumber("mass", mass);
+        desc.setNumber("halfWidth", 0.5);
+        desc.setNumber("halfLength", 1.0);
+
+        core::SimulationInterface::BodyPtr body = api.simulation->addBody(desc);
+        body->setTransform(math::transform3f({0, 1, 0}, angle).translated(position));
+        return body;
+    }
+
     core::SimulationInterface::BodyPtr addTestWall(const test::API &api) {
         util::Description desc;
         desc.setInteger("type", int(core::SimulationInterface::ShapeType::ObstaclePolygonXZ));
@@ -467,6 +479,126 @@ namespace test {
         EXPECT_EQ_F(stopped->getVelocity().z, 1.0f);
         return true;
     }
+
+    bool simulationQuadProperties(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", int(core::SimulationInterface::ShapeType::QuadXZ));
+        core::SimulationInterface::BodyPtr quad = api.simulation->addBody(desc);
+        EXPECT_TRUE(quad != nullptr);
+        EXPECT_TRUE(quad->getType() == core::SimulationInterface::ShapeType::QuadXZ);
+        EXPECT_EQ_F(quad->getRadius(), 0.0f);
+
+        const math::transform3f identity = math::transform3f::identity();
+        for (int i = 0; i < 16; i++) {
+            EXPECT_EQ_F(quad->getTransform().block.data[i], identity.block.data[i]);
+        }
+
+        quad->setVelocity({1, 0, 0});
+        quad->setTransform(math::transform3f({1, 0, 0}, 0.5f) * math::transform3f({0, 1, 0}, 1.5707963f).translated({3, 1, 4}));
+        const math::transform3f trfm = quad->getTransform();
+        EXPECT_EQ_F(quad->getVelocity().length(), 0.0f);
+        EXPECT_LT((trfm.v3.xyz - math::vector3f(3, 1, 4)).length(), 1.0e-4f);
+        EXPECT_LT((trfm.v2.xyz - math::vector3f(-1, 0, 0)).length(), 1.0e-4f);
+        EXPECT_LT((trfm.v1.xyz - math::vector3f(0, 1, 0)).length(), 1.0e-4f);
+        return true;
+    }
+
+    bool simulationQuadFacesVelocity(const API &api) {
+        core::SimulationInterface::BodyPtr quad = addTestQuad(api, {0, 0, 100});
+        quad->setVelocity({1, 0, 1});
+        api.simulation->update(0.1f);
+
+        const float halfSqrt2 = 0.7071068f;
+        EXPECT_LT((quad->getTransform().v2.xyz - math::vector3f(halfSqrt2, 0, halfSqrt2)).length(), 1.0e-4f);
+        EXPECT_LT((quad->getTransform().v3.xyz - math::vector3f(0.1f, 0, 100.1f)).length(), 1.0e-4f);
+
+        quad->setVelocity({-2, 0, 0});
+        api.simulation->update(0.1f);
+        EXPECT_LT((quad->getTransform().v2.xyz - math::vector3f(-1, 0, 0)).length(), 1.0e-4f);
+        return true;
+    }
+
+    bool simulationQuadCircleCollision(const API &api) {
+        core::SimulationInterface::BodyPtr quad = addTestQuad(api, {0, 0, 110});
+        core::SimulationInterface::BodyPtr side = addTestCircle(api, {0.8f, 0, 110}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr front = addTestCircle(api, {0, 0, 111.3f}, {0, 0, 0});
+        quad->setMovable(false);
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(side->getTransform().v3.x, 1.0f);
+        EXPECT_EQ_F(side->getTransform().v3.z, 110.0f);
+        EXPECT_EQ_F(front->getTransform().v3.x, 0.0f);
+        EXPECT_EQ_F(front->getTransform().v3.z, 111.5f);
+        EXPECT_EQ_F(quad->getTransform().v3.x, 0.0f);
+        EXPECT_EQ_F(quad->getTransform().v3.z, 110.0f);
+
+        quad->setMovable(true);
+        side->setTransform(math::transform3f::identity().translated({0.8f, 0, 110}));
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(side->getTransform().v3.x, 0.9f);
+        EXPECT_EQ_F(quad->getTransform().v3.x, -0.1f);
+        return true;
+    }
+
+    bool simulationQuadsCollision(const API &api) {
+        core::SimulationInterface::BodyPtr centerA = addTestQuad(api, {0, 0, 120});
+        core::SimulationInterface::BodyPtr centerB = addTestQuad(api, {0.8f, 0, 120});
+        core::SimulationInterface::BodyPtr target = addTestQuad(api, {0, 0, 130});
+        core::SimulationInterface::BodyPtr hitter = addTestQuad(api, {0.9f, 0, 130.8f}, 0.0f, 100.0f);
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(centerA->getTransform().v3.x, -0.1f);
+        EXPECT_EQ_F(centerB->getTransform().v3.x, 0.9f);
+        EXPECT_LT((centerA->getTransform().v2.xyz - math::vector3f(0, 0, 1)).length(), 1.0e-4f);
+        EXPECT_LT((centerB->getTransform().v2.xyz - math::vector3f(0, 0, 1)).length(), 1.0e-4f);
+
+        const math::vector3f forward = target->getTransform().v2.xyz;
+        EXPECT_LT(forward.x, -1.0e-3f);
+        EXPECT_LT(target->getTransform().v3.x, 0.0f);
+        return true;
+    }
+
+    bool simulationQuadObstacle(const API &api) {
+        core::SimulationInterface::BodyPtr wall = addTestWall(api);
+        core::SimulationInterface::BodyPtr straight = addTestQuad(api, {0, 0, 0});
+        core::SimulationInterface::BodyPtr sliding = addTestQuad(api, {0, 0, -5});
+        straight->setVelocity({1, 0, 0});
+        sliding->setVelocity({1, 0, 1});
+
+        for (int i = 0; i < 30; i++) {
+            api.simulation->update(0.1f);
+            for (const core::SimulationInterface::BodyPtr &quad : {straight, sliding}) {
+                const math::transform3f trfm = quad->getTransform();
+                const float extentX = 0.5f * std::fabs(trfm.v0.x) + std::fabs(trfm.v2.x);
+                EXPECT_LT(trfm.v3.x + extentX, 2.0f + 1.0e-3f);
+            }
+        }
+
+        EXPECT_LT(std::fabs(straight->getTransform().v3.x - 1.0f), 1.0e-4f);
+        EXPECT_LT((straight->getTransform().v2.xyz - math::vector3f(1, 0, 0)).length(), 1.0e-4f);
+        EXPECT_TRUE(sliding->getTransform().v3.z > -2.1f);
+        EXPECT_TRUE(sliding->getTransform().v2.z > 0.9f);
+        return true;
+    }
+
+    bool simulationQuadPullsTiedCircle(const API &api) {
+        api.platform->setSuppressOutput(false, true);
+        core::SimulationInterface::BodyPtr quad = addTestQuad(api, {0, 0, 140});
+        core::SimulationInterface::BodyPtr circle = addTestCircle(api, {0, 0, 137}, {0, 0, 0});
+        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addConstraint(quad, circle, 3.0f);
+        EXPECT_TRUE(constraint != nullptr);
+        EXPECT_TRUE(api.simulation->addConstraint(quad, addTestQuad(api, {0, 0, 150}), 3.0f) == nullptr);
+
+        quad->setVelocity({0, 0, 1});
+        for (int i = 0; i < 10; i++) {
+            api.simulation->update(0.1f);
+            const math::vector3f d = quad->getTransform().v3.xyz - circle->getTransform().v3.xyz;
+            EXPECT_LT(std::fabs(d.xz.length() - 3.0f), 1.0e-4f);
+        }
+
+        EXPECT_TRUE(circle->getTransform().v3.z > 137.0f);
+        return true;
+    }
 }
 
 namespace test {
@@ -532,6 +664,12 @@ namespace test {
         REGISTER_UNIT_TEST(simulationVelocityYIgnored);
         REGISTER_UNIT_TEST(simulationDisabledObstacle);
         REGISTER_UNIT_TEST(simulationCollisionDerivedVelocity);
+        REGISTER_UNIT_TEST(simulationQuadProperties);
+        REGISTER_UNIT_TEST(simulationQuadFacesVelocity);
+        REGISTER_UNIT_TEST(simulationQuadCircleCollision);
+        REGISTER_UNIT_TEST(simulationQuadsCollision);
+        REGISTER_UNIT_TEST(simulationQuadObstacle);
+        REGISTER_UNIT_TEST(simulationQuadPullsTiedCircle);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
