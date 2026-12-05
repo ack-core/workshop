@@ -159,8 +159,8 @@ namespace test {
         api.simulation->update(0.1f);
         api.simulation->setDamping(100.0f);
 
-        EXPECT_EQ_F(damped->getTransform().v3.x, 0.95f);
-        EXPECT_EQ_F(damped->getVelocity().x, 9.5f);
+        EXPECT_EQ_F(damped->getTransform().v3.x, 0.933033f);
+        EXPECT_EQ_F(damped->getVelocity().x, 9.33033f);
         EXPECT_EQ_F(pushed->getTransform().v3.x, 0.1f);
         return true;
     }

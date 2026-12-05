@@ -39,7 +39,7 @@ namespace game {
 #include "experimental/particle_dev.h"
 #include "experimental/voxel_meshes.h"
 #include "experimental/uielements.h"
-#include "experimental/collision.h"
+#include "experimental/collisioncheck.h"
 #include "experimental/raycheck.h"
 
 namespace game {
@@ -64,7 +64,8 @@ namespace game {
             &makeContext<UIElementsContext>
         }},
         {"collision", {
-            &makeContext<CollisionContext>
+            &makeContext<DebugContext>,
+            &makeContext<CollisionCheckContext>
         }},
         {"raycheck", {
             &makeContext<DebugContext>,

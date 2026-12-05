@@ -272,7 +272,11 @@ namespace foundation {
         const D3D_DRIVER_TYPE driverType = D3D_DRIVER_TYPE_HARDWARE;
 #endif
 
-        if ((hresult = D3D11CreateDevice(nullptr, driverType, nullptr, flags, features, 1, D3D11_SDK_VERSION, &tmpDevice, &featureLevel, &tmpContext)) != S_OK) {
+        if ((hresult = D3D11CreateDevice(nullptr, driverType, nullptr, flags, features, 1, D3D11_SDK_VERSION, &tmpDevice, &featureLevel, &tmpContext)) == DXGI_ERROR_SDK_COMPONENT_MISSING) {
+            flags &= ~D3D11_CREATE_DEVICE_DEBUG;
+            hresult = D3D11CreateDevice(nullptr, driverType, nullptr, flags, features, 1, D3D11_SDK_VERSION, &tmpDevice, &featureLevel, &tmpContext);
+        }
+        if (hresult != S_OK) {
             _platform->logError("[RENDER] D3D11CreateDevice failed with result = %p", hresult);
             return;
         }

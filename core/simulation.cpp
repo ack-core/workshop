@@ -60,8 +60,7 @@ namespace core {
             _impulseFade = std::log(100.0f) / std::max(timeSec, std::numeric_limits<float>::epsilon());
         }
         void update(float dtSec, const math::vector3f &gravity, float damping) {
-            math::vector3f v = getVelocity() + gravity * dtSec;
-            v = v - v * dtSec * damping;
+            const math::vector3f v = (getVelocity() + gravity * dtSec) * std::exp(damping * dtSec);
             const math::vector3f impulseOffset = _impulse * dtSec;
             _prevpos = transform.v3.xyz + impulseOffset;
             _lastDt = std::max(dtSec, std::numeric_limits<float>::epsilon());
@@ -301,7 +300,7 @@ namespace core {
             _gravity = gravity;
         }
         void setDamping(float percent) override {
-            _damping = 1.0f - percent / 100.0f;
+            _damping = std::log(std::max(percent, std::numeric_limits<float>::min()) / 100.0f);
         }
         void update(float dtSec) override {
             util::cleanupUnused(_circlesXZ);

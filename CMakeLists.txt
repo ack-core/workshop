@@ -120,7 +120,10 @@ if (APPTYPE STREQUAL "IS_GAME" OR APPTYPE STREQUAL "IS_EDITOR")
 	file(COPY "${m_resources_root}/collision" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.txt" PATTERN "*")
 	file(COPY "${m_resources_root}/textures" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.png" PATTERN "*")
 	file(COPY "${m_resources_root}/primary.ttf" DESTINATION "${m_binary_root}/data")
-	
+	if (APPTYPE STREQUAL "IS_EDITOR")
+		file(COPY "${m_resources_root}/auxiliary" DESTINATION "${m_binary_root}/data")
+	endif()
+
 	if (EXISTS ${m_game_resources_root}/base)
 		file(COPY "${m_game_resources_root}/base" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.*" PATTERN "*")
 	endif()

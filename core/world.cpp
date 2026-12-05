@@ -518,10 +518,14 @@ namespace core {
         }
     }
     void ObjectImpl::setLocalTransform(const char *nodeName, const math::transform3f &trfm) {
-        
+        const auto index = _nameToNodeIndex.find(nodeName);
+        if (index != _nameToNodeIndex.end()) {
+            _nodes[index->second]->localTransform = trfm;
+        }
     }
     const math::transform3f &ObjectImpl::getLocalTransform(const char *nodeName) const {
-        return g_identity;
+        const auto index = _nameToNodeIndex.find(nodeName);
+        return index != _nameToNodeIndex.end() ? _nodes[index->second]->localTransform : g_identity;
     }
     const math::transform3f &ObjectImpl::getWorldTransform(const char *nodeName) const {
         const auto index = _nameToNodeIndex.find(nodeName);

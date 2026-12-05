@@ -86,10 +86,8 @@ class GraphEdit {
         p.upper = Math.min(p.value + p.spread, this._absmax);
     }
     _inputChanged() {
-        if (this._selected) {
-            this._setPoint(this._selected, parseFloat(this._valueInput.value) || 0.0, parseFloat(this._spreadInput.value) || 0.0);
-            this._onChange(this.getValue());
-        }
+        this._setPoint(this._selected || this._points[0], parseFloat(this._valueInput.value) || 0.0, parseFloat(this._spreadInput.value) || 0.0);
+        this._onChange(this.getValue());
         this.draw();
     }
     _field() {
@@ -103,14 +101,9 @@ class GraphEdit {
         };
     }
     draw() {
-        if (this._selected) {
-            this._valueInput.value = Number(this._selected.value.toFixed(2));
-            this._spreadInput.value = Number(this._selected.spread.toFixed(2));
-        }
-        else {
-            this._valueInput.value = 0.0;
-            this._spreadInput.value = 0.0;
-        }
+        const current = this._selected || this._points[0];
+        this._valueInput.value = Number(current.value.toFixed(2));
+        this._spreadInput.value = Number(current.spread.toFixed(2));
 
         let vmin = 0.0, vmax = 0.0;
         for (const p of this._points) {
@@ -175,7 +168,7 @@ class GraphEdit {
             ctx.stroke();
             ctx.beginPath();
             ctx.arc(arcposx, arcposy, 3, 0, 2 * Math.PI);
-            ctx.fillStyle = (points[i] == this._selected ? "#ff3333" : "#d0d0d0");
+            ctx.fillStyle = (points[i] == current ?"#ff3333" : "#d0d0d0");
             ctx.fill();
             ctx.stroke();
         }

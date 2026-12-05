@@ -2,10 +2,10 @@
 #include <game/context.h>
 
 namespace game {
-    class CollisionContext : public Context {
+    class CollisionCheckContext : public Context {
     public:
-        CollisionContext(API &&api);
-        ~CollisionContext() override;
+        CollisionCheckContext(API &&api);
+        ~CollisionCheckContext() override;
 
         void init() override {}
         void update(float dtSec) override;
