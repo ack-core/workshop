@@ -503,18 +503,35 @@ namespace test {
         return true;
     }
 
-    bool simulationQuadFacesVelocity(const API &api) {
+    bool simulationQuadKeepsOrientation(const API &api) {
         core::SimulationInterface::BodyPtr quad = addTestQuad(api, {0, 0, 100});
         quad->setVelocity({1, 0, 1});
         api.simulation->update(0.1f);
 
-        const float halfSqrt2 = 0.7071068f;
-        EXPECT_LT((quad->getTransform().v2.xyz - math::vector3f(halfSqrt2, 0, halfSqrt2)).length(), 1.0e-4f);
+        EXPECT_LT((quad->getTransform().v2.xyz - math::vector3f(0, 0, 1)).length(), 1.0e-4f);
         EXPECT_LT((quad->getTransform().v3.xyz - math::vector3f(0.1f, 0, 100.1f)).length(), 1.0e-4f);
+        return true;
+    }
 
-        quad->setVelocity({-2, 0, 0});
+    bool simulationQuadKeepsSpinning(const API &api) {
+        core::SimulationInterface::BodyPtr quad = addTestQuad(api, {0, 0, 150});
+        core::SimulationInterface::BodyPtr hitter = addTestCircle(api, {0.8f, 0, 150.8f}, {0, 0, 0});
+        const auto angle = [&quad] {
+            const math::vector3f forward = quad->getTransform().v2.xyz;
+            return std::atan2(forward.x, forward.z);
+        };
+
         api.simulation->update(0.1f);
-        EXPECT_LT((quad->getTransform().v2.xyz - math::vector3f(-1, 0, 0)).length(), 1.0e-4f);
+        hitter->setEnabled(false);
+        const float a0 = angle();
+        api.simulation->update(0.1f);
+        const float a1 = angle();
+        api.simulation->update(0.1f);
+        const float a2 = angle();
+
+        EXPECT_LT(1.0e-3f, std::fabs(a0));
+        EXPECT_LT(std::fabs(a2 - a1 - (a1 - a0)), 1.0e-4f);
+        EXPECT_LT(0.0f, (a1 - a0) * a0);
         return true;
     }
 
@@ -574,8 +591,8 @@ namespace test {
             }
         }
 
-        EXPECT_LT(std::fabs(straight->getTransform().v3.x - 1.0f), 1.0e-4f);
-        EXPECT_LT((straight->getTransform().v2.xyz - math::vector3f(1, 0, 0)).length(), 1.0e-4f);
+        EXPECT_LT(std::fabs(straight->getTransform().v3.x - 1.5f), 1.0e-4f);
+        EXPECT_LT((straight->getTransform().v2.xyz - math::vector3f(0, 0, 1)).length(), 1.0e-4f);
         EXPECT_TRUE(sliding->getTransform().v3.z > -2.1f);
         EXPECT_TRUE(sliding->getTransform().v2.z > 0.9f);
         return true;
@@ -665,7 +682,8 @@ namespace test {
         REGISTER_UNIT_TEST(simulationDisabledObstacle);
         REGISTER_UNIT_TEST(simulationCollisionDerivedVelocity);
         REGISTER_UNIT_TEST(simulationQuadProperties);
-        REGISTER_UNIT_TEST(simulationQuadFacesVelocity);
+        REGISTER_UNIT_TEST(simulationQuadKeepsOrientation);
+        REGISTER_UNIT_TEST(simulationQuadKeepsSpinning);
         REGISTER_UNIT_TEST(simulationQuadCircleCollision);
         REGISTER_UNIT_TEST(simulationQuadsCollision);
         REGISTER_UNIT_TEST(simulationQuadObstacle);

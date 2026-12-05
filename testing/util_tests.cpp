@@ -833,7 +833,7 @@ namespace test {
     }
 
     bool util_easing_test(const API &api) {
-        util::Easing easing (util::Easing::Formula::INCUBIC, 2.0f);
+        core::Easing easing (core::Easing::Formula::INCUBIC, 2.0f);
 
         // starts at 0 heading to 0
         EXPECT_FALSE(easing.inProgress());
@@ -877,9 +877,9 @@ namespace test {
     }
 
     bool util_easing_formulas_test(const API &api) {
-        util::Easing inout1 (util::Easing::Formula::INOUT1, 4.0f);
-        util::Easing inout2 (util::Easing::Formula::INOUT2, 4.0f);
-        util::Easing outcubic (util::Easing::Formula::OUTCUBIC, 4.0f);
+        core::Easing inout1 (core::Easing::Formula::INOUT1, 4.0f);
+        core::Easing inout2 (core::Easing::Formula::INOUT2, 4.0f);
+        core::Easing outcubic (core::Easing::Formula::OUTCUBIC, 4.0f);
 
         EXPECT_EQ_F(inout1.getKoeff(), 0.0f);
         EXPECT_EQ_F(inout2.getKoeff(), 0.0f);
@@ -925,6 +925,84 @@ namespace test {
         EXPECT_EQ_F(inout1.getKoeff(), 0.0f);
         EXPECT_EQ_F(inout2.getKoeff(), 0.0f);
         EXPECT_EQ_F(outcubic.getKoeff(), 0.0f);
+
+        return true;
+    }
+
+    bool util_space_map_pairing_test(const API &api) {
+        core::SpaceMapXZ map (1.0f);
+        std::vector<core::SpaceMapXZ::ObjectId> around;
+
+        const auto a = map.addObject({0.0f, 0.0f, 0.0f}, 0.3f);
+        const auto b = map.addObject({0.5f, 0.0f, 0.0f}, 0.3f);
+        const auto c = map.addObject({2.0f, 0.0f, 0.0f}, 0.3f);
+        const auto d = map.addObject({0.0f, 1.0f, 0.0f}, 0.3f);
+        const auto e = map.addObject({-0.6f, 0.0f, 0.0f}, 0.4f);
+
+        // pair is reported by smaller id only, other layer and far objects are skipped
+        map.getPairingObjectsAround(a, around);
+        EXPECT_EQ(around.size(), 2u);
+        EXPECT_TRUE(std::find(around.begin(), around.end(), b) != around.end());
+        EXPECT_TRUE(std::find(around.begin(), around.end(), e) != around.end());
+        map.getPairingObjectsAround(b, around);
+        EXPECT_TRUE(around.empty());
+        map.getPairingObjectsAround(c, around);
+        EXPECT_TRUE(around.empty());
+        map.getPairingObjectsAround(d, around);
+        EXPECT_TRUE(around.empty());
+
+        return true;
+    }
+
+    bool util_space_map_levels_test(const API &api) {
+        core::SpaceMapXZ map (1.0f);
+        std::vector<core::SpaceMapXZ::ObjectId> around;
+
+        const auto big = map.addObject({0.0f, 0.0f, 0.0f}, 5.0f);
+        const auto near = map.addObject({5.0f, 0.0f, 0.0f}, 0.2f);
+        const auto far = map.addObject({8.0f, 0.0f, 0.0f}, 0.2f);
+
+        // small object pairs with big one from higher level, big one doesn't look at lower levels
+        map.getPairingObjectsAround(near, around);
+        EXPECT_EQ(around.size(), 1u);
+        EXPECT_EQ(around[0], big);
+        map.getPairingObjectsAround(far, around);
+        EXPECT_TRUE(around.empty());
+        map.getPairingObjectsAround(big, around);
+        EXPECT_TRUE(around.empty());
+
+        return true;
+    }
+
+    bool util_space_map_move_remove_test(const API &api) {
+        core::SpaceMapXZ map (1.0f);
+        std::vector<core::SpaceMapXZ::ObjectId> around;
+
+        const auto p0 = map.addObject({0.0f, 0.0f, 0.0f}, 0.3f);
+        const auto p1 = map.addObject({0.1f, 0.0f, 0.0f}, 0.3f);
+        const auto p2 = map.addObject({0.2f, 0.0f, 0.0f}, 0.3f);
+
+        // removing from the cell keeps others reachable
+        map.removeObject(p0);
+        map.getPairingObjectsAround(p1, around);
+        EXPECT_EQ(around.size(), 1u);
+        EXPECT_EQ(around[0], p2);
+
+        // moving to other cell and back
+        map.moveObject(p2, {5.0f, 0.0f, 0.0f});
+        map.getPairingObjectsAround(p1, around);
+        EXPECT_TRUE(around.empty());
+        map.moveObject(p2, {0.2f, 0.0f, 3.0f});
+        map.moveObject(p2, {0.2f, 0.0f, 0.0f});
+        map.getPairingObjectsAround(p1, around);
+        EXPECT_EQ(around.size(), 1u);
+        EXPECT_EQ(around[0], p2);
+
+        // removed id is reused
+        map.removeObject(p2);
+        map.getPairingObjectsAround(p1, around);
+        EXPECT_TRUE(around.empty());
+        EXPECT_EQ(map.addObject({0.0f, 0.0f, 0.0f}, 0.3f), p2);
 
         return true;
     }
@@ -1107,6 +1185,9 @@ namespace test {
         REGISTER_UNIT_TEST(util_description_typed_arrays_serialize_test);
         REGISTER_UNIT_TEST(util_easing_test);
         REGISTER_UNIT_TEST(util_easing_formulas_test);
+        REGISTER_UNIT_TEST(util_space_map_pairing_test);
+        REGISTER_UNIT_TEST(util_space_map_levels_test);
+        REGISTER_UNIT_TEST(util_space_map_move_remove_test);
         REGISTER_UNIT_TEST(util_random_source_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_on_remove_test);

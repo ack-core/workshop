@@ -19,6 +19,7 @@ namespace game {
         core::SimulationInterface::BodyPtr _player;
         core::SimulationInterface::BodyPtr _tied;
         core::SimulationInterface::ConstraintPtr _tie;
+        core::SimulationInterface::BodyPtr _quad;
         std::vector<core::SimulationInterface::BodyPtr> _circles;
         std::vector<core::SimulationInterface::BodyPtr> _obstacles;
     };

@@ -14,7 +14,7 @@ CANDIDATES_MIN = 10
 USAGE_LIMIT_MAX = 0.85
 AREAS = {
     "math": "testing everything declared/defined by math.h",
-    "util": "testing everything declared/defined by util.h/util.cpp",
+    "util": "testing everything declared/defined by util.h/util.cpp in foundation and core",
     "shader": "testing compilation of different shaders using makePlatformShaderSource from shader.h/shader.cpp. Read shader.cpp to understand how shaders are written",
     "platform": "testing everything declared/defined by platform.h",
     "rendering": "testing everything declared/defined by rendering.h and primitives rendering at different state of RenderingInterface",
