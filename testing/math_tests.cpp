@@ -609,6 +609,49 @@ namespace test {
         return true;
     }
 
+    bool math_transform2f_multiply_composition_test(const API &api) {
+        const auto same = [](const math::transform2f &x, const math::transform2f &y) {
+            for (int i = 0; i < 9; i++) {
+                if (std::fabs(x.flat[i] - y.flat[i]) > 1.0e-4f) return false;
+            }
+            return true;
+        };
+
+        const math::transform2f m({1, 2, 3}, {4, 5, 6}, {7, 8, 10});
+        const math::transform2f n({2, 0, 1}, {1, 3, 0}, {0, 1, 2});
+        const math::transform2f mn = m * n;
+        EXPECT_TRUE(eq3(mn.row0, 4.0f, 9.0f, 7.0f));
+        EXPECT_TRUE(eq3(mn.row1, 13.0f, 21.0f, 16.0f));
+        EXPECT_TRUE(eq3(mn.row2, 22.0f, 34.0f, 27.0f));
+        const math::transform2f nm = n * m;
+        EXPECT_TRUE(eq3(nm.row0, 9.0f, 12.0f, 16.0f));
+        EXPECT_FALSE(same(mn, nm));
+
+        const math::transform2f a = math::transform2f(0.3f).scaled({2.0f, 3.0f}).translated({4.0f, -1.0f});
+        const math::transform2f b = math::transform2f(-1.1f).translated({0.5f, 2.0f});
+        const math::transform2f c({1.0f, 0.5f, 0.0f}, {-0.25f, 2.0f, 0.0f}, {3.0f, 1.0f, 1.0f});
+        const math::vector2f v(1.5f, -2.0f);
+        const math::vector2f p = v.transformed(a, true).transformed(b, true);
+        EXPECT_TRUE(near2(v.transformed(a * b, true), p.x, p.y));
+        const math::vector2f q = v.transformed(b, true).transformed(a, true);
+        EXPECT_TRUE(near2(v.transformed(b * a, true), q.x, q.y));
+        EXPECT_FALSE(near2(p, q.x, q.y));
+
+        EXPECT_TRUE(same((a * b) * c, a * (b * c)));
+        EXPECT_TRUE(same((m * n) * c, m * (n * c)));
+        EXPECT_TRUE(same(a.rotated(0.8f), a * math::transform2f(0.8f)));
+
+        const math::transform3f a3 = math::transform3f::identity().translated({1.0f, 2.0f, 3.0f}).scaled({2.0f, 3.0f, 4.0f}).rotated({0, 0, 1}, 0.7f);
+        const math::transform3f b3 = math::transform3f({1, 0, 0}, 0.4f).translated({-1.0f, 0.5f, 2.0f});
+        const math::vector3f v3(1.0f, -2.0f, 0.5f);
+        const math::vector3f p3 = v3.transformed(a3, true).transformed(b3, true);
+        EXPECT_TRUE(near3(v3.transformed(a3 * b3, true), p3.x, p3.y, p3.z));
+        const math::vector3f q3 = v3.transformed(b3, true).transformed(a3, true);
+        EXPECT_TRUE(near3(v3.transformed(b3 * a3, true), q3.x, q3.y, q3.z));
+
+        return true;
+    }
+
     bool math_vector_rotated_angle_test(const API &api) {
         const float hpi = MATH_PI * 0.5f;
 
@@ -950,6 +993,7 @@ namespace test {
         REGISTER_UNIT_TEST(math_transform3f_translated_inverted_test);
         REGISTER_UNIT_TEST(math_transform3f_scaled_rotated_test);
         REGISTER_UNIT_TEST(math_transform2f_methods_test);
+        REGISTER_UNIT_TEST(math_transform2f_multiply_composition_test);
         REGISTER_UNIT_TEST(math_vector_rotated_angle_test);
         REGISTER_UNIT_TEST(math_color_conversion_test);
         REGISTER_UNIT_TEST(math_transform3f_camera_test);
