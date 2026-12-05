@@ -24,6 +24,14 @@ namespace game {
         _circles.emplace_back(_api.simulation->addBody(bigDesc));
         _circles.back()->setTransform(math::transform3f::identity().translated({1, 0, -3}));
 
+        util::Description quadDesc;
+        quadDesc.setInteger("type", int(core::SimulationInterface::ShapeType::QuadXZ));
+        quadDesc.setNumber("mass", 4.0);
+        quadDesc.setNumber("halfWidth", 0.8);
+        quadDesc.setNumber("halfLength", 0.4);
+        _quad = _api.simulation->addBody(quadDesc);
+        _quad->setTransform(math::transform3f::identity().translated({-2, 0, 1}));
+
         const std::vector<std::vector<math::vector3f>> obstacles = {
             {{3, 0, -2}, {3, 0, 2}, {4, 0, 2}, {4, 0, -2}},
             {{-5, 0, -4}, {-4, 0, -2}, {-2, 0, -4}},
@@ -66,7 +74,7 @@ namespace game {
         });
 
         _api.simulation->setDamping(50);
-        _api.simulation->setGravity({ 0, 0, 5 });
+        //_api.simulation->setGravity({ 0, 0, 5 });
     }
 
     CollisionCheckContext::~CollisionCheckContext() {

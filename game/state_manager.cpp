@@ -41,6 +41,7 @@ namespace game {
 #include "experimental/uielements.h"
 #include "experimental/collisioncheck.h"
 #include "experimental/raycheck.h"
+#include "experimental/massivecollision.h"
 
 namespace game {
     inline const State STATES[] = {
@@ -64,12 +65,14 @@ namespace game {
             &makeContext<UIElementsContext>
         }},
         {"collision", {
-            &makeContext<DebugContext>,
             &makeContext<CollisionCheckContext>
         }},
         {"raycheck", {
             &makeContext<DebugContext>,
             &makeContext<RaycheckContext>
+        }},
+        {"massivecollision", {
+            &makeContext<MassiveCollisionContext>
         }}
     };
 }
