@@ -158,10 +158,39 @@ namespace {
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformPointerEventArgs &)>>> g_pointerHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformKeyboardEventArgs &)>>> g_keyboardHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<void()>>> g_resizeHandlers;
+    std::size_t g_dispatchDepth = 0;
 
     util::callback<void(float)> g_updateAndDraw;
 
     foundation::EventHandlerToken g_tokenCounter = reinterpret_cast<foundation::EventHandlerToken>(0x100);
+
+    template <typename L> void removeHandler(L &list, foundation::EventHandlerToken token) {
+        for (auto index = list.begin(); index != list.end(); ++index) {
+            if (index->first == token) {
+                if (g_dispatchDepth) {
+                    index->first = foundation::INVALID_EVENT_TOKEN;
+                }
+                else {
+                    list.erase(index);
+                }
+                return;
+            }
+        }
+    }
+    template <typename L, typename... A> void dispatchHandlers(L &list, A &&...args) {
+        g_dispatchDepth++;
+        for (auto &index : list) {
+            if (index.first != foundation::INVALID_EVENT_TOKEN && index.second(args...)) {
+                break;
+            }
+        }
+        if (--g_dispatchDepth == 0) {
+            const auto removed = [](const auto &item) { return item.first == foundation::INVALID_EVENT_TOKEN; };
+            g_editorHandlers.remove_if(removed);
+            g_pointerHandlers.remove_if(removed);
+            g_keyboardHandlers.remove_if(removed);
+        }
+    }
 }
 
 namespace foundation {
@@ -258,11 +287,7 @@ namespace foundation {
         js_editorMsg(msg.c_str(), msg.length(), data.c_str(), data.length());
     }
     void WASMPlatform::editorLoopbackMsg(const std::string &msg, const std::string &data) {
-        for (auto &index : g_editorHandlers) {
-            if (index.second(msg, data)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_editorHandlers, msg, data);
     }
     
     EventHandlerToken WASMPlatform::addEditorEventHandler(util::callback<bool(const std::string &, const std::string &)> &&handler, bool setTop) {
@@ -308,45 +333,17 @@ namespace foundation {
     }
 
     void WASMPlatform::removeEventHandler(EventHandlerToken token) {
-        for (auto index = g_editorHandlers.begin(); index != g_editorHandlers.end(); ++index) {
-            if (index->first == token) {
-                g_editorHandlers.erase(index);
-                return;
-            }
-        }
-        for (auto index = g_pointerHandlers.begin(); index != g_pointerHandlers.end(); ++index) {
-            if (index->first == token) {
-                g_pointerHandlers.erase(index);
-                return;
-            }
-        }
-        for (auto index = g_keyboardHandlers.begin(); index != g_keyboardHandlers.end(); ++index) {
-            if (index->first == token) {
-                g_keyboardHandlers.erase(index);
-                return;
-            }
-        }
-        for (auto index = g_resizeHandlers.begin(); index != g_resizeHandlers.end(); ++index) {
-            if (index->first == token) {
-                g_resizeHandlers.erase(index);
-                return;
-            }
-        }
+        removeHandler(g_editorHandlers, token);
+        removeHandler(g_pointerHandlers, token);
+        removeHandler(g_keyboardHandlers, token);
+        removeHandler(g_resizeHandlers, token);
     }
 
     void WASMPlatform::sendPointerEvent(const PlatformPointerEventArgs &args) {
-        for (auto &index : g_pointerHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_pointerHandlers, args);
     }
     void WASMPlatform::sendKeyboardEvent(const PlatformKeyboardEventArgs &args) {
-        for (auto &index : g_keyboardHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_keyboardHandlers, args);
     }
     
     void WASMPlatform::setLoop(util::callback<void(float)> &&updateAndDraw) {
@@ -514,11 +511,7 @@ extern "C" {
             std::string amsg = std::string(msg, msglen);
             std::string adata = std::string(data, datalen);
             
-            for (auto &index : g_editorHandlers) {
-                if (index.second(amsg, adata)) {
-                    break;
-                }
-            }
+            dispatchHandlers(g_editorHandlers, amsg, adata);
         }
     }
     void pointerEvent(foundation::PlatformPointerEventArgs::EventType type, std::uint32_t id, float x, float y) {
@@ -529,11 +522,7 @@ extern "C" {
                 .coordinateX = x,
                 .coordinateY = y
             };
-            for (auto &index : g_pointerHandlers) {
-                if (index.second(args)) {
-                    break;
-                }
-            }
+            dispatchHandlers(g_pointerHandlers, args);
         }
     }
     void keyboardEvent(foundation::PlatformKeyboardEventArgs::EventType type, foundation::Key key) {
@@ -542,11 +531,7 @@ extern "C" {
                 .type = type,
                 .key = key
             };
-            for (auto &index : g_keyboardHandlers) {
-                if (index.second(args)) {
-                    break;
-                }
-            }
+            dispatchHandlers(g_keyboardHandlers, args);
         }
     }
     void wheelEvent(std::int16_t increment) {
@@ -558,11 +543,7 @@ extern "C" {
                 .coordinateY = 0.0f
             };
             args.flags.wheel = increment;
-            for (auto &index : g_pointerHandlers) {
-                if (index.second(args)) {
-                    break;
-                }
-            }
+            dispatchHandlers(g_pointerHandlers, args);
         }
     }
 }

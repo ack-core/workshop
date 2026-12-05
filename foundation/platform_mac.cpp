@@ -64,6 +64,7 @@ namespace {
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformPointerEventArgs &)>>> g_pointerHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformKeyboardEventArgs &)>>> g_keyboardHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<void()>>> g_resizeHandlers;
+    std::size_t g_dispatchDepth = 0;
 
     std::vector<std::unique_ptr<foundation::AsyncTask>> g_foregroundQueue;
     std::mutex g_foregroundMutex;
@@ -136,9 +137,28 @@ namespace {
     template <typename L> void removeHandler(L &list, foundation::EventHandlerToken token) {
         for (auto index = list.begin(); index != list.end(); ++index) {
             if (index->first == token) {
-                list.erase(index);
+                if (g_dispatchDepth) {
+                    index->first = foundation::INVALID_EVENT_TOKEN;
+                }
+                else {
+                    list.erase(index);
+                }
                 return;
             }
+        }
+    }
+    template <typename L, typename... A> void dispatchHandlers(L &list, A &&...args) {
+        g_dispatchDepth++;
+        for (auto &index : list) {
+            if (index.first != foundation::INVALID_EVENT_TOKEN && index.second(args...)) {
+                break;
+            }
+        }
+        if (--g_dispatchDepth == 0) {
+            const auto removed = [](const auto &item) { return item.first == foundation::INVALID_EVENT_TOKEN; };
+            g_editorHandlers.remove_if(removed);
+            g_pointerHandlers.remove_if(removed);
+            g_keyboardHandlers.remove_if(removed);
         }
     }
 
@@ -157,11 +177,7 @@ namespace {
         args.type = type;
 
         if (translateKey(code, args.key)) {
-            for (auto &index : g_keyboardHandlers) {
-                if (index.second(args)) {
-                    break;
-                }
-            }
+            dispatchHandlers(g_keyboardHandlers, args);
         }
     }
 
@@ -278,11 +294,7 @@ namespace {
         args.flags.isLeftButton = left;
         args.flags.isRightButton = right;
 
-        for (auto &index : g_pointerHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_pointerHandlers, args);
 
         if (args.coordinateX != x || args.coordinateY != y) { // handler replaced pointer coordinates
             const CGFloat scale = g_window.backingScaleFactor;
@@ -476,11 +488,7 @@ namespace foundation {
 
     }
     void MacPlatform::editorLoopbackMsg(const std::string &msg, const std::string &data) {
-        for (auto &index : g_editorHandlers) {
-            if (index.second(msg, data)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_editorHandlers, msg, data);
     }
 
     EventHandlerToken MacPlatform::addEditorEventHandler(util::callback<bool(const std::string &, const std::string &)> &&handler, bool setTop) {
@@ -520,11 +528,7 @@ namespace foundation {
     }
 
     void MacPlatform::sendKeyboardEvent(const PlatformKeyboardEventArgs &args) {
-        for (auto &index : g_keyboardHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_keyboardHandlers, args);
     }
 
     void MacPlatform::setLoop(util::callback<void(float)> &&updateAndDraw) {
