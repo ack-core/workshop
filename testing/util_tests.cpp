@@ -739,6 +739,64 @@ namespace test {
         return true;
     }
 
+    bool util_description_typed_arrays_parse_test(const API &api) {
+        const util::Description desc = util::Description::parse(
+            "n : number[3] = 1.5 -2 0.25\n"
+            "b : bool[3] = true false true\n"
+            "v2f : vector2f[2] = 1 2  3 4\n"
+            "v3f : vector3f[2] = 1 2 3  4 5 6\n"
+            "v4f : vector4f[2] = 1 2 3 4  5 6 7 8.5\n"
+            "v2i : vector2i[2] = 1 2  3 4\n"
+            "v3i : vector3i[2] = 1 2 3  4 5 6\n"
+            "v4i : vector4i[2] = 1 2 3 4  5 6 7 -8\n"
+        );
+        EXPECT_EQ(desc.size(), 18u);
+        EXPECT_EQ(desc.getNumbers("n"), std::vector<double>({1.5, -2.0, 0.25}));
+        EXPECT_EQ(*desc.getBool("b"), true);
+        EXPECT_EQ_F(desc.getVector2fs("v2f")[0].x, 1.0f);
+        EXPECT_EQ_F(desc.getVector2fs("v2f")[1].y, 4.0f);
+        EXPECT_EQ_F(desc.getVector3fs("v3f")[0].x, 1.0f);
+        EXPECT_EQ_F(desc.getVector3fs("v3f")[1].z, 6.0f);
+        EXPECT_EQ_F(desc.getVector4fs("v4f")[0].x, 1.0f);
+        EXPECT_EQ_F(desc.getVector4fs("v4f")[1].w, 8.5f);
+        EXPECT_EQ(desc.getVector2is("v2i"), std::vector<math::vector2i>({{1, 2}, {3, 4}}));
+        EXPECT_EQ(desc.getVector3is("v3i"), std::vector<math::vector3i>({{1, 2, 3}, {4, 5, 6}}));
+        EXPECT_EQ(desc.getVector4is("v4i"), std::vector<math::vector4i>({{1, 2, 3, 4}, {5, 6, 7, -8}}));
+
+        EXPECT_TRUE(util::Description::parse("v : vector2i[2] = 1 2 3").empty());
+        EXPECT_TRUE(util::Description::parse("b : bool[2] = true").empty());
+
+        return true;
+    }
+
+    bool util_description_typed_arrays_serialize_test(const API &api) {
+        util::Description src;
+        for (int i = 0; i < 3; i++) {
+            src.setNumber("n", 0.5 * i, false);
+            src.setBool("b", i != 1, false);
+            src.setVector2f("v2f", math::vector2f(float(i), 1.0f), false);
+            src.setVector3f("v3f", math::vector3f(float(i), 1.0f, 2.0f), false);
+            src.setVector4f("v4f", math::vector4f(float(i), 1.0f, 2.0f, 3.0f), false);
+            src.setVector2i("v2i", math::vector2i(i, -1), false);
+            src.setVector3i("v3i", math::vector3i(i, -1, 2), false);
+            src.setVector4i("v4i", math::vector4i(i, -1, 2, 3), false);
+        }
+
+        const util::Description desc = util::Description::parse(util::Description::serialize(src));
+        EXPECT_EQ(desc.size(), 24u);
+        EXPECT_EQ(desc.getNumbers("n"), std::vector<double>({0.0, 0.5, 1.0}));
+        EXPECT_EQ(*desc.getBool("b"), true);
+        EXPECT_EQ_F(desc.getVector2fs("v2f")[2].x, 2.0f);
+        EXPECT_EQ_F(desc.getVector3fs("v3f")[2].x, 2.0f);
+        EXPECT_EQ_F(desc.getVector4fs("v4f")[2].x, 2.0f);
+        EXPECT_EQ_F(desc.getVector4fs("v4f")[1].w, 3.0f);
+        EXPECT_EQ(desc.getVector2is("v2i"), src.getVector2is("v2i"));
+        EXPECT_EQ(desc.getVector3is("v3i"), src.getVector3is("v3i"));
+        EXPECT_EQ(desc.getVector4is("v4i"), src.getVector4is("v4i"));
+
+        return true;
+    }
+
     bool util_easing_test(const API &api) {
         util::Easing easing (util::Easing::Formula::INCUBIC, 2.0f);
 
@@ -1009,6 +1067,8 @@ namespace test {
         REGISTER_UNIT_TEST(util_description_parse_test);
         REGISTER_UNIT_TEST(util_description_serialize_test);
         REGISTER_UNIT_TEST(util_description_collections_test);
+        REGISTER_UNIT_TEST(util_description_typed_arrays_parse_test);
+        REGISTER_UNIT_TEST(util_description_typed_arrays_serialize_test);
         REGISTER_UNIT_TEST(util_easing_test);
         REGISTER_UNIT_TEST(util_easing_formulas_test);
         REGISTER_UNIT_TEST(util_random_source_test);

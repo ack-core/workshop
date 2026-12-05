@@ -289,8 +289,13 @@ namespace util {
                                     else return false;
                                 }
                             }
-                            else if (type == "bool" && input >> sequence("=") >> valueString) {
-                                result.emplace(std::make_pair(elementName, valueString == "true"));
+                            else if (type == "bool" && input >> sequence("=")) {
+                                for (int i = 0; i < arrayCount; i++) {
+                                    if (input >> valueString) {
+                                        result.emplace(std::make_pair(elementName, valueString == "true"));
+                                    }
+                                    else return false;
+                                }
                             }
                             else if (type == "string" && input >> sequence("=")) {
                                 for (int i = 0; i < arrayCount; i++) {
