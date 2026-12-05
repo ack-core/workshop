@@ -35,7 +35,7 @@ namespace foundation {
 
     class MetalTexture : public MetalTexBase {
     public:
-        MetalTexture(id<MTLTexture> texture, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h, std::uint32_t mipCount);
+        MetalTexture(id<MTLTexture> texture, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h, std::uint32_t mipCount, const math::vector2f &uvStart = {0.0f, 0.0f}, const math::vector2f &uvSize = {1.0f, 1.0f});
         ~MetalTexture() override;
         
         std::uint32_t getWidth() const override;
@@ -54,8 +54,10 @@ namespace foundation {
         std::uint32_t _width;
         std::uint32_t _height;
         std::uint32_t _mipCount;
+        math::vector2f _uvStart;
+        math::vector2f _uvSize;
     };
-    
+
     class MetalTarget : public RenderTarget {
     public:
         class RTTexture : public MetalTexBase {
@@ -127,6 +129,7 @@ namespace foundation {
         RenderShaderPtr createShader(const char *src, const InputLayout &layout, bool suppressErrors) override;
         RenderTexturePtr createTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const std::initializer_list<const void *> &mipsData) override;
         RenderTexturePtr createCubeTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const void *(&faceData)[6]) override;
+        RenderTexturePtr createAtlasTexture(const RenderTexturePtr &texture, const math::vector2f &startUV, const math::vector2f &sizeUV) override;
         RenderTargetPtr createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer) override;
         RenderDataPtr createData(const InputLayout &layout, const void *data, std::uint32_t vcnt, const std::uint32_t *indexes, std::uint32_t icnt) override;
         

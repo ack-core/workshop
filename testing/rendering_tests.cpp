@@ -531,6 +531,91 @@ namespace test {
 }
 
 namespace test {
+    class rendering_atlas_texture_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_atlas_texture_test>();
+        }
+        void init(const API &api) override {
+            // 4x2 texture: red, green, blue, white in the top row, black in the bottom row
+            // Atlas is the 'green, blue' top part, nested atlas is its right half (blue)
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-1.0, 1.0][1.0, 1.0][-1.0, -1.0][1.0, -1.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                const {
+                    uvStartSize : float4
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                    output_uv = const_uvStartSize.xy + fixed_uv[repeat_ID] * const_uvStartSize.zw;
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, input_uv);
+                }
+            )";
+            const std::uint32_t pixels[] = { 0xff0000ff, 0xff00ff00, 0xffff0000, 0xffffffff, 0xff000000, 0xff000000, 0xff000000, 0xff000000 };
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+            _texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 4, 2, { pixels });
+            _atlas = api.rendering->createAtlasTexture(_texture, math::vector2f(0.25f, 0.0f), math::vector2f(0.5f, 0.5f));
+            _nested = api.rendering->createAtlasTexture(_atlas, math::vector2f(0.5f, 0.0f), math::vector2f(0.5f, 1.0f));
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                const math::vector4f uvStartSize = math::vector4f(_atlas->getUVStart(), _atlas->getUVSize());
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _atlas, foundation::SamplerType::NEAREST } });
+                rendering.applyShaderConstants(&uvStartSize);
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_atlas, nullptr);
+            EXPECT_NOT_EQ(_nested, nullptr);
+            EXPECT_EQ(_atlas->getWidth(), 2);
+            EXPECT_EQ(_atlas->getHeight(), 1);
+            EXPECT_EQ(_atlas->getFormat(), foundation::RenderTextureFormat::RGBA8UN);
+            EXPECT_EQ(_atlas->getMipCount(), 1);
+            EXPECT_EQ_F(_atlas->getUVStart().x, 0.25f);
+            EXPECT_EQ_F(_atlas->getUVStart().y, 0.0f);
+            EXPECT_EQ_F(_atlas->getUVSize().x, 0.5f);
+            EXPECT_EQ_F(_atlas->getUVSize().y, 0.5f);
+            EXPECT_EQ(_nested->getWidth(), 1);
+            EXPECT_EQ(_nested->getHeight(), 1);
+            EXPECT_EQ_F(_nested->getUVStart().x, 0.5f);
+            EXPECT_EQ_F(_nested->getUVStart().y, 0.0f);
+            EXPECT_EQ_F(_nested->getUVSize().x, 0.25f);
+            EXPECT_EQ_F(_nested->getUVSize().y, 0.5f);
+
+            auto pixelIs = [frame](std::size_t x, std::size_t y, int r, int g, int b) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == g && p[2] == b && p[3] == 255;
+            };
+
+            const std::size_t w = foundation::TESTING_RENDER_WIDTH;
+            const std::size_t h = foundation::TESTING_RENDER_HEIGHT;
+
+            EXPECT_TRUE(pixelIs(w / 4, h / 4, 0, 255, 0));          // atlas left texel: green
+            EXPECT_TRUE(pixelIs(w / 4, h * 3 / 4, 0, 255, 0));
+            EXPECT_TRUE(pixelIs(w * 3 / 4, h / 4, 0, 0, 255));      // atlas right texel: blue
+            EXPECT_TRUE(pixelIs(w * 3 / 4, h * 3 / 4, 0, 0, 255));
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _texture;
+        foundation::RenderTexturePtr _atlas;
+        foundation::RenderTexturePtr _nested;
+    };
+}
+
+namespace test {
     class rendering_render_target_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -2432,6 +2517,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_strip_quads_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_constants_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_textured_quad_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_atlas_texture_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_render_target_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_instanced_data_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_triple_instancing_test);

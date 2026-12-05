@@ -224,7 +224,11 @@ namespace foundation {
         //
         virtual auto createCubeTexture(foundation::RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const void *(&faceData)[6]) -> RenderTexturePtr = 0;
 
-        // TODO: create texture from as atlas region + getBase(), getAtlasSize() -> RenderTexture. For the upper levels atlas texture == common texture
+        // Create texture as a region of @texture. Region of a region is a region of the base texture
+        // @startUV and @sizeUV - region in [0..1] uv-space of @texture
+        // Users remap uv with getUVStart() and getUVSize(), width and height are the region size in pixels
+        //
+        virtual auto createAtlasTexture(const RenderTexturePtr &texture, const math::vector2f &startUV, const math::vector2f &sizeUV) -> RenderTexturePtr = 0;
         
         // Create render target texture
         // @count       - color targets count
