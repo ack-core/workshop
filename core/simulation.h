@@ -12,8 +12,9 @@ namespace core {
     class SimulationInterface {
     public:
         enum class ShapeType {
-            CircleXZ = 1,           // dynamic circle, collides with circles and obstacles
-            ObstaclePolygonXZ,      // static closed polygon, pushes circles out
+            CircleXZ = 1,           // dynamic circle, collides with circles, quads and obstacles
+            ObstaclePolygonXZ,      // static closed convex polygon, pushes circles and quads out
+            QuadXZ,                 // dynamic rectangle, collides with circles, quads and obstacles. Faces its movement direction
         };
 
     public:
@@ -33,7 +34,7 @@ namespace core {
             virtual auto getRadius() const -> float = 0;
             virtual auto getTransform() const -> const math::transform3f = 0;
 
-            // Teleport body and reset its velocity. Obstacles take translation and Y-rotation only
+            // Teleport body and reset its velocity. Obstacles and quads take translation and Y-rotation only
             //
             virtual void setTransform(const math::transform3f &trfm) = 0;
 
@@ -63,6 +64,7 @@ namespace core {
 
         struct StatInfo {
             std::size_t circlesXZCount = 0;
+            std::size_t quadsXZCount = 0;
             std::size_t obstaclesXZCount = 0;
             std::size_t constraintsCount = 0;
         };
@@ -76,8 +78,13 @@ namespace core {
         //           mass   : number, default 0.0. Defines share of collision response between circles.
         //                    Mass < 1.0 means infinite mass: the circle is not pushed by finite-mass circles.
         //                    Two infinite-mass circles push each other equally
+        //         QuadXZ:
+        //           halfWidth  : number, default 1.0, half size along local X
+        //           halfLength : number, default 1.0, half size along local Z (forward direction)
+        //           mass       : number, default 0.0, same as for CircleXZ
+        //           Quad turns instantly to its movement direction. Collisions rotate it while it is slow or stopped
         //         ObstaclePolygonXZ:
-        //           points : vector3f, repeated, polygon vertices in local space (Y is ignored)
+        //           points : vector3f, repeated, convex polygon vertices in local space (Y is ignored)
         // @return nullptr if type is unknown
         //
         virtual auto addBody(const util::Description &desc) -> BodyPtr = 0;
