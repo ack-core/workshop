@@ -300,6 +300,75 @@ namespace test {
         EXPECT_EQ(api.platform->getStatistics().eventHandlersCount, initial);
         return true;
     }
+    bool platform_remove_handler_during_dispatch_test(const API &api) {
+        using Args = foundation::PlatformKeyboardEventArgs;
+        std::string calls;
+        foundation::EventHandlerToken last, victim, remover, oneShot;
+
+        last = api.platform->addKeyboardEventHandler([&](const Args &) { calls += "L"; return false; }, true);
+        victim = api.platform->addKeyboardEventHandler([&](const Args &) { calls += "V"; return false; }, true);
+        remover = api.platform->addKeyboardEventHandler([&](const Args &) {
+            calls += "R";
+            api.platform->removeEventHandler(victim);
+            return false;
+        }, true);
+        oneShot = api.platform->addKeyboardEventHandler([&](const Args &) {
+            calls += "O";
+            api.platform->removeEventHandler(oneShot);
+            return false;
+        }, true);
+
+        api.platform->sendKeyboardEvent(Args { Args::EventType::PRESS, foundation::Key::K });
+        EXPECT_EQ(calls, "ORL");
+
+        calls.clear();
+        api.platform->sendKeyboardEvent(Args { Args::EventType::RELEASE, foundation::Key::K });
+        EXPECT_EQ(calls, "RL");
+
+        api.platform->removeEventHandler(remover);
+        api.platform->removeEventHandler(last);
+        return true;
+    }
+    bool platform_remove_pointer_editor_handler_during_dispatch_test(const API &api) {
+        using Args = foundation::PlatformPointerEventArgs;
+        std::string calls;
+        foundation::EventHandlerToken pointerLast, pointerOneShot, editorVictim, editorRemover;
+
+        pointerLast = api.platform->addPointerEventHandler([&](const Args &) { calls += "L"; return false; }, true);
+        pointerOneShot = api.platform->addPointerEventHandler([&](const Args &) {
+            calls += "O";
+            api.platform->removeEventHandler(pointerOneShot);
+            return false;
+        }, true);
+        editorVictim = api.platform->addEditorEventHandler([&](const std::string &, const std::string &) { calls += "V"; return false; }, true);
+        editorRemover = api.platform->addEditorEventHandler([&](const std::string &, const std::string &) {
+            calls += "R";
+            api.platform->removeEventHandler(editorVictim);
+            return false;
+        }, true);
+
+        Args args {};
+        args.type = Args::EventType::START;
+        api.platform->sendPointerEvent(args);
+        EXPECT_EQ(calls, "OL");
+
+        calls.clear();
+        args.type = Args::EventType::FINISH;
+        api.platform->sendPointerEvent(args);
+        EXPECT_EQ(calls, "L");
+
+        calls.clear();
+        api.platform->editorLoopbackMsg("m", "d");
+        EXPECT_EQ(calls, "R");
+
+        calls.clear();
+        api.platform->editorLoopbackMsg("m", "d");
+        EXPECT_EQ(calls, "R");
+
+        api.platform->removeEventHandler(pointerLast);
+        api.platform->removeEventHandler(editorRemover);
+        return true;
+    }
 }
 
 namespace test {
@@ -525,6 +594,8 @@ namespace test {
         REGISTER_UNIT_TEST(platform_editor_event_handlers_test);
         REGISTER_UNIT_TEST(platform_handlers_bottom_order_test);
         REGISTER_UNIT_TEST(platform_event_handlers_count_test);
+        REGISTER_UNIT_TEST(platform_remove_handler_during_dispatch_test);
+        REGISTER_UNIT_TEST(platform_remove_pointer_editor_handler_during_dispatch_test);
         REGISTER_STEP_TEST(platform_file_loading_test);
         REGISTER_STEP_TEST(platform_file_save_and_loading_chain_test);
         REGISTER_STEP_TEST(platform_file_overwrite_and_multiple_loading_test);
