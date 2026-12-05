@@ -656,6 +656,78 @@ namespace test {
     };
 }
 
+namespace {
+    // Cone lies along X: starts at x = 0, goes ~9 units along X, disks spread ~4.6 units in Y and Z
+    //
+    bool checkSidewaysBounds(const test::API &api, const core::EmitterBaker &baker) {
+        EXPECT_EQ_F(baker.getMinXYZ().x, 0.0f);
+        EXPECT_TRUE(baker.getMaxXYZ().x > 9.0f);
+        EXPECT_TRUE(baker.getMaxXYZ().y > 4.0f);
+        EXPECT_TRUE(baker.getMaxXYZ().y < 5.0f);
+        EXPECT_TRUE(baker.getMinXYZ().y < -4.0f);
+        EXPECT_TRUE(baker.getMinXYZ().y > -5.0f);
+        EXPECT_TRUE(baker.getMaxXYZ().z > 4.0f);
+        EXPECT_TRUE(baker.getMaxXYZ().z < 5.0f);
+        EXPECT_TRUE(baker.getMinXYZ().z < -4.0f);
+        EXPECT_TRUE(baker.getMinXYZ().z > -5.0f);
+        return true;
+    }
+}
+
+namespace test {
+    class emitter_baker_expanding_sideways_from_disk_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<emitter_baker_expanding_sideways_from_disk_test>();
+        }
+        void init(const API &api) override {
+            // End shape offset is changed from vertical to +X before refresh: disk outlines become perpendicular to X
+            // Particles move linearly from small disk outline to the larger one 10 units to the right forming a cone lying along X
+            //
+            util::Description desc;
+            desc.setInteger("emissionTimeMs", 1000);
+            desc.setInteger("particleLifeTimeMs", 1000);
+            desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+            desc.setInteger("particlesToEmit", 100);
+            desc.setBool("looped", false);
+            desc.setInteger("randomSeed", 1);
+            desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+            desc.setVector3f("startShapeArgs", math::vector3f(2.0f, 0.0f, 0.0f));
+            desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+            desc.setVector3f("endShapeArgs", math::vector3f(10.0f, 0.0f, 0.0f));
+            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
+            desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("emissionGraphData", "0 1 0");
+            desc.setString("widthGraphData", "0 0.4 0");
+            desc.setString("heightGraphData", "0 0.4 0");
+            desc.setString("speedGraphData", "0 10 0");
+            desc.setString("alphaGraphData", "0 1 0");
+
+            core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->setEndShapeOffset(math::vector3f(10.0f, 0.0f, 0.0f));
+            baker->refresh();
+            _boundsValid = checkSidewaysBounds(api, *baker);
+
+            api.scene->setCameraLookAt({4.5f, 10.0f, 18.0f}, {4.5f, 0.0f, 0.0f});
+            _particles = api.scene->addParticles(makeWhiteTexture(api), baker->getMap(api.rendering), baker->getDescription());
+            _particles->setTimings(0.875f, 0.0f, {});
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return _boundsValid && outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        bool _boundsValid = false;
+        core::SceneInterface::ParticlesPtr _particles;
+    };
+}
+
 // Screenshot tests are named by visual effect: emitter_baker_<motion>_from_<start shape>_test
 //
 namespace test {
@@ -672,5 +744,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rising_from_square_outline_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_particles_transform_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rising_from_filled_disk_test);
+        REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_expanding_sideways_from_disk_test);
     }
 }
