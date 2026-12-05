@@ -2259,6 +2259,106 @@ namespace test {
         foundation::RenderShaderPtr _shader;
     };
 
+    class rendering_culling_rect_pass_scope_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_culling_rect_pass_scope_test>();
+        }
+        void init(const API &api) override {
+            const char *rectSrc = R"(
+                fixed {
+                    corner[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                const {
+                    rect : float4
+                    color : float4
+                }
+                vssrc {
+                    float2 pixel = const_rect.xy + fixed_corner[repeat_ID] * const_rect.zw;
+                    output_position = float4(pixel * float2(2.0, -2.0) / frame_rtBounds.xy + float2(-1.0, 1.0), 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = const_color;
+                }
+            )";
+            const char *blitSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-1.0, 0.0][1.0, 0.0][-1.0, -1.0][1.0, -1.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                    output_uv = fixed_uv[repeat_ID];
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, input_uv);
+                }
+            )";
+            _rectShader = api.rendering->createShader(rectSrc, foundation::InputLayout { .repeat = 4 });
+            _blitShader = api.rendering->createShader(blitSrc, foundation::InputLayout { .repeat = 4 });
+            _target = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, 128, 64, false);
+        }
+        void updateAndDraw(const API &api) override {
+            const Constants green = { { 0.0f, 0.0f, 128.0f, 64.0f }, { 0.0f, 1.0f, 0.0f, 1.0f } };
+            const Constants white = { { 0.0f, 0.0f, 512.0f, 256.0f }, { 1.0f, 1.0f, 1.0f, 1.0f } };
+            const Constants red = { { 256.0f, 0.0f, 256.0f, 512.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } };
+
+            api.rendering->forTarget(_target, nullptr, math::color{ 0.0f, 0.0f, 1.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.setCullingRect({ 0.0f, 0.0f }, { 32.0f, 16.0f });
+                rendering.applyShader(_rectShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&green);
+                rendering.draw(1);
+            });
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_rectShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&white);
+                rendering.draw(1);
+            });
+            api.rendering->forTarget(nullptr, nullptr, std::nullopt, [&](foundation::RenderingInterface &rendering) {
+                rendering.setCullingRect({ 0.0f, 288.0f }, { 256.0f, 512.0f });
+                rendering.applyShader(_blitShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _target->getTexture(0), foundation::SamplerType::NEAREST } });
+                rendering.draw(1);
+                rendering.applyShader(_rectShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&red);
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_rectShader, nullptr);
+            EXPECT_NOT_EQ(_blitShader, nullptr);
+            EXPECT_NOT_EQ(_target, nullptr);
+
+            auto pixelIs = [frame](std::size_t x, std::size_t y, int r, int g, int b) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == g && p[2] == b && p[3] == 255;
+            };
+
+            EXPECT_TRUE(pixelIs(4, 4, 255, 255, 255));      // next pass: no culling at top-left
+            EXPECT_TRUE(pixelIs(508, 252, 255, 255, 255));  // next pass: no culling at bottom-right, red is culled
+            EXPECT_TRUE(pixelIs(64, 304, 0, 255, 0));       // target pass: rect from target's top-left
+            EXPECT_TRUE(pixelIs(124, 316, 0, 255, 0));      // target pass: rect's bottom-right corner
+            EXPECT_TRUE(pixelIs(160, 304, 0, 0, 255));      // target pass: culled right of rect
+            EXPECT_TRUE(pixelIs(64, 352, 0, 0, 255));       // target pass: culled below rect
+            EXPECT_TRUE(pixelIs(64, 272, 0, 0, 0));         // shader switch: blit culled above rect
+            EXPECT_TRUE(pixelIs(384, 384, 0, 0, 0));        // shader switch: blit and red culled right of rect
+            return true;
+        }
+
+    private:
+        struct Constants {
+            math::vector4f rect;
+            math::vector4f color;
+        };
+
+        foundation::RenderShaderPtr _rectShader;
+        foundation::RenderShaderPtr _blitShader;
+        foundation::RenderTargetPtr _target;
+    };
+
     class rendering_wireframe_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -2450,6 +2550,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_frame_constants_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_frame_rt_bounds_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_culling_rect_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_culling_rect_pass_scope_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_builtin_results_test);
 #ifndef PLATFORM_WASM
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
