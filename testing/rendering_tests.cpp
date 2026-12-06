@@ -2516,6 +2516,71 @@ namespace test {
     private:
         foundation::RenderShaderPtr _shader;
     };
+
+    class rendering_shader_fndef_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_shader_fndef_test>();
+        }
+        void init(const API &api) override {
+            // Centered quad placed by 'place', left half red and right half green by 'shade' calling 'mask'
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    corner[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                    origin : float2 = [-0.5, 0.5]
+                    tint : float4 = [1.0, 1.0, 0.0, 1.0]
+                }
+                inout {
+                    uv : float2
+                }
+                fndef place(float2 corner, float2 origin, float1 size) -> float2 {
+                    return origin + corner * float2(size, -size);
+                }
+                fndef mask(float1 r, float1 g, float1 b) -> float4 {
+                    return float4(r, g, b, 1.0) * fixed_tint;
+                }
+                fndef shade(float2 uv) -> float4 {
+                    return _select(mask(1.0, 0.0, 1.0), mask(0.0, 1.0, 1.0), uv.x > 0.5);
+                }
+                vssrc {
+                    output_position = float4(place(fixed_corner[repeat_ID], fixed_origin, 1.0), 0.5, 1.0);
+                    output_uv = fixed_corner[repeat_ID];
+                }
+                fssrc {
+                    output_color[0] = shade(input_uv);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+
+            auto pixelIs = [frame](std::size_t x, std::size_t y, int r, int g) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == g && p[2] == 0 && p[3] == 255;
+            };
+
+            EXPECT_TRUE(pixelIs(160, 256, 255, 0));     // left half: red
+            EXPECT_TRUE(pixelIs(160, 136, 255, 0));     // left half: top edge
+            EXPECT_TRUE(pixelIs(160, 376, 255, 0));     // left half: bottom edge
+            EXPECT_TRUE(pixelIs(352, 256, 0, 255));     // right half: green
+            EXPECT_TRUE(pixelIs(64, 256, 0, 0));        // background: left of quad
+            EXPECT_TRUE(pixelIs(448, 256, 0, 0));       // background: right of quad
+            EXPECT_TRUE(pixelIs(256, 64, 0, 0));        // background: above quad
+            EXPECT_TRUE(pixelIs(256, 448, 0, 0));       // background: below quad
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+    };
 }
 
 namespace test {
@@ -2552,6 +2617,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_culling_rect_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_culling_rect_pass_scope_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_builtin_results_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_fndef_test);
 #ifndef PLATFORM_WASM
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
 #endif
