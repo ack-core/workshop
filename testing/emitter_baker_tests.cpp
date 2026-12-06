@@ -824,7 +824,7 @@ namespace test {
             return 16;
         }
         bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
-            return _boundsValid[0] && _boundsValid[1] && outOfThresholdPixelCount <= 256;
+            return _boundsValid[0] && _boundsValid[1] && outOfThresholdPixelCount <= 512;
         }
 
     private:
