@@ -306,6 +306,57 @@ namespace test {
         return true;
     }
 
+    bool stage_rotated_interactor_hit_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        const float u = 1.0f / api.platform->getScreenScale();
+        std::string presses;
+        math::vector2f point = {0.0f, 0.0f};
+
+        const auto addImage = [&](const ui::ElementPtr &parent, const math::vector2f &offset, const math::vector2f &size, float radius, const char *name) {
+            ui::ImagePtr image = api.stage->addImage(std::nullopt, parent, {.anchorOffset = offset * u, .texture = "stage_tests/stage_texture", .activeAreaRadius = radius * u});
+            image->setSize(size * u);
+            image->setRotation(90.0f);
+            image->setActionHandler([&presses, &point, name](ui::Action action, float x, float y) {
+                if (action == ui::Action::PRESS) {
+                    presses += name;
+                    point = {x, y};
+                }
+            });
+            return image;
+        };
+        ui::ImagePtr single = addImage(nullptr, {100.0f, 100.0f}, {80.0f, 8.0f}, 3.0f, "S");
+        ui::ImagePtr parent = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = math::vector2f(300.0f, 100.0f) * u, .texture = "stage_tests/stage_texture"});
+        parent->setSize(math::vector2f(80.0f, 8.0f) * u);
+        parent->setRotation(90.0f);
+        ui::ImagePtr child = addImage(parent, {0.0f, 0.0f}, {40.0f, 8.0f}, 0.0f, "C");
+        api.stage->updateAndDraw(0.0f);
+
+        const auto tap = [&](float x, float y) {
+            presses.clear();
+            stage_send_pointer(api, EventType::START, x * u, y * u);
+            stage_send_pointer(api, EventType::FINISH, x * u, y * u);
+            return presses;
+        };
+
+        EXPECT_EQ(tap(140.0f, 70.0f), "S");     // inside rotated rect, outside unrotated
+        EXPECT_EQ(tap(110.0f, 104.0f), "");     // inside unrotated rect only
+        EXPECT_EQ(tap(146.0f, 70.0f), "S");     // rotated long edge within radius
+        EXPECT_EQ(tap(148.0f, 70.0f), "");      // rotated long edge beyond radius
+        EXPECT_EQ(tap(140.0f, 62.0f), "S");     // rotated short edge within radius
+        EXPECT_EQ(tap(140.0f, 60.0f), "");      // rotated short edge beyond radius
+        EXPECT_EQ(tap(352.0f, 84.0f), "C");     // child rotated by own and parent angles
+        EXPECT_EQ(tap(310.0f, 104.0f), "");     // child unrotated position
+        EXPECT_EQ(tap(320.0f, 118.0f), "");     // child rotated by own angle only
+        EXPECT_EQ(tap(340.0f, 70.0f), "");      // child rotated by parent angle only
+
+        const math::vector2f press = stage_send_pointer(api, EventType::START, 352.0f * u, 84.0f * u);
+        stage_send_pointer(api, EventType::FINISH, 352.0f * u, 84.0f * u);
+        EXPECT_EQ_F(point.x, press.x);          // x in screen points
+        EXPECT_EQ_F(point.y, press.y);          // y in screen points
+        return true;
+    }
+
     bool stage_joystick_extension_test(const API &api) {
         api.platform->setSuppressOutput(true, false);
         using EventType = foundation::PlatformPointerEventArgs::EventType;
@@ -1037,6 +1088,7 @@ namespace test {
         REGISTER_UNIT_TEST(stage_interactor_active_area_test);
         REGISTER_UNIT_TEST(stage_interaction_dispatch_order_test);
         REGISTER_UNIT_TEST(stage_crop_interaction_test);
+        REGISTER_UNIT_TEST(stage_rotated_interactor_hit_test);
         REGISTER_UNIT_TEST(stage_joystick_extension_test);
         REGISTER_STEP_TEST(stage_pivot_screen_world_position_test);
         REGISTER_STEP_TEST(stage_img_button_extension_test);
