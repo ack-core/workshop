@@ -281,7 +281,7 @@ namespace test {
             .repeat = 1
         };
         const auto lengthOf = [&layout](const std::string &constBlock, std::string &error) {
-            const std::string src = constBlock + "vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); } fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
+            const std::string src = constBlock + " vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); } fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
             return std::get<2>(foundation::makePlatformShaderSource(src.data(), layout, error));
         };
         std::string error = "dirty";
@@ -301,8 +301,8 @@ namespace test {
         const foundation::InputLayout layout = foundation::InputLayout {
             .repeat = 1
         };
-        const char *vssrc = "vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); }";
-        const char *fssrc = "fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
+        const char *vssrc = " vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); }";
+        const char *fssrc = " fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
         const std::string sources[] = {
             std::string("const { color : float3 }") + vssrc + fssrc,
             std::string("const { color : float4 }") + vssrc,
