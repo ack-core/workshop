@@ -569,6 +569,45 @@ namespace test {
         EXPECT_EQ(unrotated.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
         return true;
     }
+
+    bool raycast_shape_set_mask_test(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::SPHERES));
+        desc.setNumber("radiuses", 1.0);
+        desc.setVector3f("points", math::vector3f(240.0f, 0.0f, 5.0f));
+        const core::RaycastInterface::ShapePtr front = api.raycast->addShape(desc, 101, 1);
+        desc.setVector3f("points", math::vector3f(240.0f, 0.0f, 10.0f));
+        const core::RaycastInterface::ShapePtr back = api.raycast->addShape(desc, 102, 1);
+
+        const math::vector3f start = math::vector3f(240.0f, 0.0f, 0.0f);
+        const math::vector3f dir = math::vector3f(0.0f, 0.0f, 1.0f);
+        EXPECT_EQ(api.raycast->rayCast(start, dir, 20.0f, 1).uniqueId, 101u);
+
+        front->setMask(2);
+        const core::RaycastInterface::RaycastResult behind = api.raycast->rayCast(start, dir, 20.0f, 1);
+        EXPECT_EQ(behind.uniqueId, 102u);
+        EXPECT_EQ_F(behind.point.z, 9.0f);
+        EXPECT_EQ(api.raycast->rayCast(start, dir, 20.0f, 2).uniqueId, 101u);
+        EXPECT_EQ(api.raycast->rayCast(start, dir, 20.0f).uniqueId, 101u);
+
+        front->setMask(2 | 8);
+        EXPECT_EQ(api.raycast->rayCast(start, dir, 20.0f, 8 | 16).uniqueId, 101u);
+        EXPECT_EQ(api.raycast->rayCast(start, dir, 20.0f, 4 | 16).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+
+        front->setMask(0);
+        EXPECT_EQ(api.raycast->rayCast(start, dir, 20.0f).uniqueId, 102u);
+
+        front->setMask(1);
+        const core::RaycastInterface::RaycastResult restored = api.raycast->rayCast(start, dir, 20.0f, 1);
+        EXPECT_EQ(restored.uniqueId, 101u);
+        EXPECT_EQ_F(restored.point.x, 240.0f);
+        EXPECT_EQ_F(restored.point.y, 0.0f);
+        EXPECT_EQ_F(restored.point.z, 4.0f);
+        EXPECT_EQ_F(restored.normal.x, 0.0f);
+        EXPECT_EQ_F(restored.normal.y, 0.0f);
+        EXPECT_EQ_F(restored.normal.z, -1.0f);
+        return true;
+    }
 }
 
 namespace test {
@@ -632,6 +671,7 @@ namespace test {
         REGISTER_UNIT_TEST(raycast_cylinder_hit_test);
         REGISTER_UNIT_TEST(raycast_start_inside_cylinder_test);
         REGISTER_UNIT_TEST(raycast_rotated_cylinder_test);
+        REGISTER_UNIT_TEST(raycast_shape_set_mask_test);
         REGISTER_SCREENSHOT_TEST("raycast_tests", raycast_cylinder_visual_test);
     }
 }
