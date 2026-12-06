@@ -3,6 +3,7 @@
 #include "platform_wasm.h"
 
 #include <stdarg.h>
+#include <algorithm>
 #include <cstdio>
 #include <list>
 
@@ -162,6 +163,25 @@ namespace {
     util::callback<void(float)> g_updateAndDraw;
 
     foundation::EventHandlerToken g_tokenCounter = reinterpret_cast<foundation::EventHandlerToken>(0x100);
+
+    template <typename L> void removeHandler(L &list, foundation::EventHandlerToken token) {
+        for (auto index = list.begin(); index != list.end(); ++index) {
+            if (index->first == token) {
+                index->first = foundation::INVALID_EVENT_TOKEN;
+                return;
+            }
+        }
+    }
+    template <typename L, typename... A> void dispatchHandlers(L &list, A &&...args) {
+        for (auto &index : list) {
+            if (index.first != foundation::INVALID_EVENT_TOKEN && index.second(args...)) {
+                break;
+            }
+        }
+    }
+    template <typename... L> void cleanupHandlers(L &...lists) {
+        (lists.remove_if([](const auto &item) { return item.first == foundation::INVALID_EVENT_TOKEN; }), ...);
+    }
 }
 
 namespace foundation {
@@ -258,11 +278,7 @@ namespace foundation {
         js_editorMsg(msg.c_str(), msg.length(), data.c_str(), data.length());
     }
     void WASMPlatform::editorLoopbackMsg(const std::string &msg, const std::string &data) {
-        for (auto &index : g_editorHandlers) {
-            if (index.second(msg, data)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_editorHandlers, msg, data);
     }
     
     EventHandlerToken WASMPlatform::addEditorEventHandler(util::callback<bool(const std::string &, const std::string &)> &&handler, bool setTop) {
@@ -308,45 +324,17 @@ namespace foundation {
     }
 
     void WASMPlatform::removeEventHandler(EventHandlerToken token) {
-        for (auto index = g_editorHandlers.begin(); index != g_editorHandlers.end(); ++index) {
-            if (index->first == token) {
-                g_editorHandlers.erase(index);
-                return;
-            }
-        }
-        for (auto index = g_pointerHandlers.begin(); index != g_pointerHandlers.end(); ++index) {
-            if (index->first == token) {
-                g_pointerHandlers.erase(index);
-                return;
-            }
-        }
-        for (auto index = g_keyboardHandlers.begin(); index != g_keyboardHandlers.end(); ++index) {
-            if (index->first == token) {
-                g_keyboardHandlers.erase(index);
-                return;
-            }
-        }
-        for (auto index = g_resizeHandlers.begin(); index != g_resizeHandlers.end(); ++index) {
-            if (index->first == token) {
-                g_resizeHandlers.erase(index);
-                return;
-            }
-        }
+        removeHandler(g_editorHandlers, token);
+        removeHandler(g_pointerHandlers, token);
+        removeHandler(g_keyboardHandlers, token);
+        removeHandler(g_resizeHandlers, token);
     }
 
     void WASMPlatform::sendPointerEvent(const PlatformPointerEventArgs &args) {
-        for (auto &index : g_pointerHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_pointerHandlers, args);
     }
     void WASMPlatform::sendKeyboardEvent(const PlatformKeyboardEventArgs &args) {
-        for (auto &index : g_keyboardHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_keyboardHandlers, args);
     }
     
     void WASMPlatform::setLoop(util::callback<void(float)> &&updateAndDraw) {
@@ -359,7 +347,10 @@ namespace foundation {
     }
 
     const WASMPlatform::StatInfo &WASMPlatform::getStatistics() const {
-        g_statistics.eventHandlersCount = g_editorHandlers.size() + g_pointerHandlers.size() + g_keyboardHandlers.size() + g_resizeHandlers.size();
+        const auto count = [](const auto &list) {
+            return std::count_if(list.begin(), list.end(), [](const auto &item) { return item.first != INVALID_EVENT_TOKEN; });
+        };
+        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers) + count(g_resizeHandlers);
         return g_statistics;
     }
     
@@ -471,6 +462,7 @@ extern "C" {
         if (g_updateAndDraw) {
             g_updateAndDraw(dt);
         }
+        cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_resizeHandlers);
     }
     void resized(std::uint32_t w, std::uint32_t h, float pixelRatio) {
         g_width = w;
@@ -478,7 +470,9 @@ extern "C" {
         g_pixelRatio = pixelRatio;
         
         for (auto &index : g_resizeHandlers) {
-            index.second();
+            if (index.first != foundation::INVALID_EVENT_TOKEN) {
+                index.second();
+            }
         }
     }
     void fileLoaded(std::uint16_t *block, std::size_t pathLen, std::uint8_t *data, std::size_t length) {
@@ -514,11 +508,7 @@ extern "C" {
             std::string amsg = std::string(msg, msglen);
             std::string adata = std::string(data, datalen);
             
-            for (auto &index : g_editorHandlers) {
-                if (index.second(amsg, adata)) {
-                    break;
-                }
-            }
+            dispatchHandlers(g_editorHandlers, amsg, adata);
         }
     }
     void pointerEvent(foundation::PlatformPointerEventArgs::EventType type, std::uint32_t id, float x, float y) {
@@ -529,11 +519,7 @@ extern "C" {
                 .coordinateX = x,
                 .coordinateY = y
             };
-            for (auto &index : g_pointerHandlers) {
-                if (index.second(args)) {
-                    break;
-                }
-            }
+            dispatchHandlers(g_pointerHandlers, args);
         }
     }
     void keyboardEvent(foundation::PlatformKeyboardEventArgs::EventType type, foundation::Key key) {
@@ -542,11 +528,7 @@ extern "C" {
                 .type = type,
                 .key = key
             };
-            for (auto &index : g_keyboardHandlers) {
-                if (index.second(args)) {
-                    break;
-                }
-            }
+            dispatchHandlers(g_keyboardHandlers, args);
         }
     }
     void wheelEvent(std::int16_t increment) {
@@ -558,11 +540,7 @@ extern "C" {
                 .coordinateY = 0.0f
             };
             args.flags.wheel = increment;
-            for (auto &index : g_pointerHandlers) {
-                if (index.second(args)) {
-                    break;
-                }
-            }
+            dispatchHandlers(g_pointerHandlers, args);
         }
     }
 }

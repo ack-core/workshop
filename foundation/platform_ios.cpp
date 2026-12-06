@@ -3,6 +3,7 @@
 
 #include "platform_ios.h"
 
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <filesystem>
@@ -29,6 +30,25 @@ namespace {
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const std::string &, const std::string &)>>> g_editorHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformPointerEventArgs &)>>> g_pointerHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformKeyboardEventArgs &)>>> g_keyboardHandlers;
+
+    template <typename L> void removeHandler(L &list, foundation::EventHandlerToken token) {
+        for (auto index = list.begin(); index != list.end(); ++index) {
+            if (index->first == token) {
+                index->first = foundation::INVALID_EVENT_TOKEN;
+                return;
+            }
+        }
+    }
+    template <typename L, typename... A> void dispatchHandlers(L &list, A &&...args) {
+        for (auto &index : list) {
+            if (index.first != foundation::INVALID_EVENT_TOKEN && index.second(args...)) {
+                break;
+            }
+        }
+    }
+    template <typename... L> void cleanupHandlers(L &...lists) {
+        (lists.remove_if([](const auto &item) { return item.first == foundation::INVALID_EVENT_TOKEN; }), ...);
+    }
 
     std::vector<std::unique_ptr<foundation::AsyncTask>> g_foregroundQueue;
     std::mutex g_foregroundMutex;
@@ -158,7 +178,8 @@ namespace {
             g_updateAndDraw(dt);
         }
     }
-    
+
+    cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers);
     prevFrameTime = curFrameTime;
 }
 
@@ -207,12 +228,8 @@ namespace {
         args.pointerID = std::size_t(item);
         args.coordinateX = [item locationInView:nil].x * g_nativeScreenScale;
         args.coordinateY = [item locationInView:nil].y * g_nativeScreenScale;
-        
-        for (auto &index : g_pointerHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+
+        dispatchHandlers(g_pointerHandlers, args);
     }
 }
 
@@ -223,12 +240,8 @@ namespace {
         args.pointerID = std::size_t(item);
         args.coordinateX = [item locationInView:nil].x * g_nativeScreenScale;
         args.coordinateY = [item locationInView:nil].y * g_nativeScreenScale;
-        
-        for (auto &index : g_pointerHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+
+        dispatchHandlers(g_pointerHandlers, args);
     }
 }
 
@@ -239,12 +252,8 @@ namespace {
         args.pointerID = std::size_t(item);
         args.coordinateX = [item locationInView:nil].x * g_nativeScreenScale;
         args.coordinateY = [item locationInView:nil].y * g_nativeScreenScale;
-        
-        for (auto &index : g_pointerHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+
+        dispatchHandlers(g_pointerHandlers, args);
     }
 }
 
@@ -255,12 +264,8 @@ namespace {
         args.pointerID = std::size_t(item);
         args.coordinateX = [item locationInView:nil].x * g_nativeScreenScale;
         args.coordinateY = [item locationInView:nil].y * g_nativeScreenScale;
-        
-        for (auto &index : g_pointerHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+
+        dispatchHandlers(g_pointerHandlers, args);
     }
 }
 @end
@@ -436,11 +441,7 @@ namespace foundation {
     
     }
     void IOSPlatform::editorLoopbackMsg(const std::string &msg, const std::string &data) {
-        for (auto &index : g_editorHandlers) {
-            if (index.second(msg, data)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_editorHandlers, msg, data);
     }
     
     EventHandlerToken IOSPlatform::addEditorEventHandler(util::callback<bool(const std::string &, const std::string &)> &&handler, bool setTop) {
@@ -489,40 +490,17 @@ namespace foundation {
     }
 
     void IOSPlatform::removeEventHandler(EventHandlerToken token) {
-        for (auto index = g_pointerHandlers.begin(); index != g_pointerHandlers.end(); ++index) {
-            if (index->first == token) {
-                g_pointerHandlers.erase(index);
-                return;
-            }
-        }
-        for (auto index = g_keyboardHandlers.begin(); index != g_keyboardHandlers.end(); ++index) {
-            if (index->first == token) {
-                g_keyboardHandlers.erase(index);
-                return;
-            }
-        }
-        for (auto index = g_editorHandlers.begin(); index != g_editorHandlers.end(); ++index) {
-            if (index->first == token) {
-                g_editorHandlers.erase(index);
-                return;
-            }
-        }
+        removeHandler(g_pointerHandlers, token);
+        removeHandler(g_keyboardHandlers, token);
+        removeHandler(g_editorHandlers, token);
     }
 
     void IOSPlatform::sendPointerEvent(const PlatformPointerEventArgs &args) {
-        for (auto &index : g_pointerHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_pointerHandlers, args);
     }
 
     void IOSPlatform::sendKeyboardEvent(const PlatformKeyboardEventArgs &args) {
-        for (auto &index : g_keyboardHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_keyboardHandlers, args);
     }
 
     void IOSPlatform::setLoop(util::callback<void(float)> &&updateAndDraw) {
@@ -575,7 +553,10 @@ namespace foundation {
     }
 
     const IOSPlatform::StatInfo& IOSPlatform::getStatistics() const {
-        g_statistics.eventHandlersCount = g_editorHandlers.size() + g_pointerHandlers.size() + g_keyboardHandlers.size();
+        const auto count = [](const auto &list) {
+            return std::count_if(list.begin(), list.end(), [](const auto &item) { return item.first != INVALID_EVENT_TOKEN; });
+        };
+        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers);
         return g_statistics;
     }
 }

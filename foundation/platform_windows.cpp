@@ -126,10 +126,20 @@ namespace {
     template <typename L> void removeHandler(L &list, foundation::EventHandlerToken token) {
         for (auto index = list.begin(); index != list.end(); ++index) {
             if (index->first == token) {
-                list.erase(index);
+                index->first = foundation::INVALID_EVENT_TOKEN;
                 return;
             }
         }
+    }
+    template <typename L, typename... A> void dispatchHandlers(L &list, A &&...args) {
+        for (auto &index : list) {
+            if (index.first != foundation::INVALID_EVENT_TOKEN && index.second(args...)) {
+                break;
+            }
+        }
+    }
+    template <typename... L> void cleanupHandlers(L &...lists) {
+        (lists.remove_if([](const auto &item) { return item.first == foundation::INVALID_EVENT_TOKEN; }), ...);
     }
 
     bool translateKey(WPARAM vk, foundation::Key &key) {
@@ -162,11 +172,7 @@ namespace {
         args.type = type;
 
         if (translateKey(vk, args.key)) {
-            for (auto &index : g_keyboardHandlers) {
-                if (index.second(args)) {
-                    break;
-                }
-            }
+            dispatchHandlers(g_keyboardHandlers, args);
         }
     }
 
@@ -180,11 +186,7 @@ namespace {
         args.flags.isLeftButton = left;
         args.flags.isRightButton = right;
 
-        for (auto &index : g_pointerHandlers) {
-            if (index.second(args)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_pointerHandlers, args);
 
 #if !defined(IS_TESTS)
         if (args.coordinateX != x || args.coordinateY != y) { // handler replaced pointer coordinates
@@ -226,7 +228,9 @@ namespace {
                     g_height = height;
 
                     for (auto &index : g_resizeHandlers) {
-                        index.second();
+                        if (index.first != foundation::INVALID_EVENT_TOKEN) {
+                            index.second();
+                        }
                     }
                 }
                 break;
@@ -484,11 +488,7 @@ namespace foundation {
 
     }
     void WindowsPlatform::editorLoopbackMsg(const std::string &msg, const std::string &data) {
-        for (auto &index : g_editorHandlers) {
-            if (index.second(msg, data)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_editorHandlers, msg, data);
     }
 
     EventHandlerToken WindowsPlatform::addEditorEventHandler(util::callback<bool(const std::string &, const std::string &)> &&handler, bool setTop) {
@@ -535,11 +535,7 @@ namespace foundation {
             case EventType::WHEEL: ::SendMessage(_window, WM_MOUSEWHEEL, MAKEWPARAM(0, args.flags.wheel * WHEEL_DELTA), MAKELPARAM(screenPosition.x, screenPosition.y)); return;
         }
 
-        for (auto &index : g_pointerHandlers) { // no native message
-            if (index.second(args)) {
-                break;
-            }
-        }
+        dispatchHandlers(g_pointerHandlers, args); // no native message
     }
 
     void WindowsPlatform::sendKeyboardEvent(const PlatformKeyboardEventArgs &args) {
@@ -610,7 +606,10 @@ namespace foundation {
     }
 
     const WindowsPlatform::StatInfo& WindowsPlatform::getStatistics() const {
-        g_statistics.eventHandlersCount = g_editorHandlers.size() + g_pointerHandlers.size() + g_keyboardHandlers.size() + g_resizeHandlers.size();
+        const auto count = [](const auto &list) {
+            return std::count_if(list.begin(), list.end(), [](const auto &item) { return item.first != INVALID_EVENT_TOKEN; });
+        };
+        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers) + count(g_resizeHandlers);
         return g_statistics;
     }
 }
@@ -670,6 +669,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
             g_updateAndDraw(dt);
         }
 
+        cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_resizeHandlers);
         prevFrameTime = curFrameTime;
     }
 
