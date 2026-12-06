@@ -51,8 +51,8 @@ namespace {
             float x, value, spread;
             if (input >> x >> value >> spread) {
                 spread = std::min(spread, _maxSpread);
-                const float lower = std::max(value - spread, _absMin);
-                const float upper = std::min(value + spread, _absMax);
+                const float lower = std::min(std::max(value - spread, _absMin), _absMax);
+                const float upper = std::max(std::min(value + spread, _absMax), _absMin);
                 _maxValue = std::max(_maxValue, upper);
                 _points.emplace_back(Point { std::max(0.0f, std::min(x, 1.0f)), lower, upper });
             }

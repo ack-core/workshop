@@ -223,6 +223,38 @@ namespace test {
         EXPECT_EQ(bakeWidth(core::EmitterBaker::BakingTime::BAKE100, true), 10u);
         return true;
     }
+
+    bool emitter_baker_graph_values_test(const API &api) {
+        // Empty size graphs give default size 1, spread raises max size, size above 99 and alpha above 1 are clamped
+        // Alpha spread gives different alpha per particle, negative speed moves particles away from end shape
+        //
+        util::Description desc = makeEmitterDesc();
+        desc.setString("widthGraphData", "");
+        desc.setString("heightGraphData", "");
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        baker->setParameters(desc);
+        baker->refresh();
+        EXPECT_EQ_F(baker->getMaxSize().x, 1.0f);
+        EXPECT_EQ_F(baker->getMaxSize().y, 1.0f);
+
+        desc.setString("widthGraphData", "0 1 0.5");
+        desc.setString("heightGraphData", "0 150 0");
+        desc.setString("alphaGraphData", "0 2 0");
+        baker->setParameters(desc);
+        baker->refresh();
+        EXPECT_EQ_F(baker->getMaxSize().x, 1.5f);
+        EXPECT_EQ_F(baker->getMaxSize().y, 99.0f);
+        EXPECT_EQ(getMapPixel3(*baker, 0, 0)[0], 255);
+
+        desc.setString("alphaGraphData", "0 0.5 0.5");
+        desc.setString("speedGraphData", "0 -5 0");
+        baker->setParameters(desc);
+        baker->refresh();
+        EXPECT_NOT_EQ(getMapPixel3(*baker, 0, 1)[0], getMapPixel3(*baker, 1, 1)[0]);
+        EXPECT_EQ_F(baker->getMaxXYZ().y, 0.0f);
+        EXPECT_TRUE(baker->getMinXYZ().y < 0.0f);
+        return true;
+    }
 }
 
 namespace test {
@@ -735,6 +767,7 @@ namespace test {
         REGISTER_UNIT_TEST(emitter_baker_map_test);
         REGISTER_UNIT_TEST(emitter_baker_baking_test);
         REGISTER_UNIT_TEST(emitter_baker_baking_time_test);
+        REGISTER_UNIT_TEST(emitter_baker_graph_values_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rising_from_square_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_expanding_from_disk_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_trailing_from_point_test);
