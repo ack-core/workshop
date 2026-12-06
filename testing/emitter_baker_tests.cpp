@@ -788,7 +788,7 @@ namespace test {
             desc.setInteger("emissionTimeMs", 1000);
             desc.setInteger("particleLifeTimeMs", 1000);
             desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
-            desc.setInteger("particlesToEmit", 600);
+            desc.setInteger("particlesToEmit", 1000);
             desc.setBool("looped", true);
             desc.setInteger("randomSeed", 1);
             desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::BOX));
@@ -799,13 +799,13 @@ namespace test {
             desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::RANDOM));
             desc.setInteger("particleOrientation", 1);
             desc.setString("emissionGraphData", "0 1 0");
-            desc.setString("widthGraphData", "0 0.2 0");
-            desc.setString("heightGraphData", "0 0.2 0");
+            desc.setString("widthGraphData", "0 0.15 0");
+            desc.setString("heightGraphData", "0 0.15 0");
             desc.setString("speedGraphData", "0 0 0");
             desc.setString("alphaGraphData", "0 1 0");
 
             const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
-            api.scene->setCameraLookAt({0.0f, 14.0f, 22.0f}, {0.0f, 0.0f, 0.0f});
+            api.scene->setCameraLookAt({0.0f, 16.0f, 30.0f}, {0.0f, 0.0f, 0.0f});
 
             for (std::size_t i = 0; i < 2; i++) {
                 desc.setBool("startShapeFill", i == 1);
@@ -815,7 +815,7 @@ namespace test {
                 _boundsValid[i] = checkCubeBounds(api, *baker);
 
                 _particles[i] = api.scene->addParticles(texture, baker->getMap(api.rendering), baker->getDescription());
-                _particles[i]->setPosition({-6.5f + 13.0f * float(i), 0.0f, 0.0f});
+                _particles[i]->setPosition({-6.0f + 12.0f * float(i), 0.0f, 0.0f});
                 _particles[i]->setTimings(1.5f, 0.0f, {});
             }
         }
