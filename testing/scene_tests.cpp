@@ -33,6 +33,59 @@ namespace test {
         return true;
     }
 
+    bool scene_render_objects_statistics_test(const API &api) {
+        struct Voxel {
+            std::int16_t positionX, positionY, positionZ;
+            std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+        };
+        const Voxel voxel = {0, 0, 0, 10, 0x3f, 1, 1, 1, 0};
+        const std::uint8_t cell[] = {0, 255, 0, 0};
+        const std::uint8_t pixel[] = {10, 10, 10, 10};
+        ByteDataPtr map = std::make_unique<std::uint8_t[]>(sizeof(cell));
+        std::memcpy(map.get(), cell, sizeof(cell));
+        const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, {pixel});
+
+        api.scene->updateAndDraw(0.0f);
+        const core::SceneInterface::StatInfo base = api.scene->getStatistics();
+        {
+            core::SceneInterface::VoxelMeshPtr voxelMesh = api.scene->addVoxelMesh({api.rendering->createData(layouts::VTXMVOX, &voxel, 1)}, {});
+            core::SceneInterface::VoxelMeshPtr hiddenVoxelMesh = api.scene->addVoxelMesh({api.rendering->createData(layouts::VTXMVOX, &voxel, 1)}, {});
+            core::SceneInterface::GroundMeshPtr groundMesh = api.scene->addGroundMesh(nullptr, nullptr);
+            core::SceneInterface::VegetationPtr texturedVegetation = api.scene->addVegetation(map, {1, 1, 1}, {}, texture);
+            core::SceneInterface::VegetationPtr voxelVegetation = api.scene->addVegetation(nullptr, {0, 0, 0}, {}, std::vector<std::pair<std::uint32_t, ByteDataPtr>>{});
+            core::SceneInterface::ParticlesPtr particles = api.scene->addParticles(texture, texture, {});
+            hiddenVoxelMesh->setEnabled(false);
+            groundMesh->setEnabled(false);
+            texturedVegetation->setEnabled(false);
+            voxelVegetation->setEnabled(false);
+            particles->setEnabled(false);
+
+            EXPECT_EQ(api.scene->getStatistics().voxelMeshesCount, base.voxelMeshesCount);
+            EXPECT_EQ(api.scene->getStatistics().vegetationsCount, base.vegetationsCount);
+            api.scene->updateAndDraw(0.0f);
+
+            const core::SceneInterface::StatInfo added = api.scene->getStatistics();
+            EXPECT_EQ(added.voxelMeshesCount, base.voxelMeshesCount + 2);
+            EXPECT_EQ(added.groundMeshesCount, base.groundMeshesCount + 1);
+            EXPECT_EQ(added.vegetationsCount, base.vegetationsCount + 2);
+            EXPECT_EQ(added.particleEmittersCount, base.particleEmittersCount + 1);
+
+            voxelMesh = nullptr;
+            voxelVegetation = nullptr;
+            EXPECT_EQ(api.scene->getStatistics().voxelMeshesCount, base.voxelMeshesCount + 2);
+            EXPECT_EQ(api.scene->getStatistics().vegetationsCount, base.vegetationsCount + 2);
+            api.scene->updateAndDraw(0.0f);
+
+            const core::SceneInterface::StatInfo released = api.scene->getStatistics();
+            EXPECT_EQ(released.voxelMeshesCount, base.voxelMeshesCount + 1);
+            EXPECT_EQ(released.groundMeshesCount, base.groundMeshesCount + 1);
+            EXPECT_EQ(released.vegetationsCount, base.vegetationsCount + 1);
+            EXPECT_EQ(released.particleEmittersCount, base.particleEmittersCount + 1);
+        }
+        api.scene->updateAndDraw(0.0f);
+        return true;
+    }
+
     bool scene_camera_look_at_test(const API &api) {
         const math::vector3f position = {10, 10, 10};
         const math::vector3f direction = (math::vector3f(0, 0, 0) - position).normalized();
@@ -949,6 +1002,7 @@ namespace test {
 namespace test {
     void registerSceneTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(scene_statistics_test);
+        REGISTER_UNIT_TEST(scene_render_objects_statistics_test);
         REGISTER_UNIT_TEST(scene_camera_look_at_test);
         REGISTER_UNIT_TEST(scene_screen_world_projection_test);
         REGISTER_UNIT_TEST(scene_camera_shift_test);
