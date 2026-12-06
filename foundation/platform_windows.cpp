@@ -54,7 +54,6 @@ namespace {
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformPointerEventArgs &)>>> g_pointerHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformKeyboardEventArgs &)>>> g_keyboardHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<void()>>> g_resizeHandlers;
-    std::size_t g_dispatchDepth = 0;
 
     std::vector<std::unique_ptr<foundation::AsyncTask>> g_foregroundQueue;
     std::mutex g_foregroundMutex;
@@ -127,29 +126,23 @@ namespace {
     template <typename L> void removeHandler(L &list, foundation::EventHandlerToken token) {
         for (auto index = list.begin(); index != list.end(); ++index) {
             if (index->first == token) {
-                if (g_dispatchDepth) {
-                    index->first = foundation::INVALID_EVENT_TOKEN;
-                }
-                else {
-                    list.erase(index);
-                }
+                index->first = foundation::INVALID_EVENT_TOKEN;
                 return;
             }
         }
     }
     template <typename L, typename... A> void dispatchHandlers(L &list, A &&...args) {
-        g_dispatchDepth++;
         for (auto &index : list) {
             if (index.first != foundation::INVALID_EVENT_TOKEN && index.second(args...)) {
                 break;
             }
         }
-        if (--g_dispatchDepth == 0) {
-            const auto removed = [](const auto &item) { return item.first == foundation::INVALID_EVENT_TOKEN; };
-            g_editorHandlers.remove_if(removed);
-            g_pointerHandlers.remove_if(removed);
-            g_keyboardHandlers.remove_if(removed);
-        }
+    }
+    template <typename... L> void cleanupHandlers(L &...lists) {
+        (lists.remove_if([](const auto &item) { return item.first == foundation::INVALID_EVENT_TOKEN; }), ...);
+    }
+    template <typename... L> std::size_t validHandlersCount(const L &...lists) {
+        return (std::count_if(lists.begin(), lists.end(), [](const auto &item) { return item.first != foundation::INVALID_EVENT_TOKEN; }) + ...);
     }
 
     bool translateKey(WPARAM vk, foundation::Key &key) {
@@ -236,7 +229,9 @@ namespace {
                     g_height = height;
 
                     for (auto &index : g_resizeHandlers) {
-                        index.second();
+                        if (index.first != foundation::INVALID_EVENT_TOKEN) {
+                            index.second();
+                        }
                     }
                 }
                 break;
@@ -612,7 +607,7 @@ namespace foundation {
     }
 
     const WindowsPlatform::StatInfo& WindowsPlatform::getStatistics() const {
-        g_statistics.eventHandlersCount = g_editorHandlers.size() + g_pointerHandlers.size() + g_keyboardHandlers.size() + g_resizeHandlers.size();
+        g_statistics.eventHandlersCount = validHandlersCount(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_resizeHandlers);
         return g_statistics;
     }
 }
@@ -672,6 +667,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
             g_updateAndDraw(dt);
         }
 
+        cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_resizeHandlers);
         prevFrameTime = curFrameTime;
     }
 
