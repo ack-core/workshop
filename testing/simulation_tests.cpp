@@ -398,6 +398,24 @@ namespace test {
         return true;
     }
 
+    bool simulationStatisticsCollisionChecks(const API &api) {
+        api.simulation->update(0.0f);
+        EXPECT_EQ(api.simulation->getStatistics().collisionChecksCount, 0);
+
+        core::SimulationInterface::BodyPtr wall = addTestWall(api);
+        core::SimulationInterface::BodyPtr circle0 = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr circle1 = addTestCircle(api, {0.6f, 0, 0}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr disabledCircle = addTestCircle(api, {-0.6f, 0, 0}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr quad = addTestQuad(api, {0, 0, -5});
+        core::SimulationInterface::BodyPtr disabledQuad = addTestQuad(api, {0, 0, -5.5f});
+        disabledCircle->setEnabled(false);
+        disabledQuad->setEnabled(false);
+        api.simulation->update(0.0f);
+
+        EXPECT_EQ(api.simulation->getStatistics().collisionChecksCount, 6);
+        return true;
+    }
+
     bool simulationVelocityYIgnored(const API &api) {
         core::SimulationInterface::BodyPtr moving = addTestCircle(api, {-10, 1, 0}, {1, 5, 1});
         core::SimulationInterface::BodyPtr movingRef = addTestCircle(api, {-10, 1, 10}, {1, 0, 1});
@@ -678,6 +696,7 @@ namespace test {
         REGISTER_UNIT_TEST(simulationBodyInitialState);
         REGISTER_UNIT_TEST(simulationReleasedConstraintAndBody);
         REGISTER_UNIT_TEST(simulationStatistics);
+        REGISTER_UNIT_TEST(simulationStatisticsCollisionChecks);
         REGISTER_UNIT_TEST(simulationVelocityYIgnored);
         REGISTER_UNIT_TEST(simulationDisabledObstacle);
         REGISTER_UNIT_TEST(simulationCollisionDerivedVelocity);
