@@ -182,9 +182,6 @@ namespace {
     template <typename... L> void cleanupHandlers(L &...lists) {
         (lists.remove_if([](const auto &item) { return item.first == foundation::INVALID_EVENT_TOKEN; }), ...);
     }
-    template <typename... L> std::size_t validHandlersCount(const L &...lists) {
-        return (std::count_if(lists.begin(), lists.end(), [](const auto &item) { return item.first != foundation::INVALID_EVENT_TOKEN; }) + ...);
-    }
 }
 
 namespace foundation {
@@ -350,7 +347,10 @@ namespace foundation {
     }
 
     const WASMPlatform::StatInfo &WASMPlatform::getStatistics() const {
-        g_statistics.eventHandlersCount = validHandlersCount(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_resizeHandlers);
+        const auto count = [](const auto &list) {
+            return std::count_if(list.begin(), list.end(), [](const auto &item) { return item.first != INVALID_EVENT_TOKEN; });
+        };
+        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers) + count(g_resizeHandlers);
         return g_statistics;
     }
     
