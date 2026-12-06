@@ -67,6 +67,7 @@ namespace core {
             std::size_t quadsXZCount = 0;
             std::size_t obstaclesXZCount = 0;
             std::size_t constraintsCount = 0;
+            std::size_t collisionChecksCount = 0;
         };
 
     public:

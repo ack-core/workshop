@@ -595,6 +595,7 @@ namespace core {
                 for (SpaceMapXZ::ObjectId otherId : _circlesAround) {
                     CircleXZImpl &other = *_circlesBySpaceId[otherId];
                     if (other.enabled) {
+                        _statistics.collisionChecksCount++;
                         if (checkCollisionCircleCircleXZ(*_circlesXZ[i], other, info)) {
                             resolveCollisionXZ(info, *_circlesXZ[i], other, contact);
                         }
@@ -602,6 +603,7 @@ namespace core {
                 }
                 for (std::size_t c = 0; c < _obstaclesXZ.size(); c++) {
                     if (_obstaclesXZ[c]->enabled) {
+                        _statistics.collisionChecksCount++;
                         if (checkCollisionCircleObstacleXZ(*_circlesXZ[i], *_obstaclesXZ[c], info)) {
                             resolveCollisionCircleObstacleXZ(info, *_circlesXZ[i], *_obstaclesXZ[c]);
                         }
@@ -615,6 +617,7 @@ namespace core {
                 }
                 for (std::size_t c = 0; c < _circlesXZ.size(); c++) {
                     if (_circlesXZ[c]->enabled) {
+                        _statistics.collisionChecksCount++;
                         if (checkCollisionQuadCircleXZ(quad, *_circlesXZ[c], info, contact)) {
                             resolveCollisionXZ(info, quad, *_circlesXZ[c], contact);
                         }
@@ -622,6 +625,7 @@ namespace core {
                 }
                 for (std::size_t c = i + 1; c < _quadsXZ.size(); c++) {
                     if (_quadsXZ[c]->enabled) {
+                        _statistics.collisionChecksCount++;
                         if (checkCollisionPolygonsXZ(quad.corners().points, _quadsXZ[c]->corners().points, info, contact)) {
                             resolveCollisionXZ(info, quad, *_quadsXZ[c], contact);
                         }
@@ -629,6 +633,7 @@ namespace core {
                 }
                 for (std::size_t c = 0; c < _obstaclesXZ.size(); c++) {
                     if (_obstaclesXZ[c]->enabled && quad.movable) {
+                        _statistics.collisionChecksCount++;
                         if (checkCollisionQuadObstacleXZ(quad, *_obstaclesXZ[c], info, contact)) {
                             quad.push(info.normal * info.penetration, contact);
                         }
