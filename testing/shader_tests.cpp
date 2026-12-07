@@ -1,5 +1,6 @@
 
 #include "runner.h"
+#include "foundation/shader.h"
 
 namespace test {
     bool shader_bad_args_test(const API& api) {
@@ -270,6 +271,52 @@ namespace test {
 
         foundation::RenderShaderPtr badShader0 = api.rendering->createShader(badShaderSrc0, layout, true);
         EXPECT_EQ(badShader0, nullptr);
+        return true;
+    }
+
+    bool shader_const_block_length_test(const API& api) {
+        // makePlatformShaderSource returns 'const' block length in bytes
+        //
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 1
+        };
+        const auto lengthOf = [&layout](const std::string &constBlock, std::string &error) {
+            const std::string src = constBlock + " vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); } fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
+            return std::get<2>(foundation::makePlatformShaderSource(src.data(), layout, error));
+        };
+        std::string error = "dirty";
+        EXPECT_EQ(lengthOf("", error), 0);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_EQ(lengthOf("const { color : float4 }", error), 16);
+        EXPECT_EQ(lengthOf("const { transform : matrix4 }", error), 64);
+        EXPECT_EQ(lengthOf("const { positions[4] : float4 }", error), 64);
+        EXPECT_EQ(lengthOf("const { transform : matrix4 color : float4 positions[4] : float4 index : int4 mask : uint4 }", error), 176);
+        EXPECT_EQ(error.empty(), true);
+        return true;
+    }
+
+    bool shader_ill_formed_source_result_test(const API& api) {
+        // makePlatformShaderSource returns empty sources, zero length and an error for ill-formed shaders
+        //
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 1
+        };
+        const char *vssrc = " vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); }";
+        const char *fssrc = " fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
+        const std::string sources[] = {
+            std::string("const { color : float3 }") + vssrc + fssrc,
+            std::string("const { color : float4 }") + vssrc,
+            std::string("fixed { color : float4 [1.0, 1.0, 1.0, 1.0] }") + vssrc + fssrc,
+            std::string("fixed { color : float5 = [1.0, 1.0, 1.0, 1.0] }") + vssrc + fssrc,
+        };
+        for (const std::string &src : sources) {
+            std::string error;
+            const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(src.data(), layout, error);
+            EXPECT_EQ(vs.empty(), true);
+            EXPECT_EQ(fs.empty(), true);
+            EXPECT_EQ(constLength, 0);
+            EXPECT_EQ(error.empty(), false);
+        }
         return true;
     }
 
@@ -684,6 +731,8 @@ namespace test {
         REGISTER_UNIT_TEST(shader_fixed_block_test);
         REGISTER_UNIT_TEST(shader_fixed_matrix_types_test);
         REGISTER_UNIT_TEST(shader_const_block_test);
+        REGISTER_UNIT_TEST(shader_const_block_length_test);
+        REGISTER_UNIT_TEST(shader_ill_formed_source_result_test);
         REGISTER_UNIT_TEST(shader_inout_block_test);
         REGISTER_UNIT_TEST(shader_fndef_block_test);
         REGISTER_UNIT_TEST(shader_builtin_functions_test);
