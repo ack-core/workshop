@@ -556,6 +556,7 @@ namespace foundation {
             [_currentRenderCommandEncoder endEncoding];
             _currentRenderCommandEncoder = nil;
             _currentTarget = nullptr;
+            _currentShader = nullptr;
             _isForTarget = false;
         }
     }
@@ -650,11 +651,10 @@ namespace foundation {
     }
 
     void MetalRendering::applyShaderConstants(const void *constants) {
-        if (_currentRenderCommandEncoder) {
-            const MetalShader *platformShader = static_cast<const MetalShader *>(_currentShader.get());
-            const std::uint32_t constBufferLength = platformShader->getConstBufferLength();
-            
-            if (platformShader && constBufferLength) {
+        if (_currentRenderCommandEncoder && _currentShader) {
+            const std::uint32_t constBufferLength = _currentShader->getConstBufferLength();
+
+            if (constBufferLength) {
                 _appendConstantBuffer(constants, constBufferLength, DRAW_CONST_BINDING_INDEX);
             }
         }
