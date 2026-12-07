@@ -634,6 +634,62 @@ namespace test {
         EXPECT_TRUE(circle->getTransform().v3.z > 137.0f);
         return true;
     }
+
+    bool simulationConstraintBodyStates(const API &api) {
+        core::SimulationInterface::BodyPtr anchor = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr swinging = addTestCircle(api, {2, 0, 0}, {0, 0, 1});
+        core::SimulationInterface::BodyPtr light = addTestCircle(api, {0, 0, 10}, {-1, 0, 0}, 1.0f);
+        core::SimulationInterface::BodyPtr heavy = addTestCircle(api, {2, 0, 10}, {1, 0, 0}, 3.0f);
+        core::SimulationInterface::BodyPtr infiniteA = addTestCircle(api, {0, 0, 20}, {-1, 0, 0}, 0.0f);
+        core::SimulationInterface::BodyPtr infiniteB = addTestCircle(api, {2, 0, 20}, {1, 0, 0}, 0.5f);
+        core::SimulationInterface::BodyPtr enabled =addTestCircle(api, {0, 0, 30}, {1, 0, 0});
+        core::SimulationInterface::BodyPtr disabled = addTestCircle(api, {-2, 0, 30}, {0, 0, 0});
+        anchor->setMovable(false);
+        disabled->setEnabled(false);
+
+        core::SimulationInterface::ConstraintPtr anchored = api.simulation->addConstraint(anchor, swinging, 2.0f);
+        core::SimulationInterface::ConstraintPtr weighted = api.simulation->addConstraint(light, heavy, 2.0f);
+        core::SimulationInterface::ConstraintPtr infinite = api.simulation->addConstraint(infiniteA, infiniteB, 2.0f);
+        core::SimulationInterface::ConstraintPtr inactive = api.simulation->addConstraint(enabled, disabled, 2.0f);
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(light->getTransform().v3.x, 0.05f);
+        EXPECT_EQ_F(heavy->getTransform().v3.x, 2.05f);
+        EXPECT_EQ_F(infiniteA->getTransform().v3.x, 0.0f);
+        EXPECT_EQ_F(infiniteB->getTransform().v3.x, 2.0f);
+
+        for (int i = 0; i < 4; i++) {
+            api.simulation->update(0.1f);
+            EXPECT_LT(std::fabs(swinging->getTransform().v3.xz.length() - 2.0f), 1.0e-4f);
+            EXPECT_EQ_F(anchor->getTransform().v3.x, 0.0f);
+            EXPECT_EQ_F(anchor->getTransform().v3.z, 0.0f);
+        }
+
+        EXPECT_TRUE(swinging->getTransform().v3.z > 0.0f);
+        EXPECT_EQ_F(enabled->getTransform().v3.x, 0.5f);
+        EXPECT_EQ_F(disabled->getTransform().v3.x, -2.0f);
+        return true;
+    }
+
+    bool simulationConstraintReleasedBody(const API &api) {
+        api.simulation->update(0.0f);
+        const std::size_t constraintsBefore = api.simulation->getStatistics().constraintsCount;
+        core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {0, 0, 0}, {1, 0, 0});
+        core::SimulationInterface::BodyPtr follower = addTestCircle(api, {-2, 0, 0}, {0, 0, 0});
+        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addConstraint(pushed, follower, 2.0f);
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ(api.simulation->getStatistics().constraintsCount, constraintsBefore + 1);
+        EXPECT_EQ_F(pushed->getTransform().v3.x, 0.05f);
+        EXPECT_EQ_F(follower->getTransform().v3.x, -1.95f);
+
+        follower = nullptr;
+        const float velocity = pushed->getVelocity().x;
+        api.simulation->update(1.0f);
+        EXPECT_EQ(api.simulation->getStatistics().constraintsCount, constraintsBefore);
+        EXPECT_EQ_F(pushed->getTransform().v3.x, 0.05f + velocity);
+        return true;
+    }
 }
 
 namespace test {
@@ -707,6 +763,8 @@ namespace test {
         REGISTER_UNIT_TEST(simulationQuadsCollision);
         REGISTER_UNIT_TEST(simulationQuadObstacle);
         REGISTER_UNIT_TEST(simulationQuadPullsTiedCircle);
+        REGISTER_UNIT_TEST(simulationConstraintBodyStates);
+        REGISTER_UNIT_TEST(simulationConstraintReleasedBody);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
