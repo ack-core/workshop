@@ -438,6 +438,7 @@ namespace foundation {
         pass(*this);
         
         _isForTarget = false;
+        _currentShader = nullptr;
         webgl_endTarget(glTarget, platformDepth);
     }
     
