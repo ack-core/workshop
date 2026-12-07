@@ -326,14 +326,18 @@ namespace core {
         : texture(tx)
         {
             const int geometryType = int(desc.getInteger("geometry", 0));
+            std::vector<double> voffs = desc.getNumbers("voffset");
 
+            if (voffs.empty()) {
+                voffs.push_back(0.0);
+            }
             if (geometryType == 0) { // grass
-                fillGeometryGrass(rendering, map, margs, int(desc.getInteger("textureRowSize", 1)));
+                fillGeometryGrass(rendering, map, margs, int(desc.getInteger("textureRowSize", 1)), voffs);
             }
             if (geometryType == 1) { // tree leafs
                 const int rowSize = int(desc.getInteger("textureRowSize", 1));
                 const float vspace = float(desc.getInteger("vspace", 0));
-                fillGeometryFoliage(rendering, map, margs, rowSize, vspace, desc.getNumbers("voffset"));
+                fillGeometryFoliage(rendering, map, margs, rowSize, vspace, voffs);
             }
         }
         VegetationImpl(const foundation::RenderingInterfacePtr &rendering, const ByteDataPtr &map, const math::vector3i &margs, const util::Description &desc, const std::vector<std::pair<std::uint32_t, ByteDataPtr>> &vxm) {
@@ -343,14 +347,13 @@ namespace core {
             }
         }
 
-        void fillGeometryGrass(const foundation::RenderingInterfacePtr &rendering, const ByteDataPtr &map, const math::vector3i &margs, int rowSize) {
+        void fillGeometryGrass(const foundation::RenderingInterfacePtr &rendering, const ByteDataPtr &map, const math::vector3i &margs, int rowSize, const std::vector<double> &voffs) {
             std::vector<VTXVEG> vertices;
             std::vector<std::uint32_t> indexes;
 
             const int rcount = std::max(1, int(texture->getHeight()) / rowSize);
             const float th = 1.0f / float(rcount);
             const float hw = 0.5f * float(texture->getWidth());
-            const float top = float(rowSize) - 0.5f;
 
             for (int y = 0; y < margs.y; y++) {
                 for (int x = 0; x < margs.x; x++) {
@@ -359,7 +362,10 @@ namespace core {
                         const std::uint32_t curri = std::uint32_t(indexes.size());
                         const float px = float(x);
                         const float pz = float(y);
-                        const float tv = float(map[4 * (y * margs.x + x) + 2] % rcount) * th;
+                        const int maprnd = 4 * (y * margs.x + x) + 2;
+                        const float tv = float(map[maprnd] % rcount) * th;
+                        const float bottom = -0.5f + float(voffs[map[maprnd] % voffs.size()]);
+                        const float top = bottom + float(rowSize);
 
                         vertices.resize(vertices.size() + 8);
                         indexes.resize(indexes.size() + 12);
@@ -370,9 +376,9 @@ namespace core {
                             const std::uint32_t vstart = currv + i * 4;
                             const std::uint32_t istart = curri + i * 6;
 
-                            vertices[vstart + 0].posdyn = math::vector4f(px - dx, -0.5f, pz - dz, 0.0f);
+                            vertices[vstart + 0].posdyn = math::vector4f(px - dx, bottom, pz - dz, 0.0f);
                             vertices[vstart + 0].uv = math::vector2f(0.0f, tv + th);
-                            vertices[vstart + 1].posdyn = math::vector4f(px + dx, -0.5f, pz + dz, 0.0f);
+                            vertices[vstart + 1].posdyn = math::vector4f(px + dx, bottom, pz + dz, 0.0f);
                             vertices[vstart + 1].uv = math::vector2f(1.0f, tv + th);
                             vertices[vstart + 2].posdyn = math::vector4f(px + dx, top, pz + dz, 0.0f);
                             vertices[vstart + 2].uv = math::vector2f(1.0f, tv);
