@@ -111,11 +111,12 @@ namespace test {
             return std::make_unique<fontatlas_provider_sizes_and_glyphs_test>();
         }
         void init(const API &api) override {
-            api.platform->setSuppressOutput(true, false);
+            api.platform->setSuppressOutput(true, true);
             const resource::FontAtlasProviderPtr &fonts = api.fontAtlasProvider;
 
-            fonts->prepareFontAtlas("AB", SMALL, 0, [this, fonts]() {
+            fonts->prepareFontAtlas("AB", SMALL, 0, [this, fonts, platform = api.platform]() {
                 _order.push_back(0);
+                platform->setSuppressOutput(true, true);
                 _abSmallTexture = fonts->getTextFontAtlas("AB", SMALL, 0, _abSmall);
                 _cdNotPrepared = fonts->getTextFontAtlas("CD", SMALL, 0, _unused);
             });
@@ -175,6 +176,7 @@ namespace test {
             EXPECT_TRUE(_space[0].pxSize == math::vector2f(0.0f, 0.0f));
             EXPECT_LT(0.0f, _space[0].advance);
 
+            api.platform->setSuppressOutput(true, true);
             EXPECT_EQ(api.fontAtlasProvider->getTextFontAtlas("Z", SMALL, 0, out), nullptr);
             EXPECT_EQ(api.fontAtlasProvider->getTextFontAtlas("AB", SMALL - 1, 0, out), nullptr);
 
