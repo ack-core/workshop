@@ -75,6 +75,7 @@ namespace game {
         bool _heightGraphSet(const std::string &data);
         bool _speedGraphSet(const std::string &data);
         bool _alphaGraphSet(const std::string &data);
+        bool _angleGraphSet(const std::string &data);
     };
 }
 
