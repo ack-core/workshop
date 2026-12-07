@@ -105,9 +105,101 @@ namespace test {
 }
 
 namespace test {
+    class fontatlas_provider_sizes_and_glyphs_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<fontatlas_provider_sizes_and_glyphs_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            const resource::FontAtlasProviderPtr &fonts = api.fontAtlasProvider;
+
+            fonts->prepareFontAtlas("AB", SMALL, 0, [this, fonts]() {
+                _order.push_back(0);
+                _abSmallTexture = fonts->getTextFontAtlas("AB", SMALL, 0, _abSmall);
+                _cdNotPrepared = fonts->getTextFontAtlas("CD", SMALL, 0, _unused);
+            });
+            fonts->prepareFontAtlas("AB", LARGE, 0, [this, fonts]() {
+                _order.push_back(1);
+                _abLargeTexture = fonts->getTextFontAtlas("AB", LARGE, 0, _abLarge);
+            });
+            fonts->prepareFontAtlas(CYRILLIC, SMALL, 0, [this, fonts]() {
+                _order.push_back(2);
+                fonts->getTextFontAtlas(CYRILLIC, SMALL, 0, _cyrillic);
+            });
+            fonts->prepareFontAtlas(" ", SMALL, 0, [this, fonts]() {
+                _order.push_back(3);
+                fonts->getTextFontAtlas(" ", SMALL, 0, _space);
+                fonts->prepareFontAtlas("CD", SMALL, 0, [this, fonts]() {
+                    _order.push_back(4);
+                    _cdTexture = fonts->getTextFontAtlas("CD", SMALL, 0, _cd);
+                    _abAfterCdTexture = fonts->getTextFontAtlas("AB", SMALL, 0, _abAfterCd);
+                });
+            });
+        }
+        bool testResult(const API &api) override {
+            const auto overlaps = [](const resource::FontCharInfo &a, const resource::FontCharInfo &b) {
+                return a.txLT.x < b.txRB.x && b.txLT.x < a.txRB.x && a.txLT.y < b.txRB.y && b.txLT.y < a.txRB.y;
+            };
+            std::vector<resource::FontCharInfo> out;
+
+            EXPECT_TRUE(_order == std::vector<int>({ 0, 1, 2, 3, 4 }));
+            EXPECT_EQ(_cdNotPrepared, nullptr);
+            EXPECT_EQ(_abSmall.size(), 2);
+            EXPECT_EQ(_abLarge.size(), 2);
+            EXPECT_NOT_EQ(_abSmallTexture, nullptr);
+            EXPECT_NOT_EQ(_abLargeTexture, nullptr);
+            EXPECT_NOT_EQ(_abSmallTexture, _abLargeTexture);
+            EXPECT_LT(_abSmall[0].pxSize.y, _abLarge[0].pxSize.y);
+            EXPECT_LT(_abSmall[0].advance, _abLarge[0].advance);
+            EXPECT_LT(_abSmall[1].advance, _abLarge[1].advance);
+
+            EXPECT_NOT_EQ(_cdTexture, nullptr);
+            EXPECT_EQ(_cdTexture, _abAfterCdTexture);
+            EXPECT_EQ(_cd.size(), 2);
+            EXPECT_EQ(_abAfterCd.size(), 2);
+            EXPECT_TRUE(_abAfterCd[0].txLT == _abSmall[0].txLT);
+            EXPECT_TRUE(_abAfterCd[0].txRB == _abSmall[0].txRB);
+            EXPECT_TRUE(_abAfterCd[1].txLT == _abSmall[1].txLT);
+            EXPECT_TRUE(_abAfterCd[1].txRB == _abSmall[1].txRB);
+            EXPECT_FALSE(overlaps(_cd[0], _abSmall[0]));
+            EXPECT_FALSE(overlaps(_cd[0], _abSmall[1]));
+            EXPECT_FALSE(overlaps(_cd[1], _abSmall[0]));
+            EXPECT_FALSE(overlaps(_cd[1], _abSmall[1]));
+
+            EXPECT_EQ(_cyrillic.size(), 2);
+            EXPECT_EQ(_cyrillic[0].u16ch, 0x416);
+            EXPECT_EQ(_cyrillic[1].u16ch, 0x44F);
+
+            EXPECT_EQ(_space.size(), 1);
+            EXPECT_TRUE(_space[0].pxSize == math::vector2f(0.0f, 0.0f));
+            EXPECT_LT(0.0f, _space[0].advance);
+
+            EXPECT_EQ(api.fontAtlasProvider->getTextFontAtlas("Z", SMALL, 0, out), nullptr);
+            EXPECT_EQ(api.fontAtlasProvider->getTextFontAtlas("AB", SMALL - 1, 0, out), nullptr);
+
+            const math::vector2f width = api.fontAtlasProvider->getTextWidth("AB", SMALL);
+            EXPECT_EQ_F(width.x, _abSmall[0].advance + _abSmall[1].advance);
+            EXPECT_EQ_F(width.y, SMALL);
+            return true;
+        }
+
+    private:
+        static constexpr const char *CYRILLIC = "\xD0\x96\xD1\x8F";
+        static constexpr std::uint8_t SMALL = 14;
+        static constexpr std::uint8_t LARGE = 28;
+
+        std::vector<int> _order;
+        foundation::RenderTexturePtr _abSmallTexture, _abLargeTexture, _cdNotPrepared, _cdTexture, _abAfterCdTexture;
+        std::vector<resource::FontCharInfo> _abSmall, _abLarge, _cyrillic, _space, _cd, _abAfterCd, _unused;
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
+        REGISTER_STEP_TEST(fontatlas_provider_sizes_and_glyphs_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
     }
