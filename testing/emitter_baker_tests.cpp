@@ -55,11 +55,15 @@ namespace {
         return baker;
     }
 
+    const std::uint8_t *getMapPixel(const core::EmitterBaker &baker, std::uint32_t particle, std::uint32_t column, std::uint32_t pixel) {
+        const std::uint32_t row = particle * core::VERTICAL_PIXELS_PER_PARTICLE + pixel;
+        return baker.getMapRaw() + (std::size_t(row) * baker.getMapWidth() + column) * 4;
+    }
+
     // Map pixel 3 of particle: alpha, reserved, history, mask
     //
     const std::uint8_t *getMapPixel3(const core::EmitterBaker &baker, std::uint32_t particle, std::uint32_t column) {
-        const std::uint32_t row = particle * core::VERTICAL_PIXELS_PER_PARTICLE + 3;
-        return baker.getMapRaw() + (std::size_t(row) * baker.getMapWidth() + column) * 4;
+        return getMapPixel(baker, particle, column, 3);
     }
 
     // Particle is born once with zero history, history grows by one every frame (column) and doesn't exceed position history size
@@ -253,6 +257,26 @@ namespace test {
         EXPECT_NOT_EQ(getMapPixel3(*baker, 0, 1)[0], getMapPixel3(*baker, 1, 1)[0]);
         EXPECT_EQ_F(baker->getMaxXYZ().y, 0.0f);
         EXPECT_TRUE(baker->getMinXYZ().y < 0.0f);
+        return true;
+    }
+
+    bool emitter_baker_angle_graph_test(const API &api) {
+        // Map pixel 1 keeps angle as 127.5 * (sin + 1) and 127.5 * (cos + 1)
+        //
+        util::Description desc = makeEmitterDesc();
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        baker->setParameters(desc);
+        baker->refresh();
+        EXPECT_EQ(getMapPixel(*baker, 0, 0, 1)[2], 127);
+        EXPECT_EQ(getMapPixel(*baker, 0, 0, 1)[3], 255);
+        EXPECT_EQ(baker->getDescription().getString("angleGraphData", "x"), "");
+
+        desc.setString("angleGraphData", "0 90 0");
+        baker->setParameters(desc);
+        baker->refresh();
+        EXPECT_EQ(getMapPixel(*baker, 0, 0, 1)[2], 255);
+        EXPECT_EQ(getMapPixel(*baker, 0, 0, 1)[3], 127);
+        EXPECT_EQ(baker->getDescription().getString("angleGraphData", ""), "0 90 0");
         return true;
     }
 }
@@ -833,6 +857,64 @@ namespace test {
     };
 }
 
+namespace test {
+    class emitter_baker_rotated_from_point_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<emitter_baker_rotated_from_point_test>();
+        }
+        void init(const API &api) override {
+            // Zero speed: large particles stay at the emitter point
+            // Left emitter has constant 0 degrees angle: square, right emitter has constant 45 degrees angle: diamond
+            //
+            util::Description desc;
+            desc.setInteger("emissionTimeMs", 1000);
+            desc.setInteger("particleLifeTimeMs", 1000);
+            desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+            desc.setInteger("particlesToEmit", 10);
+            desc.setBool("looped", true);
+            desc.setInteger("randomSeed", 1);
+            desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+            desc.setVector3f("startShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+            desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+            desc.setVector3f("endShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
+            desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::RANDOM));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("emissionGraphData", "0 1 0");
+            desc.setString("widthGraphData", "0 6 0");
+            desc.setString("heightGraphData", "0 6 0");
+            desc.setString("speedGraphData", "0 0 0");
+            desc.setString("alphaGraphData", "0 1 0");
+
+            const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
+            const char *angleGraphs[] = {"0 0 0", "0 45 0"};
+            api.scene->setCameraLookAt({0.0f, 0.0f, 30.0f}, {0.0f, 0.0f, 0.0f});
+
+            for (std::size_t i = 0; i < 2; i++) {
+                desc.setString("angleGraphData", angleGraphs[i]);
+                core::EmitterBakerPtr baker = core::makeEmitterBaker();
+                baker->setParameters(desc);
+                baker->refresh();
+
+                _particles[i] = api.scene->addParticles(texture, baker->getMap(api.rendering), baker->getDescription());
+                _particles[i]->setPosition({-6.0f + 12.0f * float(i), 0.0f, 0.0f});
+                _particles[i]->setTimings(1.5f, 0.0f, {});
+            }
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        core::SceneInterface::ParticlesPtr _particles[2];
+    };
+}
+
 // Screenshot tests are named by visual effect: emitter_baker_<motion>_from_<start shape>_test
 //
 namespace test {
@@ -841,6 +923,7 @@ namespace test {
         REGISTER_UNIT_TEST(emitter_baker_baking_test);
         REGISTER_UNIT_TEST(emitter_baker_baking_time_test);
         REGISTER_UNIT_TEST(emitter_baker_graph_values_test);
+        REGISTER_UNIT_TEST(emitter_baker_angle_graph_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rising_from_square_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_expanding_from_disk_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_trailing_from_point_test);
@@ -852,5 +935,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rising_from_filled_disk_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_expanding_sideways_from_disk_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_standing_on_cube_test);
+        REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rotated_from_point_test);
     }
 }
