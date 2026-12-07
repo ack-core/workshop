@@ -2584,6 +2584,101 @@ namespace test {
 }
 
 namespace test {
+    class rendering_draw_without_shader_state_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_draw_without_shader_state_test>();
+        }
+        void init(const API &api) override {
+            // Quads in screen quarters: 'quad' is placed and colored by constants, 'plain' is a green quad in the bottom-right
+            //
+            const char *quadSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 0.6][0.6, 0.6][0.0, 0.0][0.6, 0.0]
+                }
+                const {
+                    offset : float4
+                    color : float4
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = const_color;
+                }
+            )";
+            const char *plainSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.2, -0.2][0.8, -0.2][0.2, -0.8][0.8, -0.8]
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(0.0, 1.0, 0.0, 1.0);
+                }
+            )";
+            _quadShader = api.rendering->createShader(quadSrc, foundation::InputLayout { .repeat = 4 });
+            _plainShader = api.rendering->createShader(plainSrc, foundation::InputLayout { .repeat = 4 });
+        }
+        void updateAndDraw(const API &api) override {
+            const Constants red = { { -0.8f, 0.2f, 0.0f, 0.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } };
+            const Constants blue = { { 0.2f, 0.2f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 1.0f } };
+            const Constants yellow = { { -0.8f, -0.8f, 0.0f, 0.0f }, { 1.0f, 1.0f, 0.0f, 1.0f } };
+
+            api.rendering->applyShader(_quadShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+            api.rendering->applyShaderConstants(&yellow);
+            api.rendering->draw(1000);
+
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_quadShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&red);
+                rendering.draw(1);
+                rendering.applyShader(nullptr, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&blue);
+                rendering.draw(1);
+            });
+            api.rendering->forTarget(nullptr, nullptr, std::nullopt, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShaderConstants(&yellow);
+                rendering.draw(1000);
+                rendering.applyShader(_plainShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&yellow);
+                rendering.draw(1);
+            });
+
+            api.rendering->draw(1000);
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_quadShader, nullptr);
+            EXPECT_NOT_EQ(_plainShader, nullptr);
+
+            auto pixelIs = [frame](std::size_t x, std::size_t y, int r, int g, int b) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == g && p[2] == b && p[3] == 255;
+            };
+
+            EXPECT_TRUE(pixelIs(128, 128, 255, 0, 0));  // red quad drawn after 'applyShader'
+            EXPECT_TRUE(pixelIs(384, 128, 0, 0, 255));  // blue quad drawn after 'applyShader(nullptr)'
+            EXPECT_TRUE(pixelIs(384, 384, 0, 255, 0));  // green quad of the shader without constants
+            EXPECT_TRUE(pixelIs(128, 384, 0, 0, 0));    // no yellow quad from draws without shader
+            EXPECT_TRUE(pixelIs(256, 256, 0, 0, 0));    // background between quads
+            EXPECT_LT(11, api.rendering->getStatistics().lastFrameVertices);
+            EXPECT_LT(api.rendering->getStatistics().lastFrameVertices, 1000);
+            return true;
+        }
+
+    private:
+        struct Constants {
+            math::vector4f offset;
+            math::vector4f color;
+        };
+
+        foundation::RenderShaderPtr _quadShader;
+        foundation::RenderShaderPtr _plainShader;
+    };
+}
+
+namespace test {
     void registerRenderingTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
@@ -2618,6 +2713,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_culling_rect_pass_scope_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_builtin_results_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_fndef_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_draw_without_shader_state_test);
 #ifndef PLATFORM_WASM
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
 #endif
