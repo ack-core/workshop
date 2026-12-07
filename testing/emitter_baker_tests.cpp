@@ -865,7 +865,7 @@ namespace test {
         }
         void init(const API &api) override {
             // Zero speed: large particles stay at the emitter point
-            // Left emitter has constant 0 degrees angle: square, right emitter has constant 45 degrees angle: diamond
+            // Left emitter has constant 0 degrees angle: square, right emitter has constant 35 degrees angle: rotated square
             //
             util::Description desc;
             desc.setInteger("emissionTimeMs", 1000);
@@ -888,7 +888,7 @@ namespace test {
             desc.setString("alphaGraphData", "0 1 0");
 
             const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
-            const char *angleGraphs[] = {"0 0 0", "0 45 0"};
+            const char *angleGraphs[] = {"0 0 0", "0 35 0"};
             api.scene->setCameraLookAt({0.0f, 0.0f, 30.0f}, {0.0f, 0.0f, 0.0f});
 
             for (std::size_t i = 0; i < 2; i++) {
