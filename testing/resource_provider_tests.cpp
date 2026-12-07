@@ -223,17 +223,18 @@ namespace test {
         }
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, true);
-            api.resourceProvider->getOrLoadVoxelMesh(PATH, [this, provider = api.resourceProvider](const std::vector<foundation::RenderDataPtr> &first, const util::Description &desc) {
+            api.resourceProvider->getOrLoadVoxelMesh(PATH, [this, provider = api.resourceProvider](const foundation::RenderDataPtr &first, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) {
                 _first = first;
+                _frameOffsets = frameOffsets;
                 _config = desc.getInteger("v", 0);
                 _info = provider->getMeshInfo(PATH);
-                provider->getOrLoadVoxelMesh(PATH, [this, provider](const std::vector<foundation::RenderDataPtr> &second, const util::Description &) {
+                provider->getOrLoadVoxelMesh(PATH, [this, provider](const foundation::RenderDataPtr &second, const std::vector<std::uint32_t> &, const util::Description &) {
                     _second = second;
-                    provider->getOrLoadVoxelMesh("resource_provider_tests/missing_voxel_mesh", [this, provider](const std::vector<foundation::RenderDataPtr> &missing, const util::Description &) {
+                    provider->getOrLoadVoxelMesh("resource_provider_tests/missing_voxel_mesh", [this, provider](const foundation::RenderDataPtr &missing, const std::vector<std::uint32_t> &missingOffsets, const util::Description &) {
                         _missingLoaded = true;
-                        _missingEmpty = missing.empty();
+                        _missingEmpty = missing == nullptr && missingOffsets.empty();
                         provider->removeMesh(PATH);
-                        provider->getOrLoadVoxelMesh(PATH, [this](const std::vector<foundation::RenderDataPtr> &reloaded, const util::Description &) {
+                        provider->getOrLoadVoxelMesh(PATH, [this](const foundation::RenderDataPtr &reloaded, const std::vector<std::uint32_t> &, const util::Description &) {
                             _reloaded = reloaded;
                         });
                     });
@@ -241,9 +242,11 @@ namespace test {
             });
         }
         bool testResult(const API &api) override {
-            EXPECT_EQ(_first.size(), 2);
-            EXPECT_EQ(_first[0]->getVertexCount(), 1);
-            EXPECT_EQ(_first[1]->getVertexCount(), 2);
+            EXPECT_NOT_EQ(_first, nullptr);
+            EXPECT_EQ(_first->getVertexCount(), 3);
+            EXPECT_EQ(_frameOffsets.size(), 2);
+            EXPECT_EQ(_frameOffsets[0], 0);
+            EXPECT_EQ(_frameOffsets[1], 1);
             EXPECT_EQ(_config, 3);
             EXPECT_NOT_EQ(_info, nullptr);
             EXPECT_EQ(_info->sizeX, 2);
@@ -252,17 +255,18 @@ namespace test {
             EXPECT_EQ(_first, _second);
             EXPECT_TRUE(_missingLoaded);
             EXPECT_TRUE(_missingEmpty);
-            EXPECT_EQ(_reloaded.size(), 2);
-            EXPECT_NOT_EQ(_reloaded[0], _first[0]);
+            EXPECT_NOT_EQ(_reloaded, nullptr);
+            EXPECT_NOT_EQ(_reloaded, _first);
             return true;
         }
 
     private:
         static constexpr const char *PATH = "resource_provider_tests/resource_provider_voxel_mesh_loading_test";
 
-        std::vector<foundation::RenderDataPtr> _first;
-        std::vector<foundation::RenderDataPtr> _second;
-        std::vector<foundation::RenderDataPtr> _reloaded;
+        foundation::RenderDataPtr _first;
+        foundation::RenderDataPtr _second;
+        foundation::RenderDataPtr _reloaded;
+        std::vector<std::uint32_t> _frameOffsets;
         const resource::MeshInfo *_info = nullptr;
         std::int64_t _config = 0;
         bool _missingLoaded = false;
@@ -278,19 +282,22 @@ namespace test {
         }
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
-            api.resourceProvider->getOrLoadVoxelMesh("resource_provider_tests/resource_provider_voxel_mesh_scale_test", [this](const std::vector<foundation::RenderDataPtr> &frames, const util::Description &) {
-                _frames = frames;
+            api.resourceProvider->getOrLoadVoxelMesh("resource_provider_tests/resource_provider_voxel_mesh_scale_test", [this](const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &) {
+                _voxels = voxels;
+                _frameOffsets = frameOffsets;
             });
         }
         bool testResult(const API &api) override {
-            EXPECT_EQ(_frames.size(), 2);
-            EXPECT_EQ(_frames[0]->getVertexCount(), 1);
-            EXPECT_EQ(_frames[1]->getVertexCount(), 1);
+            EXPECT_NOT_EQ(_voxels, nullptr);
+            EXPECT_EQ(_voxels->getVertexCount(), 2);
+            EXPECT_EQ(_frameOffsets.size(), 2);
+            EXPECT_EQ(_frameOffsets[1], 1);
             return true;
         }
 
     private:
-        std::vector<foundation::RenderDataPtr> _frames;
+        foundation::RenderDataPtr _voxels;
+        std::vector<std::uint32_t> _frameOffsets;
     };
 }
 
@@ -492,8 +499,8 @@ namespace test {
             provider->getOrLoadCubeTexture(CUBE, [this](const Texture &texture) {
                 _cube = texture;
             });
-            provider->getOrLoadVoxelMesh(MESH, [this](const std::vector<foundation::RenderDataPtr> &frames, const util::Description &) {
-                _frames = frames;
+            provider->getOrLoadVoxelMesh(MESH, [this](const foundation::RenderDataPtr &, const std::vector<std::uint32_t> &frameOffsets, const util::Description &) {
+                _frameOffsets = frameOffsets;
             });
             provider->getOrLoadEmitter(EMITTER, [this](const util::Description &, const Texture &map, const Texture &) {
                 _emitterMap = map;
@@ -501,7 +508,7 @@ namespace test {
             provider->getOrLoadDescription(DESCRIPTION, [this](const util::Description &desc) {
                 _descValue = desc.getInteger("i", 0);
             });
-            _completedInInit = _texture || _cube || _frames.size() || _emitterMap || _descValue;
+            _completedInInit = _texture || _cube || _frameOffsets.size() || _emitterMap || _descValue;
         }
         bool testResult(const API &api) override {
             EXPECT_FALSE(_completedInInit);
@@ -509,7 +516,7 @@ namespace test {
             EXPECT_EQ(_texture->getWidth(), 32);
             EXPECT_NOT_EQ(_cube, nullptr);
             EXPECT_EQ(_cube->getWidth(), 4);
-            EXPECT_EQ(_frames.size(), 2);
+            EXPECT_EQ(_frameOffsets.size(), 2);
             EXPECT_NOT_EQ(_emitterMap, nullptr);
             EXPECT_EQ(_emitterMap->getWidth(), 2);
             EXPECT_EQ(_descValue, 7);
@@ -526,7 +533,7 @@ namespace test {
         foundation::RenderTexturePtr _texture;
         foundation::RenderTexturePtr _cube;
         foundation::RenderTexturePtr _emitterMap;
-        std::vector<foundation::RenderDataPtr> _frames;
+        std::vector<std::uint32_t> _frameOffsets;
         std::int64_t _descValue = 0;
         bool _completedInInit = false;
     };
