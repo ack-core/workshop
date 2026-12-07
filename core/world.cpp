@@ -226,11 +226,11 @@ namespace core {
         
         void loadResources(const std::shared_ptr<WorldImpl> &world, const std::weak_ptr<ObjectImpl> &objweak) override {
             resource::ResourceProvider &res = world->getResources();
-            res.getOrLoadVoxelMesh(resourcePath.c_str(), [world, this, objweak, path = resourcePath](const std::vector<foundation::RenderDataPtr> &data, const util::Description& desc) {
+            res.getOrLoadVoxelMesh(resourcePath.c_str(), [world, this, objweak, path = resourcePath](const foundation::RenderDataPtr &data, const std::vector<std::uint32_t> &frameOffsets, const util::Description& desc) {
                 if (auto object = objweak.lock()) {
-                    if (data.size() && path == resourcePath) {
+                    if (data && path == resourcePath) {
                         _objweak = objweak;
-                        _mesh = world->getScene().addVoxelMesh(data, desc);
+                        _mesh = world->getScene().addVoxelMesh(data, frameOffsets, desc);
                         _mesh->setTransform(worldTransform);
                         _animations.clear();
                         _currentAnimation = nullptr;
