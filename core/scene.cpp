@@ -981,8 +981,7 @@ namespace {
 
             float3 posKoeffT0 = float3(m0t0.x + m0t0.y / 255.0f, m0t0.z + m0t0.w / 255.0f, m1t0.x + m1t0.y / 255.0f);
             float3 posKoeffT1 = float3(m0t1.x + m0t1.y / 255.0f, m0t1.z + m0t1.w / 255.0f, m1t1.x + m1t1.y / 255.0f);
-            float2 angleSrc = _lerp(m1t0.zw, m1t1.zw, tf);
-            float  angle = angleSrc.x + angleSrc.y / 255.0f;
+            float2 angleSinCos = _norm(_lerp(m1t0.zw, m1t1.zw, tf) * 2.0 - 1.0);
 
             float4 m3t0 = _tex2d(0, float2(t0, ptcv.w));
             float4 m3t1 = _tex2d(0, float2(t1, ptcv.w));
@@ -1004,9 +1003,11 @@ namespace {
 
             bool camSwitch = const_reserved_swtch.w > 0.0;
             float3 normal = _select(const_normal_mw.xyz, _norm(frame_cameraPosition.xyz - ptcpos), camSwitch);
-            float3 up = _select(_cross(const_normal_mw.xyz, const_right_mh.xyz), _norm(ptcdir), camSwitch);
-            float3 right = _norm(_cross(up, normal));
-            
+            float3 baseUp = _select(_cross(const_normal_mw.xyz, const_right_mh.xyz), _norm(ptcdir), camSwitch);
+            float3 baseRight = _norm(_cross(baseUp, normal));
+            float3 right = baseRight * angleSinCos.y + baseUp * angleSinCos.x;
+            float3 up = baseUp * angleSinCos.y - baseRight * angleSinCos.x;
+
             float3 relVertexPos = right * fixed_quad[repeat_ID].x * wh.x + up * fixed_quad[repeat_ID].y * wh.y;
             output_position = _transform(float4(ptcpos + relVertexPos, 1.0), frame_plmVPMatrix);
             output_uv_alpha = float3(const_uvStartSize.xy + fixed_uv[repeat_ID] * const_uvStartSize.zw, map3.x);

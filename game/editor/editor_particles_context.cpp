@@ -100,6 +100,7 @@ namespace game {
         _handlers["editor.particles.heightGraph"] = &EditorParticlesContext::_heightGraphSet;
         _handlers["editor.particles.speedGraph"] = &EditorParticlesContext::_speedGraphSet;
         _handlers["editor.particles.alphaGraph"] = &EditorParticlesContext::_alphaGraphSet;
+        _handlers["editor.particles.angleGraph"] = &EditorParticlesContext::_angleGraphSet;
         _handlers["editor.resource.save"] = &EditorParticlesContext::_save;
 
         _editorEventsToken = _api.platform->addEditorEventHandler([this](const std::string &msg, const std::string &data) {
@@ -390,6 +391,9 @@ namespace game {
     }
     bool EditorParticlesContext::_alphaGraphSet(const std::string &data) {
         return _graphSet(data, "alphaGraphData");
+    }
+    bool EditorParticlesContext::_angleGraphSet(const std::string &data) {
+        return _graphSet(data, "angleGraphData");
     }
 
 }

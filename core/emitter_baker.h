@@ -52,6 +52,7 @@ namespace core {
         //         heightGraphData       : string, graph of particle height over lifetime
         //         speedGraphData        : string, graph of particle speed over lifetime
         //         alphaGraphData        : string, graph of particle alpha over lifetime
+        //         angleGraphData        : string, graph of particle angle in degrees over lifetime
         //         Graph string format: "<time0> <value0> <spread0> <time1> <value1> <spread1> ..." with time in [0..1] ascending
         //
         virtual void setParameters(const util::Description &desc) = 0;
