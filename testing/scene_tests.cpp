@@ -1000,6 +1000,88 @@ namespace test {
 }
 
 namespace test {
+    class scene_objects_runtime_changes_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_objects_runtime_changes_test>();
+        }
+        void init(const API &api) override {
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const Voxel voxel = {0, 0, 0, 10, 0x3f, 1, 1, 1, 0};
+            const char *shaderSrc = R"(
+                const {
+                    modelTransform : matrix4
+                }
+                vssrc {
+                    output_position = _transform(float4(vertex_position.xyz, 1.0), _transform(const_modelTransform, frame_plmVPMatrix));
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, float2(0.5, 0.5));
+                }
+            )";
+            const foundation::InputLayout layout = foundation::InputLayout {
+                .attributes = {
+                    {"position", foundation::InputAttributeFormat::FLOAT3},
+                }
+            };
+            const float triangle[] = {
+                -0.5f, -0.5f, 0.0f,
+                 0.5f, -0.5f, 0.0f,
+                -0.5f,  0.5f, 0.0f,
+            };
+            const std::uint32_t red = 0xff0000ff;
+
+            api.scene->setLinesDrawingEnabled(true);
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _released = api.scene->addVoxelMesh({api.rendering->createData(layouts::VTXMVOX, &voxel, 1)}, {});
+            _released->setPosition({-2.0f, 1.5f, 0.0f});
+            _toggled = api.scene->addVoxelMesh({api.rendering->createData(layouts::VTXMVOX, &voxel, 1)}, {});
+            _toggled->setPosition({2.0f, 1.5f, 0.0f});
+            _mesh = api.scene->addCustomMesh(layout, shaderSrc, false);
+            _mesh->setGeometry(foundation::RenderTopology::TRIANGLES, triangle, 3);
+            _mesh->setShaderConstants(math::transform3f::identity().translated({-2.0f, -1.5f, 0.0f}).flat);
+            _mesh->setTexture(api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, {&red}));
+            _box = api.scene->addBoundingBox({0.0f, 0.0f, 0.0f}, {-0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f}, {0.0f, 1.0f, 0.0f, 1.0f});
+            _box->setTransform(math::transform3f({0.0f, 0.0f, 1.0f}, 0.5f).translated({0.0f, 1.5f, 0.0f}));
+        }
+        void updateAndDraw(const API &api) override {
+            const float triangle[] = {
+                 0.5f, -0.5f, 0.0f,
+                 0.5f,  0.5f, 0.0f,
+                -0.5f,  0.5f, 0.0f,
+            };
+            const std::uint32_t blue = 0xffff0000;
+
+            _released = nullptr;
+            _toggled->setEnabled(false);
+            api.scene->updateAndDraw(0.0f);
+            _toggled->setEnabled(true);
+            _mesh->setGeometry(foundation::RenderTopology::TRIANGLES, triangle, 3);
+            _mesh->setShaderConstants(math::transform3f::identity().translated({0.0f, -1.5f, 0.0f}).flat);
+            _mesh->setTexture(api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, {&blue}));
+            _box->setPosition({2.0f, -1.5f, 0.0f});
+            api.scene->updateAndDraw(0.0f);
+        }
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        core::SceneInterface::VoxelMeshPtr _released;
+        core::SceneInterface::VoxelMeshPtr _toggled;
+        core::SceneInterface::CustomMeshPtr _mesh;
+        core::SceneInterface::BoundingBoxPtr _box;
+    };
+}
+
+namespace test {
     void registerSceneTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(scene_statistics_test);
         REGISTER_UNIT_TEST(scene_render_objects_statistics_test);
@@ -1028,5 +1110,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_vegetation_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_lines_drawing_disabled_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_lines_drawing_reenabled_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_objects_runtime_changes_test);
     }
 }
