@@ -11,7 +11,7 @@ namespace ui {
         math::vector4f uvCoords;
         math::color color;
         math::vector4f args; //[is R component only, 0, 0, 0]
-        math::vector4f transform; //[angle, tx, ty, 1]
+        math::vector4f transform; //[angle, tx, ty, scale]
     };
 
     class StageFacility {
@@ -90,6 +90,13 @@ namespace ui {
         float getRotation() const override {
             return _rotation;
         }
+        void setScale(float scale) override {
+            _scale = scale;
+            _positionChanged = true;
+        }
+        float getScale() const override {
+            return _scale;
+        }
         virtual void updateCoordinates() {
             const foundation::PlatformInterfacePtr &platform = _facility.getPlatform();
             math::vector2f lt = math::vector2f(0.0f, 0.0f);
@@ -160,13 +167,15 @@ namespace ui {
                 _globalAngle += parent->_globalAngle;
                 _globalOffset = _globalOffset.rotated(parent->_globalAngle) + parent->_globalOffset;
             }
+
+            _scaledOffset = _globalOffset + (center * (1.0f - _scale)).rotated(_globalAngle);
         }
         math::vector4f getTransform() const {
             const float scale = _facility.getPlatform()->getScreenScale();
-            return math::vector4f(_globalAngle, _globalOffset.x * scale, _globalOffset.y * scale, 1.0f);
+            return math::vector4f(_globalAngle, _scaledOffset.x * scale, _scaledOffset.y * scale, _scale);
         }
         math::vector2f toLocal(float x, float y) const {
-            return (math::vector2f(x, y) - _globalOffset).rotated(-_globalAngle);
+            return (math::vector2f(x, y) - _scaledOffset).rotated(-_globalAngle) / _scale;
         }
         virtual bool onInteraction(ui::Action action, std::size_t id, float x, float y) {
             for (auto &item : _attachedElements) {
@@ -198,8 +207,10 @@ namespace ui {
         math::vector2f _globalPosition = math::vector2f(0, 0);
         math::vector2f _anchorOffsets = math::vector2f(0, 0);
         math::vector2f _globalOffset = math::vector2f(0, 0);
+        math::vector2f _scaledOffset = math::vector2f(0, 0);
         float _globalAngle = 0.0f;
         float _rotation = 0.0f;
+        float _scale = 1.0f;
 
         std::list<std::shared_ptr<ElementImpl>> _attachedElements;
         bool _positionChanged = false;
@@ -980,7 +991,7 @@ namespace {
             float2 screenTransform = float2(2.0, -2.0) / frame_rtBounds.xy;
             float2 vertexCoord = float2(repeat_ID & 0x1, repeat_ID >> 0x1);
             output_texcoord = _lerp(vertex_uv.xy, vertex_uv.zw, vertexCoord);
-            vertexCoord = vertexCoord * vertex_position_size.zw + vertex_position_size.xy;
+            vertexCoord = (vertexCoord * vertex_position_size.zw + vertex_position_size.xy) * vertex_transform.w;
             float rsin = _sin(vertex_transform.x);
             float rcos = _cos(vertex_transform.x);
             vertexCoord = float2(vertexCoord.x * rcos - vertexCoord.y * rsin, vertexCoord.x * rsin + vertexCoord.y * rcos) + vertex_transform.yz;
