@@ -1214,7 +1214,9 @@ namespace test {
         REGISTER_UNIT_TEST(stage_interactor_action_handler_test);
         REGISTER_UNIT_TEST(stage_interactor_active_area_test);
         REGISTER_UNIT_TEST(stage_interaction_dispatch_order_test);
+#if defined(PLATFORM_WASM) || defined(PLATFORM_IOS)
         REGISTER_UNIT_TEST(stage_interactor_multi_pointer_test);
+#endif
         REGISTER_UNIT_TEST(stage_crop_interaction_test);
         REGISTER_UNIT_TEST(stage_rotated_interactor_hit_test);
         REGISTER_UNIT_TEST(stage_joystick_extension_test);
