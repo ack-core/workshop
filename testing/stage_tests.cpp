@@ -126,6 +126,50 @@ namespace test {
         return true;
     }
 
+    bool stage_anchor_follows_resize_test(const API &api) {
+        using HA = ui::HorizontalAnchor;
+        using VA = ui::VerticalAnchor;
+        const math::vector2f size = {4.0f, 2.0f};
+
+        ui::Img9SlicePtr slice = api.stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {10.0f, 20.0f}, .size = {40.0f, 30.0f}, .texture = "stage_tests/stage_texture"});
+        ui::CropPtr crop = api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {100.0f, 20.0f}, .size = {40.0f, 30.0f}});
+        ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {200.0f, 20.0f}, .texture = "stage_tests/stage_texture"});
+        ui::TextBlockPtr sliceCenter = api.stage->addTextBlock(std::nullopt, slice, {.anchorH = HA::CENTER, .anchorV = VA::MIDDLE, .size = size});
+        ui::TextBlockPtr sliceRB = api.stage->addTextBlock(std::nullopt, slice, {.anchorH = HA::RIGHT, .anchorV = VA::BOTTOM, .anchorOffset = {1.0f, 2.0f}, .size = size});
+        ui::TextBlockPtr sliceLT = api.stage->addTextBlock(std::nullopt, slice, {.anchorOffset = {3.0f, 4.0f}, .size = size});
+        ui::TextBlockPtr sibling = api.stage->addTextBlock(std::nullopt, nullptr, {.anchorTarget = slice, .anchorH = HA::RIGHTSIDE, .anchorV = VA::BOTTOMSIDE, .anchorOffset = {1.0f, 2.0f}, .size = size});
+        ui::TextBlockPtr cropRB = api.stage->addTextBlock(std::nullopt, crop, {.anchorH = HA::RIGHT, .anchorV = VA::BOTTOM, .size = size});
+        ui::TextBlockPtr grandchild = api.stage->addTextBlock(std::nullopt, cropRB, {.anchorOffset = {1.0f, 1.0f}, .size = size});
+        ui::TextBlockPtr imageCenter = api.stage->addTextBlock(std::nullopt, image, {.anchorH = HA::CENTER, .anchorV = VA::MIDDLE, .size = size});
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ_F(sliceRB->getPosition().x, 45.0f);         // right before resize
+        EXPECT_EQ_F(sliceRB->getPosition().y, 46.0f);         // bottom before resize
+        EXPECT_EQ_F(sibling->getPosition().x, 51.0f);         // right side before resize
+        EXPECT_EQ_F(sibling->getPosition().y, 52.0f);         // bottom side before resize
+
+        slice->setSize({60.0f, 50.0f});
+        crop->setSize({60.0f, 50.0f});
+        image->setSize({32.0f, 32.0f});
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ_F(sliceCenter->getPosition().x, 38.0f);     // center of resized 9-slice
+        EXPECT_EQ_F(sliceCenter->getPosition().y, 44.0f);     // middle of resized 9-slice
+        EXPECT_EQ_F(sliceRB->getPosition().x, 65.0f);         // right of resized 9-slice
+        EXPECT_EQ_F(sliceRB->getPosition().y, 66.0f);         // bottom of resized 9-slice
+        EXPECT_EQ_F(sliceLT->getPosition().x, 13.0f);         // left is unchanged
+        EXPECT_EQ_F(sliceLT->getPosition().y, 24.0f);         // top is unchanged
+        EXPECT_EQ_F(sibling->getPosition().x, 71.0f);         // follows target right edge
+        EXPECT_EQ_F(sibling->getPosition().y, 72.0f);         // follows target bottom edge
+        EXPECT_EQ_F(cropRB->getPosition().x, 156.0f);         // right of resized crop
+        EXPECT_EQ_F(cropRB->getPosition().y, 68.0f);          // bottom of resized crop
+        EXPECT_EQ_F(grandchild->getPosition().x, 157.0f);     // follows moved parent
+        EXPECT_EQ_F(grandchild->getPosition().y, 69.0f);      // follows moved parent
+        EXPECT_EQ_F(imageCenter->getPosition().x, 214.0f);    // center of resized image
+        EXPECT_EQ_F(imageCenter->getPosition().y, 35.0f);     // middle of resized image
+        return true;
+    }
+
     bool stage_clear_test(const API &api) {
         {
             ui::PivotPtr pivot = api.stage->addPivot("stage_clear_pivot", nullptr, {});
@@ -1083,6 +1127,7 @@ namespace test {
         REGISTER_UNIT_TEST(stage_named_element_test);
         REGISTER_UNIT_TEST(stage_child_lifetime_test);
         REGISTER_UNIT_TEST(stage_anchor_test);
+        REGISTER_UNIT_TEST(stage_anchor_follows_resize_test);
         REGISTER_UNIT_TEST(stage_clear_test);
         REGISTER_UNIT_TEST(stage_interactor_action_handler_test);
         REGISTER_UNIT_TEST(stage_interactor_active_area_test);
