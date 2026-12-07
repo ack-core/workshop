@@ -583,6 +583,106 @@ namespace test {
 }
 
 namespace test {
+    class resource_provider_all_types_statistics_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<resource_provider_all_types_statistics_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            _provider = resource::ResourceProvider::instance(api.platform, api.rendering);
+            _snapshot();
+            _load(0);
+        }
+        bool testResult(const API &api) override {
+            EXPECT_EQ(_stats.size(), 20);
+            EXPECT_TRUE(_all(_stats[0], 0));
+            EXPECT_EQ(_stats[0].prefabsCount, 0);
+            EXPECT_EQ(_stats[0].queuedCallsCount, 0);
+            EXPECT_EQ(_stats[1].texturesCount, 1);
+            EXPECT_EQ(_stats[2].cubeTexturesCount, 1);
+            EXPECT_EQ(_stats[3].meshesCount, 1);
+            EXPECT_EQ(_stats[4].groundsCount, 1);
+            EXPECT_EQ(_stats[5].emittersCount, 1);
+            EXPECT_EQ(_stats[6].descriptionsCount, 1);
+            EXPECT_TRUE(_all(_stats[6], 1));
+            EXPECT_TRUE(_all(_stats[12], 1));
+            EXPECT_TRUE(_all(_stats[18], 1));
+            EXPECT_EQ(_stats[19].prefabsCount, 2);
+            EXPECT_EQ(_stats[19].queuedCallsCount, 3);
+            _provider->update(0.0f);
+            EXPECT_EQ(_provider->getStatistics().queuedCallsCount, 0);
+            EXPECT_EQ(_completed, 4);
+            return true;
+        }
+
+    private:
+        static constexpr const char *TEXTURE = "resource_provider_tests/resource_provider_texture_loading_test";
+        static constexpr const char *CUBE = "resource_provider_tests/resource_provider_cube_texture_loading_test";
+        static constexpr const char *MESH = "resource_provider_tests/resource_provider_voxel_mesh_loading_test";
+        static constexpr const char *GROUND = "resource_provider_tests/resource_provider_ground_loading_test";
+        static constexpr const char *EMITTER = "resource_provider_tests/resource_provider_emitter_loading_test";
+        static constexpr const char *DESCRIPTION = "resource_provider_tests/resource_provider_description_loading_test";
+
+        using Texture = foundation::RenderTexturePtr;
+        using Frames = std::vector<foundation::RenderDataPtr>;
+
+        static bool _all(const resource::ResourceProvider::StatInfo &s, std::size_t v) {
+            return s.texturesCount == v && s.cubeTexturesCount == v && s.meshesCount == v && s.groundsCount == v && s.emittersCount == v && s.descriptionsCount == v;
+        }
+        void _snapshot() {
+            _provider->update(0.0f);
+            _stats.emplace_back(_provider->getStatistics());
+        }
+        void _load(std::size_t step) {
+            if (step == 18) {
+                return _queue();
+            }
+            if (step == 12) {
+                _provider->removeTexture(TEXTURE);
+                _provider->removeCubeTexture(CUBE);
+                _provider->removeMesh(MESH);
+                _provider->removeGround(GROUND);
+                _provider->removeEmitter(EMITTER);
+                _provider->removeDescription(DESCRIPTION);
+            }
+            const auto next = [this, step] {
+                _snapshot();
+                _load(step + 1);
+            };
+            switch (step % 6) {
+                case 0: _provider->getOrLoadTexture(TEXTURE, [next](const Texture &) { next(); }); break;
+                case 1: _provider->getOrLoadCubeTexture(CUBE, [next](const Texture &) { next(); }); break;
+                case 2: _provider->getOrLoadVoxelMesh(MESH, [next](const Frames &, const util::Description &) { next(); }); break;
+                case 3: _provider->getOrLoadGround(GROUND, [next](const foundation::RenderDataPtr &, const Texture &, const resource::GroundMapDescription &) { next(); }); break;
+                case 4: _provider->getOrLoadEmitter(EMITTER, [next](const util::Description &, const Texture &, const Texture &) { next(); }); break;
+                case 5: _provider->getOrLoadDescription(DESCRIPTION, [next](const util::Description &) { next(); }); break;
+            }
+        }
+        void _queue() {
+            std::vector<std::uint8_t> data = {'P', 'R', 'E', 'F', 'A', 'B', 'S', '!', 2, 0, 0, 0};
+            for (const std::string str : {"prefabs/first", "i : integer = 1", "prefabs/second", "i : integer = 2"}) {
+                const std::uint32_t size = std::uint32_t(str.length() + 5);
+                data.insert(data.end(), reinterpret_cast<const std::uint8_t *>(&size), reinterpret_cast<const std::uint8_t *>(&size) + 4);
+                data.insert(data.end(), str.begin(), str.end());
+                data.push_back(0);
+            }
+            _provider->setPrefabsData(data.data(), data.size());
+            _provider->removeTexture(TEXTURE);
+            _provider->getOrLoadTexture(TEXTURE, [this](const Texture &) { _completed++; });
+            _provider->getOrLoadCubeTexture(CUBE, [this](const Texture &) { _completed++; });
+            _provider->getOrLoadVoxelMesh(MESH, [this](const Frames &, const util::Description &) { _completed++; });
+            _provider->getOrLoadDescription(DESCRIPTION, [this](const util::Description &) { _completed++; });
+            _snapshot();
+        }
+
+        resource::ResourceProviderPtr _provider;
+        std::vector<resource::ResourceProvider::StatInfo> _stats;
+        std::size_t _completed = 0;
+    };
+}
+
+namespace test {
     bool resource_provider_prefabs_test(const API &api) {
         const resource::ResourceProviderPtr provider = resource::ResourceProvider::instance(api.platform, api.rendering);
         api.platform->setSuppressOutput(false, true);
@@ -663,5 +763,6 @@ namespace test {
         REGISTER_STEP_TEST(resource_provider_statistics_test);
         REGISTER_STEP_TEST(resource_provider_mixed_requests_queue_test);
         REGISTER_STEP_TEST(resource_provider_missing_texture_test);
+        REGISTER_STEP_TEST(resource_provider_all_types_statistics_test);
     }
 }
