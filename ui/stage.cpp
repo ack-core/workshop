@@ -290,7 +290,7 @@ namespace ui {
                 }
             }
 
-            if (isInArea && action == ui::Action::PRESS) {
+            if (isInArea && action == ui::Action::PRESS && _pointerId == foundation::INVALID_POINTER_ID) {
                 _pointerId = id;
                 _currentAction = action;
 
@@ -299,7 +299,7 @@ namespace ui {
                     return true;
                 }
             }
-            if (action == ui::Action::MOVE && _pointerId != foundation::INVALID_POINTER_ID) {
+            if (action == ui::Action::MOVE && _pointerId == id) {
                 _currentAction = action;
                 
                 if (_actionHandler && _locked == false) {
@@ -307,7 +307,7 @@ namespace ui {
                     return true;
                 }
             }
-            if (action == ui::Action::RELEASE && _pointerId != foundation::INVALID_POINTER_ID) {
+            if (action == ui::Action::RELEASE && _pointerId == id) {
                 _pointerId = foundation::INVALID_POINTER_ID;
                 _currentAction = action;
 
