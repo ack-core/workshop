@@ -728,6 +728,183 @@ namespace test {
 }
 
 namespace test {
+    class stage_crop_elements_rendering_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_crop_elements_rendering_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            // Fullscreen quad sampling red texture
+            //
+            const char *shaderSrc = R"(
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_uv = vertex_uv;
+                    output_position = float4(vertex_position, 0.1, 1.0);
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, input_uv);
+                }
+            )";
+            const float vertexes[] = {
+                -1.0f, 1.0f, 0.0f, 0.0f,
+                1.0f, 1.0f, 1.0f, 0.0f,
+                -1.0f, -1.0f, 0.0f, 1.0f,
+                1.0f, -1.0f, 1.0f, 1.0f,
+            };
+            const std::uint32_t indexes[] = { 0, 1, 2, 2, 1, 3 };
+            const math::color RED_FONT = {1.0f, 0.0f, 0.0f, 1.0f};
+
+            _crops.push_back(api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .size = {20.0f, 16.0f}}));
+            _crops.push_back(api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {56.0f, 8.0f}, .size = {20.0f, 16.0f}}));
+            _crops.push_back(api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {8.0f, 56.0f}, .size = {16.0f, 16.0f}}));
+            _crops.push_back(api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {56.0f, 56.0f}, .size = {16.0f, 16.0f}}));
+            _image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {104.0f, 8.0f}, .texture = RED});
+            _slice = api.stage->addImg9Slice(std::nullopt, _crops[2], {.size = {32.0f, 32.0f}, .texture = RED, .sliceArgs = {8.0f, 8.0f, 8.0f}});
+            _custom = api.stage->addImgCustom(std::nullopt, _crops[3], {.texture = RED, .layout = LAYOUT, .shaderSource = shaderSrc});
+            _custom->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 4, indexes, 6);
+
+            api.fontAtlasProvider->prepareFontAtlas("Wide", FONT_SIZE, 0, [this, stage = api.stage, RED_FONT]() {
+                _line = stage->addTextLine(std::nullopt, _crops[0], {.fontSize = FONT_SIZE, .fontColor = RED_FONT});
+                _block = stage->addTextBlock(std::nullopt, _crops[1], {.size = {64.0f, 48.0f}, .fontSize = FONT_SIZE, .fontColor = RED_FONT});
+                _line->setText("Wide");
+                _block->setText("Wide");
+            });
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const float s = api.platform->getScreenScale();
+            const float tolerance = 2.0f / s;
+            const std::uint8_t *bg = frame + (foundation::TESTING_RENDER_WIDTH * foundation::TESTING_RENDER_HEIGHT - 1) * 4;
+            const std::uint8_t RED_COLOR[] = {255, 0, 0};
+
+            auto is = [&](float x, float y, const std::uint8_t *color) {
+                const std::uint8_t *p = frame + (std::size_t(y * s) * foundation::TESTING_RENDER_WIDTH + std::size_t(x * s)) * 4;
+                return std::abs(p[0] - color[0]) <= 16 && std::abs(p[1] - color[1]) <= 16 && std::abs(p[2] - color[2]) <= 16;
+            };
+            auto redBox = [&](float x0, float y0, float x1, float y1) {
+                math::vector4f result = {x1, y1, x0, y0};
+                for (std::size_t y = std::size_t(y0 * s); y < std::size_t(y1 * s); y++) {
+                    for (std::size_t x = std::size_t(x0 * s); x < std::size_t(x1 * s); x++) {
+                        const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                        if (p[0] > 128 && p[1] < 64 && p[2] < 64) {
+                            result = {std::min(result.x, x / s), std::min(result.y, y / s), std::max(result.z, (x + 1) / s), std::max(result.w, (y + 1) / s)};
+                        }
+                    }
+                }
+                return result;
+            };
+
+            const math::vector4f line = redBox(4.0f, 4.0f, 52.0f, 48.0f);
+            const math::vector4f block = redBox(52.0f, 4.0f, 100.0f, 48.0f);
+
+            EXPECT_LT(line.x, line.z);                                  // text line is drawn
+            EXPECT_LT(std::fabs(line.z - 28.0f), tolerance);            // text line: cut on the right
+            EXPECT_LT(std::fabs(line.w - 24.0f), tolerance);            // text line: cut on the bottom
+
+            EXPECT_LT(block.x, block.z);                                // text block is drawn
+            EXPECT_LT(std::fabs(block.z - 76.0f), tolerance);           // text block: cut on the right
+            EXPECT_LT(std::fabs(block.w - 24.0f), tolerance);           // text block: cut on the bottom
+
+            EXPECT_TRUE(is(16.0f, 64.0f, RED_COLOR));                   // 9-slice: inside
+            EXPECT_TRUE(is(28.0f, 64.0f, bg));                          // 9-slice: cut on the right
+            EXPECT_TRUE(is(16.0f, 76.0f, bg));                          // 9-slice: cut on the bottom
+
+            EXPECT_TRUE(is(64.0f, 64.0f, RED_COLOR));                   // custom: inside
+            EXPECT_TRUE(is(76.0f, 64.0f, bg));                          // custom: cut on the right
+            EXPECT_TRUE(is(64.0f, 76.0f, bg));                          // custom: cut on the bottom
+            EXPECT_TRUE(is(140.0f, 140.0f, bg));                        // custom: fullscreen quad cut far away
+
+            EXPECT_TRUE(is(128.0f, 32.0f, RED_COLOR));                  // image after crops isn't cut
+            return true;
+        }
+
+    private:
+        static constexpr const char *RED = "stage_tests/stage_image_rendering_test_red";
+        static constexpr std::uint8_t FONT_SIZE = 24;
+        const foundation::InputLayout LAYOUT = foundation::InputLayout {
+            .attributes = {
+                {"position", foundation::InputAttributeFormat::FLOAT2},
+                {"uv", foundation::InputAttributeFormat::FLOAT2},
+            }
+        };
+
+        std::vector<ui::CropPtr> _crops;
+        ui::ImagePtr _image;
+        ui::Img9SlicePtr _slice;
+        std::shared_ptr<ui::StageInterface::ImgCustom> _custom;
+        ui::TextLinePtr _line;
+        ui::TextBlockPtr _block;
+    };
+}
+
+namespace test {
+    class stage_crop_runtime_rendering_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_crop_runtime_rendering_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            _widened = api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .size = {8.0f, 8.0f}});
+            _narrowed = api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {56.0f, 8.0f}, .size = {24.0f, 24.0f}});
+            _outer = api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {104.0f, 8.0f}, .size = {16.0f, 16.0f}});
+            _outside = api.stage->addCrop(std::nullopt, _outer, {.anchorOffset = {24.0f, 0.0f}, .size = {16.0f, 16.0f}});
+            _pivot = api.stage->addPivot(std::nullopt, nullptr, {});
+            _pivot->setScreenPosition({8.0f, 56.0f});
+            _moved = api.stage->addCrop(std::nullopt, _pivot, {.size = {16.0f, 16.0f}});
+
+            for (const ui::CropPtr &crop : {_widened, _narrowed, _outside, _moved}) {
+                _images.push_back(api.stage->addImage(std::nullopt, crop, {.texture = RED}));
+            }
+        }
+        void updateAndDraw(const API &api) override {
+            _widened->setSize({24.0f, 24.0f});
+            _narrowed->setSize({8.0f, 8.0f});
+            _pivot->setScreenPosition({56.0f, 56.0f});
+            api.scene->updateAndDraw(0.0f);
+            api.stage->updateAndDraw(0.0f);
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const float s = api.platform->getScreenScale();
+            const std::uint8_t *bg = frame + (foundation::TESTING_RENDER_WIDTH * foundation::TESTING_RENDER_HEIGHT - 1) * 4;
+            const std::uint8_t RED_COLOR[] = {255, 0, 0};
+
+            auto is = [&](float x, float y, const std::uint8_t *color) {
+                const std::uint8_t *p = frame + (std::size_t(y * s) * foundation::TESTING_RENDER_WIDTH + std::size_t(x * s)) * 4;
+                return std::abs(p[0] - color[0]) <= 16 && std::abs(p[1] - color[1]) <= 16 && std::abs(p[2] - color[2]) <= 16;
+            };
+
+            EXPECT_TRUE(is(28.0f, 28.0f, RED_COLOR));       // widened crop: grown part is drawn
+            EXPECT_TRUE(is(36.0f, 20.0f, bg));              // widened crop: cut on the right
+            EXPECT_TRUE(is(20.0f, 36.0f, bg));              // widened crop: cut on the bottom
+
+            EXPECT_TRUE(is(60.0f, 12.0f, RED_COLOR));       // narrowed crop: inside
+            EXPECT_TRUE(is(72.0f, 12.0f, bg));              // narrowed crop: cut on the right
+            EXPECT_TRUE(is(60.0f, 24.0f, bg));              // narrowed crop: cut on the bottom
+
+            EXPECT_TRUE(is(136.0f, 16.0f, bg));             // crop outside of parent crop: nothing drawn
+
+            EXPECT_TRUE(is(64.0f, 64.0f, RED_COLOR));       // crop moved by pivot: inside
+            EXPECT_TRUE(is(76.0f, 64.0f, bg));              // crop moved by pivot: cut on the right
+            EXPECT_TRUE(is(64.0f, 76.0f, bg));              // crop moved by pivot: cut on the bottom
+            EXPECT_TRUE(is(16.0f, 64.0f, bg));              // crop moved by pivot: old position is empty
+            return true;
+        }
+
+    private:
+        static constexpr const char *RED = "stage_tests/stage_image_rendering_test_red";
+
+        ui::CropPtr _widened, _narrowed, _outer, _outside, _moved;
+        ui::PivotPtr _pivot;
+        std::vector<ui::ImagePtr> _images;
+    };
+}
+
+namespace test {
     class stage_texture_path_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1226,6 +1403,8 @@ namespace test {
         REGISTER_STEP_TEST(stage_text_line_size_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_image_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_crop_rendering_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_crop_elements_rendering_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_crop_runtime_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_texture_path_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_draw_order_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_joystick_thumb_rendering_test);
