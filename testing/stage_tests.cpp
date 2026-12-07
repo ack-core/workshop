@@ -3,11 +3,11 @@
 #include "ui/extensions.h"
 
 namespace {
-    math::vector2f stage_send_pointer(const test::API &api, foundation::PlatformPointerEventArgs::EventType type, float x, float y) {
+    math::vector2f stage_send_pointer(const test::API &api, foundation::PlatformPointerEventArgs::EventType type, float x, float y, std::size_t id = 0) {
         const float scale = api.platform->getScreenScale();
         foundation::PlatformPointerEventArgs args {};
         args.type = type;
-        args.pointerID = 0;
+        args.pointerID = id;
         args.coordinateX = std::floor(x * scale + 0.5f);
         args.coordinateY = std::floor(y * scale + 0.5f);
         api.platform->sendPointerEvent(args);
@@ -317,6 +317,53 @@ namespace test {
         EXPECT_EQ(tap(), "P");      // locked child passes to parent
         parent->setLocked(true);
         EXPECT_EQ(tap(), "L");      // passive image without handler is skipped
+        return true;
+    }
+
+    bool stage_interactor_multi_pointer_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        std::string callsA, callsB;
+
+        const auto addImage = [&](float x, std::string &calls) {
+            ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {x, 20.0f}, .texture = "stage_tests/stage_texture"});
+            image->setSize({16.0f, 16.0f});
+            image->setActionHandler([&calls](ui::Action action, float x, float y) {
+                calls += action == ui::Action::PRESS ? "P" : action == ui::Action::MOVE ? "M" : "R";
+            });
+            return image;
+        };
+        ui::ImagePtr a = addImage(10.0f, callsA);
+        ui::ImagePtr b = addImage(40.0f, callsB);
+        api.stage->updateAndDraw(0.0f);
+
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f, 0);
+        stage_send_pointer(api, EventType::START, 48.0f, 28.0f, 1);
+        EXPECT_EQ(callsA, "P");         // pressed by pointer 0 only
+        EXPECT_EQ(callsB, "P");         // pressed by pointer 1 only
+
+        stage_send_pointer(api, EventType::MOVE, 2.0f, 3.0f, 1);
+        stage_send_pointer(api, EventType::FINISH, 4.0f, 5.0f, 1);
+        EXPECT_EQ(callsA, "P");         // pointer 1 move/release don't reach image held by pointer 0
+        EXPECT_EQ(callsB, "PMR");       // pointer 1 move/release reach its image
+
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f, 1);
+        stage_send_pointer(api, EventType::MOVE, 19.0f, 29.0f, 1);
+        stage_send_pointer(api, EventType::FINISH, 19.0f, 29.0f, 1);
+        EXPECT_EQ(callsA, "P");         // held image isn't taken by another pointer
+
+        stage_send_pointer(api, EventType::MOVE, 2.0f, 3.0f, 0);
+        stage_send_pointer(api, EventType::FINISH, 2.0f, 3.0f, 0);
+        EXPECT_EQ(callsA, "PMR");       // pointer 0 move and release outside reach its image
+
+        callsA.clear();
+        callsB.clear();
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f, 1);
+        stage_send_pointer(api, EventType::FINISH, 18.0f, 28.0f, 1);
+        stage_send_pointer(api, EventType::START, 48.0f, 28.0f, 0);
+        stage_send_pointer(api, EventType::FINISH, 48.0f, 28.0f, 0);
+        EXPECT_EQ(callsA, "PR");        // new press by pointer 1 after releases
+        EXPECT_EQ(callsB, "PR");        // new press by pointer 0 after releases
         return true;
     }
 
@@ -1167,6 +1214,7 @@ namespace test {
         REGISTER_UNIT_TEST(stage_interactor_action_handler_test);
         REGISTER_UNIT_TEST(stage_interactor_active_area_test);
         REGISTER_UNIT_TEST(stage_interaction_dispatch_order_test);
+        REGISTER_UNIT_TEST(stage_interactor_multi_pointer_test);
         REGISTER_UNIT_TEST(stage_crop_interaction_test);
         REGISTER_UNIT_TEST(stage_rotated_interactor_hit_test);
         REGISTER_UNIT_TEST(stage_joystick_extension_test);
