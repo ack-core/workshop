@@ -1082,6 +1082,145 @@ namespace test {
 }
 
 namespace test {
+    static auto scene_add_quad(const API &api, bool renderToGBuffer, const math::vector3f &min, const math::vector3f &max, const math::vector4f &color) -> core::SceneInterface::CustomMeshPtr {
+        const char *shaderSrc = renderToGBuffer ? R"(
+            const {
+                color : float4
+            }
+            vssrc {
+                output_position = _transform(float4(vertex_position.xyz, 1.0), frame_plmVPMatrix);
+            }
+            fssrc {
+                output_color[0] = float4(0.5, 0.5, 1.0, const_color.a);
+            }
+        )" : R"(
+            const {
+                color : float4
+            }
+            vssrc {
+                output_position = _transform(float4(vertex_position.xyz, 1.0), frame_plmVPMatrix);
+            }
+            fssrc {
+                output_color[0] = const_color;
+            }
+        )";
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .attributes = {
+                {"position", foundation::InputAttributeFormat::FLOAT3},
+            }
+        };
+        const float vertexes[] = {
+            min.x, min.y, min.z,
+            max.x, min.y, max.z,
+            min.x, max.y, min.z,
+            max.x, max.y, max.z,
+        };
+        core::SceneInterface::CustomMeshPtr result = api.scene->addCustomMesh(layout, shaderSrc, renderToGBuffer);
+        result->setGeometry(foundation::RenderTopology::TRIANGLESTRIP, vertexes, 4);
+        result->setShaderConstants(&color);
+        return result;
+    }
+
+    static auto scene_frame_pixel(const API &api, const std::uint8_t *frame, const math::vector3f &position) -> const std::uint8_t * {
+        const math::vector2f p = api.scene->getScreenCoordinates(position);
+        const std::size_t x = std::size_t(p.x * float(foundation::TESTING_RENDER_WIDTH) / api.platform->getScreenWidth());
+        const std::size_t y = std::size_t(p.y * float(foundation::TESTING_RENDER_HEIGHT) / api.platform->getScreenHeight());
+        return frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+    }
+
+    static bool scene_pixel_is(const std::uint8_t *p, int r, int g, int b) {
+        return std::abs(p[0] - r) <= 8 && std::abs(p[1] - g) <= 8 && std::abs(p[2] - b) <= 8;
+    }
+
+    static bool scene_pixel_is(const std::uint8_t *p, const std::uint8_t *other) {
+        return scene_pixel_is(p, other[0], other[1], other[2]);
+    }
+
+    class scene_custom_mesh_depth_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_custom_mesh_depth_test>();
+        }
+        void init(const API &api) override {
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const Voxel voxels[] = {
+                {2, 2, 0, 40, 0x3f, 1, 1, 1, 0},
+                {2, -2, 0, 40, 0x3f, 1, 1, 1, 0},
+            };
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _voxels = api.scene->addVoxelMesh({api.rendering->createData(layouts::VTXMVOX, voxels, 2)}, {});
+            _meshes.push_back(scene_add_quad(api, true, {-3.0f, 1.0f, 0.0f}, {-1.0f, 3.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
+            _meshes.push_back(scene_add_quad(api, true, {-3.0f, -3.0f, 0.0f}, {-1.0f, -1.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
+            _meshes.push_back(scene_add_quad(api, true, {-1.0f, -0.8f, -0.5f}, {1.0f, 0.8f, 0.5f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
+            _meshes.push_back(scene_add_quad(api, true, {-1.5f, -0.5f, 0.75f}, {1.5f, 0.5f, -0.75f}, {0.0f, 0.0f, 0.0f, 40.0f / 255.0f}));
+            _meshes.push_back(scene_add_quad(api, false, {-2.0f, 1.5f, -1.0f}, {2.0f, 2.5f, -1.0f}, {0.0f, 1.0f, 0.0f, 1.0f}));
+            _meshes.push_back(scene_add_quad(api, false, {-3.5f, -3.0f, 1.0f}, {3.5f, -1.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f}));
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t *meshOnly = scene_frame_pixel(api, frame, {-2.7f, 2.7f, 0.0f});
+            const std::uint8_t *voxelOnly = scene_frame_pixel(api, frame, {2.3f, 2.3f, 0.5f});
+            const std::uint8_t *slantedOnly = scene_frame_pixel(api, frame, {0.0f, 0.7f, 0.0f});
+            const std::uint8_t *otherSlantedOnly = scene_frame_pixel(api, frame, {-1.3f, 0.0f, 0.65f});
+
+            EXPECT_FALSE(scene_pixel_is(meshOnly, 0, 255, 0));
+            EXPECT_FALSE(scene_pixel_is(voxelOnly, 0, 255, 0));
+            EXPECT_FALSE(scene_pixel_is(slantedOnly, otherSlantedOnly));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {0.0f, 2.0f, -1.0f}), 0, 255, 0));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {-1.5f, 2.0f, 0.0f}), meshOnly));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {1.6f, 2.0f, 0.5f}), voxelOnly));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {-2.0f, -2.0f, 0.0f}), 255, 0, 0));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {2.0f, -2.0f, 0.5f}), 255, 0, 0));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {0.5f, 0.0f, 0.25f}), slantedOnly));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {-0.5f, 0.0f, 0.25f}), otherSlantedOnly));
+            return true;
+        }
+
+    private:
+        core::SceneInterface::VoxelMeshPtr _voxels;
+        std::vector<core::SceneInterface::CustomMeshPtr> _meshes;
+    };
+
+    class scene_custom_mesh_blending_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_custom_mesh_blending_test>();
+        }
+        ~scene_custom_mesh_blending_test() override {
+            _scene->setEnvironment({0.3f, 0.3f, 0.3f, 1.0f}, {0.5f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {9000.0f, 10000.0f});
+        }
+        void init(const API &api) override {
+            _scene = api.scene;
+            _scene->setEnvironment({0.3f, 0.3f, 0.3f, 1.0f}, {0.5f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 1.0f}, {9000.0f, 10000.0f});
+            _scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _meshes.push_back(scene_add_quad(api, true, {-3.0f, -1.0f, 0.0f}, {-1.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
+            _meshes.push_back(scene_add_quad(api, false, {-2.0f, -0.5f, 0.5f}, {0.0f, 0.5f, 0.5f}, {1.0f, 0.0f, 0.0f, 0.5f}));
+            _meshes.push_back(scene_add_quad(api, false, {0.5f, -0.5f, 0.5f}, {2.5f, 0.5f, 0.5f}, {1.0f, 0.0f, 0.0f, 0.5f}));
+            _meshes.push_back(scene_add_quad(api, false, {1.5f, -0.5f, 1.0f}, {3.5f, 0.5f, 1.0f}, {0.0f, 1.0f, 0.0f, 0.5f}));
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t *meshOnly = scene_frame_pixel(api, frame, {-2.7f, 0.8f, 0.0f});
+
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {0.0f, 2.0f, 0.0f}), 0, 0, 255));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {-1.5f, 0.0f, 0.5f}), (255 + meshOnly[0]) / 2, meshOnly[1] / 2, meshOnly[2] / 2));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {-0.3f, 0.0f, 0.5f}), 128, 0, 128));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {1.0f, 0.0f, 0.5f}), 128, 0, 128));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {3.2f, 0.0f, 1.0f}), 0, 128, 128));
+            EXPECT_TRUE(scene_pixel_is(scene_frame_pixel(api, frame, {2.0f, 0.0f, 0.5f}), 64, 128, 64));
+            return true;
+        }
+
+    private:
+        core::SceneInterfacePtr _scene;
+        std::vector<core::SceneInterface::CustomMeshPtr> _meshes;
+    };
+}
+
+namespace test {
     void registerSceneTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(scene_statistics_test);
         REGISTER_UNIT_TEST(scene_render_objects_statistics_test);
@@ -1089,6 +1228,8 @@ namespace test {
         REGISTER_UNIT_TEST(scene_screen_world_projection_test);
         REGISTER_UNIT_TEST(scene_camera_shift_test);
         REGISTER_UNIT_TEST(scene_voxel_mesh_frames_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_depth_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_blending_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_line_square_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_custom_mesh_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_custom_mesh_test);
