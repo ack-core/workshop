@@ -827,9 +827,9 @@ namespace test {
         }
         void init(const API &api) override {
             const std::uint8_t cells[] = {
-                1, 1, 0, 0,   255, 255, 0, 0,   1, 1, 0, 0,
-                255, 255, 0, 0,   1, 2, 0, 0,   255, 255, 0, 0,
-                1, 1, 0, 0,   255, 255, 0, 0,   1, 2, 0, 0,
+                1, 1, 0, 0,   255, 255, 0, 0,   1, 1, 1, 0,
+                255, 255, 0, 0,   1, 2, 1, 0,   255, 255, 0, 0,
+                1, 1, 2, 0,   255, 255, 0, 0,   1, 2, 2, 0,
             };
             const std::uint8_t indexes[] = {
                 10, 0,
@@ -838,7 +838,7 @@ namespace test {
             ByteDataPtr map = std::make_unique<std::uint8_t[]>(sizeof(cells));
             std::memcpy(map.get(), cells, sizeof(cells));
             const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::R8UN, 2, 2, {indexes});
-            const util::Description desc = util::Description::parse("textureRowSize : integer = 2\nvoffset : number = 1.5");
+            const util::Description desc = util::Description::parse("textureRowSize : integer = 2\nvoffset : number[3] = 0.0 1.0 2.0");
 
             api.scene->setCameraLookAt({4.0f, 6.0f, 10.0f}, {1.0f, 0.0f, 1.0f});
             _positioned = api.scene->addVegetation(map, {3, 3, 1}, desc, texture);
