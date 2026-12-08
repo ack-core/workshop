@@ -279,6 +279,27 @@ namespace test {
         EXPECT_EQ(baker->getDescription().getString("angleGraphData", ""), "0 90 0");
         return true;
     }
+
+    bool emitter_baker_render_options_test(const API &api) {
+        // Description keeps orientation, blending and texture from parameters and keeps them if later parameters omit them
+        //
+        util::Description desc = makeEmitterDesc();
+        desc.setInteger("particleOrientation", 3);
+        desc.setBool("additiveBlend", true);
+        desc.setString("texture", "particles/spark");
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        baker->setParameters(desc);
+        EXPECT_EQ(baker->getDescription().getInteger("particleOrientation", 0), 3);
+        EXPECT_TRUE(baker->getDescription().getBool("additiveBlend", false));
+        EXPECT_EQ(baker->getDescription().getString("texture", ""), "particles/spark");
+
+        baker->setParameters(makeEmitterDesc());
+        baker->refresh();
+        EXPECT_EQ(baker->getDescription().getInteger("particleOrientation", 0), 3);
+        EXPECT_TRUE(baker->getDescription().getBool("additiveBlend", false));
+        EXPECT_EQ(baker->getDescription().getString("texture", ""), "particles/spark");
+        return true;
+    }
 }
 
 namespace test {
@@ -998,6 +1019,130 @@ namespace test {
     };
 }
 
+namespace {
+    // Looped emitter: particles fly from a point to the point 'offset' away during 1 second
+    //
+    core::EmitterBakerPtr makeFlyingFromPointBaker(const math::vector3f &offset, std::int64_t particles, float width, float height, float alpha) {
+        auto constantGraph = [](float value) {
+            return "0 " + std::to_string(value) + " 0";
+        };
+        util::Description desc;
+        desc.setInteger("emissionTimeMs", 1000);
+        desc.setInteger("particleLifeTimeMs", 1000);
+        desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+        desc.setInteger("particlesToEmit", particles);
+        desc.setBool("looped", true);
+        desc.setInteger("randomSeed", 1);
+        desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        desc.setVector3f("startShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+        desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        desc.setVector3f("endShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+        desc.setVector3f("endShapeOffset", offset);
+        desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
+        desc.setString("emissionGraphData", "0 1 0");
+        desc.setString("widthGraphData", constantGraph(width));
+        desc.setString("heightGraphData", constantGraph(height));
+        desc.setString("speedGraphData", constantGraph(offset.length()));
+        desc.setString("alphaGraphData", constantGraph(alpha));
+
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        baker->setParameters(desc);
+        baker->refresh();
+        return baker;
+    }
+}
+
+namespace test {
+    class emitter_baker_oriented_from_point_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<emitter_baker_oriented_from_point_test>();
+        }
+        void init(const API &api) override {
+            // Tall thin particles (0.2 x 1.0) fly 10 units along X, camera looks down -Z
+            // Upper row: CAMERA orientation, upright quads
+            // Lower row: AXIS orientation, quads stretched along the flight direction (horizontal)
+            // Right column: WORLD orientation, emitter turned by -90 degrees around X (normal faces camera) and -90 around Z (flies up):
+            // quads are turned with the emitter, stretched along its X (vertical)
+            //
+            const core::EmitterBakerPtr baker = makeFlyingFromPointBaker({10.0f, 0.0f, 0.0f}, 8, 0.2f, 1.0f, 1.0f);
+            const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
+            util::Description desc = baker->getDescription();
+
+            api.scene->setCameraLookAt({0.0f, 0.0f, 30.0f}, {0.0f, 0.0f, 0.0f});
+
+            for (std::size_t i = 0; i < 3; i++) {
+                desc.setInteger("particleOrientation", std::int64_t(i + 1));
+                _particles[i] = api.scene->addParticles(texture, baker->getMap(api.rendering), desc);
+                _particles[i]->setTimings(1.5f, 0.0f, {});
+            }
+
+            _particles[0]->setPosition({-8.0f, 3.0f, 0.0f});
+            _particles[1]->setPosition({-8.0f, -3.0f, 0.0f});
+            _particles[2]->setTransform((math::transform3f({1.0f, 0.0f, 0.0f}, -0.5f * MATH_PI) * math::transform3f({0.0f, 0.0f, 1.0f}, -0.5f * MATH_PI)).translated({6.0f, -5.0f, 0.0f}));
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        core::SceneInterface::ParticlesPtr _particles[3];
+    };
+}
+
+namespace test {
+    class emitter_baker_additive_blend_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<emitter_baker_additive_blend_test>();
+        }
+        void init(const API &api) override {
+            // Two dense columns of dark gray half-transparent particles overlapping each other
+            // Left one is mixed: not brighter than the texture, right one is additive: overlaps sum up above the texture brightness
+            //
+            const core::EmitterBakerPtr baker = makeFlyingFromPointBaker({0.0f, 10.0f, 0.0f}, 50, 0.5f, 0.5f, 0.5f);
+            const std::uint32_t gray = 0xff404040;
+            const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, { &gray });
+            util::Description desc = baker->getDescription();
+            desc.setInteger("particleOrientation", 1);
+
+            api.scene->setCameraLookAt({0.0f, 5.0f, 30.0f}, {0.0f, 5.0f, 0.0f});
+
+            for (std::size_t i = 0; i < 2; i++) {
+                desc.setBool("additiveBlend", i == 1);
+                _particles[i] = api.scene->addParticles(texture, baker->getMap(api.rendering), desc);
+                _particles[i]->setPosition({-4.0f + 8.0f * float(i), 0.0f, 0.0f});
+                _particles[i]->setTimings(1.5f, 0.0f, {});
+            }
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t *background = framePixel(api, frame, {0.0f, 5.0f, 0.0f});
+            const std::uint8_t *mixed = framePixel(api, frame, {-4.0f, 5.0f, 0.0f});
+            const std::uint8_t *additive = framePixel(api, frame, {4.0f, 5.0f, 0.0f});
+
+            EXPECT_TRUE(mixed[0] > background[0]);
+            EXPECT_TRUE(mixed[0] <= std::max(int(background[0]), 0x40) + 4);
+            EXPECT_TRUE(additive[0] > mixed[0] + 16);
+            return true;
+        }
+
+    private:
+        static auto framePixel(const API &api, const std::uint8_t *frame, const math::vector3f &position) -> const std::uint8_t * {
+            const math::vector2f p = api.scene->getScreenCoordinates(position);
+            const std::size_t x = std::size_t(p.x * float(foundation::TESTING_RENDER_WIDTH) / api.platform->getScreenWidth());
+            const std::size_t y = std::size_t(p.y * float(foundation::TESTING_RENDER_HEIGHT) / api.platform->getScreenHeight());
+            return frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+        }
+
+        core::SceneInterface::ParticlesPtr _particles[2];
+    };
+}
+
 // Screenshot tests are named by visual effect: emitter_baker_<motion>_from_<start shape>_test
 //
 namespace test {
@@ -1007,6 +1152,8 @@ namespace test {
         REGISTER_UNIT_TEST(emitter_baker_baking_time_test);
         REGISTER_UNIT_TEST(emitter_baker_graph_values_test);
         REGISTER_UNIT_TEST(emitter_baker_angle_graph_test);
+        REGISTER_UNIT_TEST(emitter_baker_render_options_test);
+        REGISTER_PIXEL_TEST("emitter_baker_tests", emitter_baker_additive_blend_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rising_from_square_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_expanding_from_disk_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_trailing_from_point_test);
@@ -1020,5 +1167,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_standing_on_cube_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rotated_from_point_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_long_lived_from_point_test);
+        REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_oriented_from_point_test);
     }
 }
