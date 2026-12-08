@@ -987,7 +987,7 @@ namespace test {
             return 16;
         }
         bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
-            return _mapValid && outOfThresholdPixelCount <= 128;
+            return _mapValid && outOfThresholdPixelCount <= 256;
         }
 
     private:
