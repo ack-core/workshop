@@ -841,6 +841,32 @@ namespace test {
         return true;
     }
 
+    bool math_ray_geometry_edge_cases_test(const API &api) {
+        const math::vector3f o = {0, 0, 0};
+        const math::vector3f x = {1, 0, 0};
+        EXPECT_EQ_F(math::distanceRayLine(o, x, {2, -3, 0}, {2, -1, 0}), 1.0f);
+        EXPECT_EQ_F(math::distanceRayLine(o, x, {1, -1, 3}, {3, 1, 3}), 3.0f);
+
+        EXPECT_TRUE(near2(math::nearestKoeffsRayRay(o, x, {-3, -2, 4}, {0, 1, 0}), -3.0f, 2.0f));
+        EXPECT_TRUE(near2(math::nearestKoeffsRayRay(o, x, {-3, 2, 4}, {0, 1, 0}), -3.0f, -2.0f));
+
+        const math::vector3f dA = math::vector3f(1, 2, 2) / 3.0f;
+        const math::vector3f dB = math::vector3f(2, -2, 1) / 3.0f;
+        const math::vector3f oB = {1, 5, -1};
+        const math::vector2f k = math::nearestKoeffsRayRay(o, dA, oB, dB);
+        EXPECT_TRUE(near2(k, 3.0f, 3.0f));
+        EXPECT_EQ_F((o + k.x * dA).distanceTo(oB + k.y * dB), 3.0f);
+
+        math::vector3f out;
+        EXPECT_FALSE(math::intersectRayPlane({0, 1, 0}, {0, 1, 0}, {5, 1, 3}, {0, 1, 0}, out));
+
+        const float h = std::sqrt(0.5f);
+        EXPECT_TRUE(math::intersectRayPlane({0, 0, 5}, x, {1, 1, 0}, {h, h, 0}, out));
+        EXPECT_TRUE(near3(out, 2.0f, 0.0f, 5.0f));
+
+        return true;
+    }
+
     bool math_quaternion_axis_rotation_test(const API &api) {
         const float h = std::sqrt(0.5f);
         const float hpi = MATH_PI * 0.5f;
@@ -1029,6 +1055,7 @@ namespace test {
         REGISTER_UNIT_TEST(math_bound3f_world_bounds_test);
         REGISTER_UNIT_TEST(math_bound3f_arbitrary_transform_bounds_test);
         REGISTER_UNIT_TEST(math_ray_geometry_test);
+        REGISTER_UNIT_TEST(math_ray_geometry_edge_cases_test);
         REGISTER_UNIT_TEST(math_quaternion_axis_rotation_test);
         REGISTER_UNIT_TEST(math_swizzle_atv4_test);
         REGISTER_UNIT_TEST(math_swizzle_self_assignment_test);
