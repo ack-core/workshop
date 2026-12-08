@@ -537,8 +537,9 @@ namespace test {
             return std::make_unique<rendering_atlas_texture_test>();
         }
         void init(const API &api) override {
-            // 4x2 texture: red, green, blue, white in the top row, black in the bottom row
+            // 4x2 texture: red, green, blue, white in the top row, yellow, cyan, magenta, gray in the bottom row
             // Atlas is the 'green, blue' top part, nested atlas is its right half (blue)
+            // Left quad shows the whole texture, right quad shows the atlas
             //
             const char *shaderSrc = R"(
                 fixed {
@@ -546,20 +547,21 @@ namespace test {
                     uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
                 }
                 const {
+                    centerHalfSize : float4
                     uvStartSize : float4
                 }
                 inout {
                     uv : float2
                 }
                 vssrc {
-                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                    output_position = float4(const_centerHalfSize.xy + fixed_quad[repeat_ID] * const_centerHalfSize.zw, 0.5, 1.0);
                     output_uv = const_uvStartSize.xy + fixed_uv[repeat_ID] * const_uvStartSize.zw;
                 }
                 fssrc {
                     output_color[0] = _tex2d(0, input_uv);
                 }
             )";
-            const std::uint32_t pixels[] = { 0xff0000ff, 0xff00ff00, 0xffff0000, 0xffffffff, 0xff000000, 0xff000000, 0xff000000, 0xff000000 };
+            const std::uint32_t pixels[] = { 0xff0000ff, 0xff00ff00, 0xffff0000, 0xffffffff, 0xff00ffff, 0xffffff00, 0xffff00ff, 0xff808080 };
             _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
             _texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 4, 2, { pixels });
             _atlas = api.rendering->createAtlasTexture(_texture, math::vector2f(0.25f, 0.0f), math::vector2f(0.5f, 0.5f));
@@ -567,10 +569,15 @@ namespace test {
         }
         void updateAndDraw(const API &api) override {
             api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
-                const math::vector4f uvStartSize = math::vector4f(_atlas->getUVStart(), _atlas->getUVSize());
+                const Constants left = { { -0.5f, 0.0f, 0.45f, 0.225f }, math::vector4f(_texture->getUVStart(), _texture->getUVSize()) };
+                const Constants right = { { 0.5f, 0.0f, 0.45f, 0.225f }, math::vector4f(_atlas->getUVStart(), _atlas->getUVSize()) };
+
                 rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _texture, foundation::SamplerType::NEAREST } });
+                rendering.applyShaderConstants(&left);
+                rendering.draw(1);
                 rendering.applyTextures({ { _atlas, foundation::SamplerType::NEAREST } });
-                rendering.applyShaderConstants(&uvStartSize);
+                rendering.applyShaderConstants(&right);
                 rendering.draw(1);
             });
         }
@@ -597,17 +604,30 @@ namespace test {
                 return p[0] == r && p[1] == g && p[2] == b && p[3] == 255;
             };
 
-            const std::size_t w = foundation::TESTING_RENDER_WIDTH;
-            const std::size_t h = foundation::TESTING_RENDER_HEIGHT;
-
-            EXPECT_TRUE(pixelIs(w / 4, h / 4, 0, 255, 0));          // atlas left texel: green
-            EXPECT_TRUE(pixelIs(w / 4, h * 3 / 4, 0, 255, 0));
-            EXPECT_TRUE(pixelIs(w * 3 / 4, h / 4, 0, 0, 255));      // atlas right texel: blue
-            EXPECT_TRUE(pixelIs(w * 3 / 4, h * 3 / 4, 0, 0, 255));
+            EXPECT_TRUE(pixelIs(41, 227, 255, 0, 0));       // texture top row: red, green, blue, white
+            EXPECT_TRUE(pixelIs(99, 227, 0, 255, 0));
+            EXPECT_TRUE(pixelIs(156, 227, 0, 0, 255));
+            EXPECT_TRUE(pixelIs(214, 227, 255, 255, 255));
+            EXPECT_TRUE(pixelIs(41, 284, 255, 255, 0));     // texture bottom row: yellow, cyan, magenta, gray
+            EXPECT_TRUE(pixelIs(99, 284, 0, 255, 255));
+            EXPECT_TRUE(pixelIs(156, 284, 255, 0, 255));
+            EXPECT_TRUE(pixelIs(214, 284, 128, 128, 128));
+            EXPECT_TRUE(pixelIs(326, 227, 0, 255, 0));      // atlas: green, blue
+            EXPECT_TRUE(pixelIs(326, 284, 0, 255, 0));
+            EXPECT_TRUE(pixelIs(441, 227, 0, 0, 255));
+            EXPECT_TRUE(pixelIs(441, 284, 0, 0, 255));
+            EXPECT_TRUE(pixelIs(256, 256, 0, 0, 0));        // background: black
+            EXPECT_TRUE(pixelIs(128, 128, 0, 0, 0));
+            EXPECT_TRUE(pixelIs(384, 384, 0, 0, 0));
             return true;
         }
 
     private:
+        struct Constants {
+            math::vector4f centerHalfSize;
+            math::vector4f uvStartSize;
+        };
+
         foundation::RenderShaderPtr _shader;
         foundation::RenderTexturePtr _texture;
         foundation::RenderTexturePtr _atlas;
