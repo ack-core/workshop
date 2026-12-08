@@ -1134,6 +1134,164 @@ namespace test {
 }
 
 namespace test {
+    class stage_text_block_line_breaks_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_text_block_line_breaks_test>();
+        }
+        void init(const API &api) override {
+            api.fontAtlasProvider->prepareFontAtlas(CHARS, FONT_SIZE, 0, [this, stage = api.stage, fonts = api.fontAtlasProvider]() {
+                _blockWidth = fonts->getTextWidth("AbAb", FONT_SIZE).x + 2.0f;
+                _shortWidth = fonts->getTextWidth("Ab", FONT_SIZE).x;
+                const math::vector2f size = {_blockWidth, 3.0f * FONT_SIZE};
+                const math::color RED = {1.0f, 0.0f, 0.0f, 1.0f}, GREEN = {0.0f, 1.0f, 0.0f, 1.0f}, BLUE = {0.0f, 0.0f, 1.0f, 1.0f};
+
+                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {8.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = RED}));
+                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {84.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = GREEN}));
+                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {8.0f, 84.0f}, .size = size, .textAlign = ui::TextAlign::CENTER, .fontSize = FONT_SIZE, .fontColor = BLUE}));
+                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {84.0f, 84.0f}, .size = size, .textAlign = ui::TextAlign::RIGHT, .fontSize = FONT_SIZE, .fontColor = BLUE}));
+                _blocks[0]->setText("Ab\nAb");
+                _blocks[1]->setText("Ab\n\nAb");
+                _blocks[2]->setText("Wide\nAb");
+                _blocks[3]->setText("Wide\nAb");
+            });
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const float s = api.platform->getScreenScale();
+            const float tolerance = 2.0f / s;
+            const float F = float(FONT_SIZE);
+
+            auto line = [&](float x0, float y, int index, int channel) {
+                const float y0 = y + 0.2f * F + float(index) * F;
+                math::vector4f result = {x0 + 76.0f, y0 + F, x0, y0};
+                for (std::size_t y = std::size_t(y0 * s); y < std::size_t((y0 + F) * s); y++) {
+                    for (std::size_t x = std::size_t(x0 * s); x < std::size_t((x0 + 76.0f) * s); x++) {
+                        const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                        if (p[channel] > 128 && p[(channel + 1) % 3] < 64 && p[(channel + 2) % 3] < 64) {
+                            result = {std::min(result.x, x / s), std::min(result.y, y / s), std::max(result.z, (x + 1) / s), std::max(result.w, (y + 1) / s)};
+                        }
+                    }
+                }
+                return result;
+            };
+
+            const math::vector4f single0 = line(4.0f, 4.0f, 0, 0);
+            const math::vector4f single1 = line(4.0f, 4.0f, 1, 0);
+            const math::vector4f double0 = line(80.0f, 4.0f, 0, 1);
+            const math::vector4f double1 = line(80.0f, 4.0f, 1, 1);
+            const math::vector4f double2 = line(80.0f, 4.0f, 2, 1);
+            const math::vector4f center1 = line(4.0f, 84.0f, 1, 2);
+            const math::vector4f right1 = line(80.0f, 84.0f, 1, 2);
+            const float space = _blockWidth - _shortWidth;
+
+            EXPECT_LT(single0.x, single0.z);                                                    // '\n': first line is drawn
+            EXPECT_LT(single1.x, single1.z);                                                    // '\n': second line is drawn
+            EXPECT_LT(std::fabs(single1.x - single0.x), tolerance);                             // '\n': lines start equally
+            EXPECT_LT(std::fabs(single1.z - single0.z), tolerance);                             // '\n': lines end equally
+
+            EXPECT_LT(double0.x, double0.z);                                                    // '\n\n': first line is drawn
+            EXPECT_FALSE(double1.x < double1.z);                                                // '\n\n': second line is empty
+            EXPECT_LT(double2.x, double2.z);                                                    // '\n\n': third line is drawn
+            EXPECT_LT(std::fabs(double2.x - 76.0f - single1.x), tolerance);                     // '\n\n': third line starts at left
+
+            EXPECT_LT(std::fabs(center1.x - single1.x - 0.5f * space), tolerance);              // center align after '\n': left
+            EXPECT_LT(std::fabs(center1.z - single1.z - 0.5f * space), tolerance);              // center align after '\n': right
+            EXPECT_LT(std::fabs(right1.x - 76.0f - single1.x - space), tolerance);              // right align after '\n': left
+            EXPECT_LT(std::fabs(right1.z - 76.0f - single1.z - space), tolerance);              // right align after '\n': right
+            return true;
+        }
+
+    private:
+        static constexpr const char *CHARS = "Ab Wide\n";
+        static constexpr std::uint8_t FONT_SIZE = 24;
+
+        float _blockWidth = 0.0f, _shortWidth = 0.0f;
+        std::vector<ui::TextBlockPtr> _blocks;
+    };
+}
+
+namespace test {
+    class stage_text_block_wrapping_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_text_block_wrapping_test>();
+        }
+        void init(const API &api) override {
+            api.fontAtlasProvider->prepareFontAtlas(CHARS, FONT_SIZE, 0, [this, stage = api.stage, fonts = api.fontAtlasProvider]() {
+                _blockWidth = fonts->getTextWidth("Ab", FONT_SIZE).x + 2.0f;
+                const math::vector2f size = {_blockWidth, float(FONT_SIZE)};
+                const math::color RED = {1.0f, 0.0f, 0.0f, 1.0f}, GREEN = {0.0f, 1.0f, 0.0f, 1.0f}, BLUE = {0.0f, 0.0f, 1.0f, 1.0f};
+
+                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {8.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = RED}));
+                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {56.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = GREEN}));
+                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {104.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = BLUE}));
+                _blocks[0]->setText("Wide");
+                _blocks[1]->setText("Ab Ab Ab");
+                _blocks[2]->setText("Ab Ab Ab");
+            });
+        }
+        void updateAndDraw(const API &api) override {
+            for (int i = 0; i < 3; i++) {
+                api.stage->updateAndDraw(0.0f);
+            }
+            _blocks[2]->setText("Ab");
+            api.scene->updateAndDraw(0.0f);
+            api.stage->updateAndDraw(0.0f);
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const float s = api.platform->getScreenScale();
+            const float tolerance = 2.0f / s;
+            const float F = float(FONT_SIZE);
+
+            auto line = [&](float x0, int index, int channel) {
+                const float y0 = 4.0f + 0.2f * F + float(index) * F;
+                math::vector4f result = {x0 + 48.0f, y0 + F, x0, y0};
+                for (std::size_t y = std::size_t(y0 * s); y < std::size_t((y0 + F) * s); y++) {
+                    for (std::size_t x = std::size_t(x0 * s); x < std::size_t((x0 + 48.0f) * s); x++) {
+                        const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                        if (p[channel] > 128 && p[(channel + 1) % 3] < 64 && p[(channel + 2) % 3] < 64) {
+                            result = {std::min(result.x, x / s), std::min(result.y, y / s), std::max(result.z, (x + 1) / s), std::max(result.w, (y + 1) / s)};
+                        }
+                    }
+                }
+                return result;
+            };
+
+            const math::vector4f split0 = line(4.0f, 0, 0);
+            const math::vector4f split1 = line(4.0f, 1, 0);
+            const math::vector4f words0 = line(52.0f, 0, 1);
+            const math::vector4f words1 = line(52.0f, 1, 1);
+            const math::vector4f words2 = line(52.0f, 2, 1);
+            const math::vector4f relaid0 = line(100.0f, 0, 2);
+            const math::vector4f relaid1 = line(100.0f, 1, 2);
+            const math::vector4f relaid2 = line(100.0f, 2, 2);
+
+            EXPECT_LT(split0.x, split0.z);                                      // long word: first part is drawn
+            EXPECT_LT(split0.z, 8.0f + _blockWidth + tolerance);                // long word: first part fits the block
+            EXPECT_LT(split1.x, split1.z);                                      // long word: rest is on the next line
+
+            EXPECT_LT(words1.x, words1.z);                                      // three words: second line below block height is drawn
+            EXPECT_LT(words2.x, words2.z);                                      // three words: third line below block height is drawn
+            EXPECT_LT(std::fabs(words1.y - words0.y - F), tolerance);           // three words: second line is font size lower
+            EXPECT_LT(std::fabs(words2.y - words1.y - F), tolerance);           // three words: third line is font size lower
+
+            EXPECT_LT(relaid0.x, relaid0.z);                                    // setText later: new text is drawn
+            EXPECT_FALSE(relaid1.x < relaid1.z);                                // setText later: old second line is gone
+            EXPECT_FALSE(relaid2.x < relaid2.z);                                // setText later: old third line is gone
+            return true;
+        }
+
+    private:
+        static constexpr const char *CHARS = "Ab Wide";
+        static constexpr std::uint8_t FONT_SIZE = 24;
+
+        float _blockWidth = 0.0f;
+        std::vector<ui::TextBlockPtr> _blocks;
+    };
+}
+
+namespace test {
     class stage_text_line_rendering_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1409,6 +1567,8 @@ namespace test {
         REGISTER_PIXEL_TEST("stage_tests", stage_draw_order_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_joystick_thumb_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_text_block_rendering_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_text_block_line_breaks_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_text_block_wrapping_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_text_line_rendering_test);
         REGISTER_SCREENSHOT_TEST("stage_tests", stage_img9slice_rendering_test);
         REGISTER_SCREENSHOT_TEST("stage_tests", stage_img_custom_rendering_test);

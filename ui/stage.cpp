@@ -843,6 +843,10 @@ namespace ui {
                             break;
                         }
                         if (_size.x < lineTotalWidth + ch.advance) {
+                            if (skip == 0) {
+                                lineBreakWidth = lineTotalWidth;
+                                lineBreak = li;
+                            }
                             break;
                         }
                         lineTotalWidth += ch.advance;
