@@ -67,7 +67,28 @@ namespace foundation {
         const std::uint32_t _mipCount;
         const bool _cube;
     };
-    
+
+    class WASMAtlasTexture : public WASMTexBase {
+    public:
+        WASMAtlasTexture(const RenderTexturePtr &base, std::uint32_t w, std::uint32_t h, const math::vector2f &uvStart, const math::vector2f &uvSize);
+
+        auto getWidth() const -> std::uint32_t override { return _width; }
+        auto getHeight() const -> std::uint32_t override { return _height; }
+        auto getMipCount() const -> std::uint32_t override { return _base->getMipCount(); }
+        auto getFormat() const -> RenderTextureFormat override { return _base->getFormat(); }
+        auto getUVStart() const -> math::vector2f override { return _uvStart; }
+        auto getUVSize() const -> math::vector2f override { return _uvSize; }
+        auto getWebGLTexture() const -> WebGLId override { return _base->getWebGLTexture(); }
+        auto isCube() const -> bool override { return _base->isCube(); }
+
+    private:
+        const std::shared_ptr<WASMTexBase> _base;
+        const std::uint32_t _width;
+        const std::uint32_t _height;
+        const math::vector2f _uvStart;
+        const math::vector2f _uvSize;
+    };
+
     class WASMTarget : public RenderTarget {
     public:
         class RTTexture : public WASMTexBase {
@@ -120,6 +141,7 @@ namespace foundation {
         auto createShader(const char *src, const InputLayout &layout, bool suppressErrors) -> RenderShaderPtr override;
         auto createTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const std::initializer_list<const void *> &mipsData) -> RenderTexturePtr override;
         auto createCubeTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const void *(&faceData)[6]) -> RenderTexturePtr override;
+        auto createAtlasTexture(const RenderTexturePtr &texture, const math::vector2f &startUV, const math::vector2f &sizeUV) -> RenderTexturePtr override;
         auto createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer) -> RenderTargetPtr override;
         auto createData(const InputLayout &layout, const void *data, std::uint32_t vcnt, const std::uint32_t *indexes, std::uint32_t icnt) -> RenderDataPtr override;
         
