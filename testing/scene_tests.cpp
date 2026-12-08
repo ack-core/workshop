@@ -48,8 +48,8 @@ namespace test {
         api.scene->updateAndDraw(0.0f);
         const core::SceneInterface::StatInfo base = api.scene->getStatistics();
         {
-            core::SceneInterface::VoxelMeshPtr voxelMesh = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, {});
-            core::SceneInterface::VoxelMeshPtr hiddenVoxelMesh = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, {});
+            core::SceneInterface::VoxelMeshPtr voxelMesh = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1));
+            core::SceneInterface::VoxelMeshPtr hiddenVoxelMesh = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1));
             core::SceneInterface::GroundMeshPtr groundMesh = api.scene->addGroundMesh(nullptr, nullptr);
             core::SceneInterface::VegetationPtr texturedVegetation = api.scene->addVegetation(map, {1, 1, 1}, {}, texture);
             core::SceneInterface::VegetationPtr voxelVegetation = api.scene->addVegetation(nullptr, {0, 0, 0}, {}, std::vector<std::pair<std::uint32_t, ByteDataPtr>>{});
@@ -484,7 +484,7 @@ namespace test {
                 {-4, 0, -4, 10, 0x3f, 2, 2, 2, 0},
             };
             api.scene->setCameraLookAt({10.0f, 10.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
-            _mesh = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 4), {0}, {});
+            _mesh = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 4));
             _mesh->setTransform(math::transform3f({0.0f, 1.0f, 0.0f}, 0.6f).scaled({1.2f, 0.8f, 1.0f}).translated({0.0f, 1.0f, -1.0f}));
         }
         void updateAndDraw(const API &api) override {}
@@ -519,7 +519,7 @@ namespace test {
             };
             api.scene->setCameraLookAt({10.0f, 10.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
             for (int i = 0; i < 3; i++) {
-                _meshes[i] = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 3), {0, 1}, {});
+                _meshes[i] = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 3), {0, 1});
                 _meshes[i]->setPosition({float(i * 3 - 3), 0.0f, float(3 - i * 3)});
             }
             _meshes[1]->setFrame(1);
@@ -560,7 +560,7 @@ namespace test {
             _scene = api.scene;
             _scene->setWireframeEnabled(true);
             _scene->setCameraLookAt({10.0f, 10.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
-            _mesh = _scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 2), {0}, {});
+            _mesh = _scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 2));
         }
         void updateAndDraw(const API &api) override {}
         std::uint8_t getThreshold() const override {
@@ -954,7 +954,7 @@ namespace test {
             _scene = api.scene;
             _scene->setLinesDrawingEnabled(false);
             _scene->setCameraLookAt({10.0f, 10.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
-            _mesh = _scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, {});
+            _mesh = _scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1));
             _arrows = _scene->addArrows();
             _arrows->setArrow(0, {-3.0f, 0.0f, 3.0f}, {-3.0f, 3.0f, 3.0f}, {1.0f, 0.0f, 0.0f, 1.0f});
             _lines = _scene->addLineSet();
@@ -1031,9 +1031,9 @@ namespace test {
 
             api.scene->setLinesDrawingEnabled(true);
             api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
-            _released = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, {});
+            _released = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1));
             _released->setPosition({-2.0f, 1.5f, 0.0f});
-            _toggled = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, {});
+            _toggled = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1));
             _toggled->setPosition({2.0f, 1.5f, 0.0f});
             _mesh = api.scene->addCustomMesh(layout, shaderSrc, false);
             _mesh->setGeometry(foundation::RenderTopology::TRIANGLES, triangle, 3);

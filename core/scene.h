@@ -151,7 +151,7 @@ namespace core {
         // @frameOffsets - first voxel index of every frame
         // @desc         - model description. Center offset (pivot in voxels) is taken from it
         //
-        virtual auto addVoxelMesh(const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) -> VoxelMeshPtr = 0;
+        virtual auto addVoxelMesh(const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets = {0}, const util::Description &desc = {}) -> VoxelMeshPtr = 0;
 
         // Textured ground
         // @mesh        - geometry with VTXNRMUV layout
