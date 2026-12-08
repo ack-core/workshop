@@ -177,6 +177,9 @@ namespace core {
                 DynamicBodyBase::push(offset * (invMass / w), contact);
                 _applyAngle();
             }
+            else {
+                DynamicBodyBase::push(offset, contact);
+            }
         }
         auto corners() const -> QuadXZCorners {
             const math::vector3f &p = transform.v3.xyz;
