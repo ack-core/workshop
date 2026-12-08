@@ -915,6 +915,89 @@ namespace test {
     };
 }
 
+namespace {
+    // Particle lives 3 emission cycles: map keeps 3 cycles in row for 3 times more particles
+    //
+    core::EmitterBakerPtr makeLongLivedBaker(bool looped) {
+        util::Description desc;
+        desc.setInteger("emissionTimeMs", 500);
+        desc.setInteger("particleLifeTimeMs", 1500);
+        desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+        desc.setInteger("particlesToEmit", 25);
+        desc.setBool("looped", looped);
+        desc.setInteger("randomSeed", 1);
+        desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        desc.setVector3f("startShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+        desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        desc.setVector3f("endShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+        desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
+        desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::RANDOM));
+        desc.setInteger("particleOrientation", 1);
+        desc.setString("emissionGraphData", "0 1 0");
+        desc.setString("widthGraphData", "0 0.5 0");
+        desc.setString("heightGraphData", "0 0.5 0");
+        desc.setString("speedGraphData", "0 10 0");
+        desc.setString("alphaGraphData", "0 1 0");
+
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        baker->setParameters(desc);
+        baker->refresh();
+        return baker;
+    }
+
+    bool checkLongLivedMap(const test::API &api, const core::EmitterBaker &baker) {
+        EXPECT_EQ(baker.getMapWidth(), 75u);
+        EXPECT_EQ(baker.getMapHeight(), core::VERTICAL_PIXELS_PER_PARTICLE * 25u * 3u);
+        return checkMapHistory(api, baker) && checkMapMasks(api, baker);
+    }
+}
+
+namespace test {
+    class emitter_baker_long_lived_from_point_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<emitter_baker_long_lived_from_point_test>();
+        }
+        void init(const API &api) override {
+            // Particles live 1.5 seconds with 0.5 seconds emission cycle and rise 15 units
+            // Left looped emitter: continuous uniform column of particles from 3 overlapping cycles
+            // Middle emitter isn't looped, stopped emission 0.5 seconds ago: only 5..10 units part of the column
+            // Right emitter isn't looped, all particles are dead: nothing
+            //
+            const core::EmitterBakerPtr looped = makeLongLivedBaker(true);
+            const core::EmitterBakerPtr single = makeLongLivedBaker(false);
+            const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
+            _mapValid = checkLongLivedMap(api, *looped);
+
+            api.scene->setCameraLookAt({0.0f, 7.5f, 35.0f}, {0.0f, 7.5f, 0.0f});
+
+            _looped = api.scene->addParticles(texture, looped->getMap(api.rendering), looped->getDescription());
+            _looped->setPosition({-5.0f, 0.0f, 0.0f});
+            _looped->setTimings(3.7f, 0.0f, {});
+
+            _stopped = api.scene->addParticles(texture, single->getMap(api.rendering), single->getDescription());
+            _stopped->setTimings(1.0f, 0.0f, {});
+
+            _dead = api.scene->addParticles(texture, single->getMap(api.rendering), single->getDescription());
+            _dead->setPosition({5.0f, 0.0f, 0.0f});
+            _dead->setTimings(2.2f, 0.0f, {});
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return _mapValid && outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        bool _mapValid = false;
+        core::SceneInterface::ParticlesPtr _looped;
+        core::SceneInterface::ParticlesPtr _stopped;
+        core::SceneInterface::ParticlesPtr _dead;
+    };
+}
+
 // Screenshot tests are named by visual effect: emitter_baker_<motion>_from_<start shape>_test
 //
 namespace test {
@@ -936,5 +1019,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_expanding_sideways_from_disk_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_standing_on_cube_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rotated_from_point_test);
+        REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_long_lived_from_point_test);
     }
 }
