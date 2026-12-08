@@ -790,6 +790,34 @@ namespace test {
         return true;
     }
 
+    bool math_bound3f_arbitrary_transform_bounds_test(const API &api) {
+        const math::bound3f unit = {-1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f};
+        const float sq2 = std::sqrt(2.0f);
+        EXPECT_TRUE(nearBound(math::bound3f::getWorldBounds(math::transform3f({0, 0, 1}, MATH_PI * 0.25f), unit), -sq2, -sq2, -1.0f, sq2, sq2, 1.0f));
+
+        const math::bound3f bb = {0.5f, -1.0f, 2.0f, 1.5f, 3.0f, 2.5f};
+        const math::transform3f t = math::transform3f::identity().rotated(math::vector3f(1.0f, 2.0f, -0.5f).normalized(), 0.7f).scaled({2.0f, 0.5f, 1.5f}).translated({3.0f, -1.0f, 2.0f});
+        math::vector3f mn {1.0e9f, 1.0e9f, 1.0e9f};
+        math::vector3f mx {-1.0e9f, -1.0e9f, -1.0e9f};
+        for (int i = 0; i < 8; i++) {
+            const math::vector3f c = math::vector3f(i & 1 ? bb.xmax : bb.xmin, i & 2 ? bb.ymax : bb.ymin, i & 4 ? bb.zmax : bb.zmin).transformed(t, true);
+            mn = {std::min(mn.x, c.x), std::min(mn.y, c.y), std::min(mn.z, c.z)};
+            mx = {std::max(mx.x, c.x), std::max(mx.y, c.y), std::max(mx.z, c.z)};
+        }
+        EXPECT_TRUE(nearBound(math::bound3f::getWorldBounds(t, bb), mn.x, mn.y, mn.z, mx.x, mx.y, mx.z));
+
+        const math::bound3f flat = math::bound3f::getWorldBounds(t, math::bound3f{-1.0f, 0.0f, -1.0f, 1.0f, 0.0f, 1.0f});
+        EXPECT_TRUE(flat.xmin <= flat.xmax);
+        EXPECT_TRUE(flat.ymin <= flat.ymax);
+        EXPECT_TRUE(flat.zmin <= flat.zmax);
+
+        const math::transform3f srt = math::transform3f::identity().scaled({2.0f, 2.0f, 2.0f}).rotated({0, 1, 0}, 1.0f).translated({1.0f, 2.0f, 3.0f});
+        const math::bound3f sphere = math::bound3f::getWorldBounds(math::transform3f::identity().translated({1.0f, 2.0f, 3.0f}), 1.5f);
+        EXPECT_TRUE(nearBound(math::bound3f::getWorldBounds(srt, 1.5f), sphere.xmin, sphere.ymin, sphere.zmin, sphere.xmax, sphere.ymax, sphere.zmax));
+
+        return true;
+    }
+
     bool math_ray_geometry_test(const API &api) {
         math::vector3f out;
         EXPECT_TRUE(math::intersectRayPlane({1, 5, 2}, {0, -1, 0}, {3, 1, -4}, {0, 1, 0}, out));
@@ -999,6 +1027,7 @@ namespace test {
         REGISTER_UNIT_TEST(math_transform3f_camera_test);
         REGISTER_UNIT_TEST(math_platform_perspective_test);
         REGISTER_UNIT_TEST(math_bound3f_world_bounds_test);
+        REGISTER_UNIT_TEST(math_bound3f_arbitrary_transform_bounds_test);
         REGISTER_UNIT_TEST(math_ray_geometry_test);
         REGISTER_UNIT_TEST(math_quaternion_axis_rotation_test);
         REGISTER_UNIT_TEST(math_swizzle_atv4_test);
