@@ -1020,12 +1020,9 @@ namespace test {
 }
 
 namespace {
-    // Looped emitter: particles fly from a point to the point 'offset' away during 1 second
+    // Looped emitter: particles fly from a point to the point 'offset' (10 units) away during 1 second
     //
-    core::EmitterBakerPtr makeFlyingFromPointBaker(const math::vector3f &offset, std::int64_t particles, float width, float height, float alpha) {
-        auto constantGraph = [](float value) {
-            return "0 " + std::to_string(value) + " 0";
-        };
+    core::EmitterBakerPtr makeFlyingFromPointBaker(const math::vector3f &offset, std::int64_t particles, const char *widthGraph, const char *heightGraph, const char *alphaGraph) {
         util::Description desc;
         desc.setInteger("emissionTimeMs", 1000);
         desc.setInteger("particleLifeTimeMs", 1000);
@@ -1040,10 +1037,10 @@ namespace {
         desc.setVector3f("endShapeOffset", offset);
         desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
         desc.setString("emissionGraphData", "0 1 0");
-        desc.setString("widthGraphData", constantGraph(width));
-        desc.setString("heightGraphData", constantGraph(height));
-        desc.setString("speedGraphData", constantGraph(offset.length()));
-        desc.setString("alphaGraphData", constantGraph(alpha));
+        desc.setString("widthGraphData", widthGraph);
+        desc.setString("heightGraphData", heightGraph);
+        desc.setString("speedGraphData", "0 10 0");
+        desc.setString("alphaGraphData", alphaGraph);
 
         core::EmitterBakerPtr baker = core::makeEmitterBaker();
         baker->setParameters(desc);
@@ -1065,7 +1062,7 @@ namespace test {
             // Right column: WORLD orientation, emitter turned by -90 degrees around X (normal faces camera) and -90 around Z (flies up):
             // quads are turned with the emitter, stretched along its X (vertical)
             //
-            const core::EmitterBakerPtr baker = makeFlyingFromPointBaker({10.0f, 0.0f, 0.0f}, 8, 0.2f, 1.0f, 1.0f);
+            const core::EmitterBakerPtr baker = makeFlyingFromPointBaker({10.0f, 0.0f, 0.0f}, 8, "0 0.2 0", "0 1 0", "0 1 0");
             const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
             util::Description desc = baker->getDescription();
 
@@ -1104,7 +1101,7 @@ namespace test {
             // Two dense columns of dark gray half-transparent particles overlapping each other
             // Left one is mixed: not brighter than the texture, right one is additive: overlaps sum up above the texture brightness
             //
-            const core::EmitterBakerPtr baker = makeFlyingFromPointBaker({0.0f, 10.0f, 0.0f}, 50, 0.5f, 0.5f, 0.5f);
+            const core::EmitterBakerPtr baker = makeFlyingFromPointBaker({0.0f, 10.0f, 0.0f}, 50, "0 0.5 0", "0 0.5 0", "0 0.5 0");
             const std::uint32_t gray = 0xff404040;
             const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, { &gray });
             util::Description desc = baker->getDescription();
