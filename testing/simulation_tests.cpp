@@ -26,6 +26,17 @@ namespace {
         return body;
     }
 
+    core::SimulationInterface::BodyPtr addSizedQuad(const test::API &api, const math::vector3f &position, float angle) {
+        util::Description desc;
+        desc.setInteger("type", int(core::SimulationInterface::ShapeType::QuadXZ));
+        desc.setNumber("halfWidth", 2.0);
+        desc.setNumber("halfLength", 0.25);
+
+        core::SimulationInterface::BodyPtr body = api.simulation->addBody(desc);
+        body->setTransform(math::transform3f({0, 1, 0}, angle).translated(position));
+        return body;
+    }
+
     core::SimulationInterface::BodyPtr addTestWall(const test::API &api) {
         util::Description desc;
         desc.setInteger("type", int(core::SimulationInterface::ShapeType::ObstaclePolygonXZ));
@@ -690,6 +701,57 @@ namespace test {
         EXPECT_EQ_F(pushed->getTransform().v3.x, 0.05f + velocity);
         return true;
     }
+
+    bool simulationQuadDescriptionContacts(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", int(core::SimulationInterface::ShapeType::QuadXZ));
+        core::SimulationInterface::BodyPtr unit = api.simulation->addBody(desc);
+        unit->setTransform(math::transform3f::identity().translated({0, 0, 200}));
+        core::SimulationInterface::BodyPtr sized = addSizedQuad(api, {0, 0, 210}, 0.0f);
+        core::SimulationInterface::BodyPtr rotated = addSizedQuad(api, {0, 0, 220}, 1.5707963f);
+        unit->setMovable(false);
+        sized->setMovable(false);
+        rotated->setMovable(false);
+
+        core::SimulationInterface::BodyPtr unitX = addTestCircle(api, {1.3f, 0, 200}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr unitZ = addTestCircle(api, {0, 0, 201.3f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr sizedX = addTestCircle(api, {2.3f, 0, 210}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr sizedZ = addTestCircle(api, {0, 0, 210.6f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr rotatedX = addTestCircle(api, {0.6f, 0, 220}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr rotatedZ = addTestCircle(api, {0, 0, 222.3f}, {0, 0, 0});
+
+        api.simulation->update(0.1f);
+        EXPECT_LT(std::fabs(unitX->getTransform().v3.x - 1.5f), 1.0e-4f);
+        EXPECT_LT(std::fabs(unitZ->getTransform().v3.z - 201.5f), 1.0e-4f);
+        EXPECT_LT(std::fabs(sizedX->getTransform().v3.x - 2.5f), 1.0e-4f);
+        EXPECT_LT(std::fabs(sizedZ->getTransform().v3.z - 210.75f), 1.0e-4f);
+        EXPECT_LT(std::fabs(rotatedX->getTransform().v3.x - 0.75f), 1.0e-4f);
+        EXPECT_LT(std::fabs(rotatedZ->getTransform().v3.z - 222.5f), 1.0e-4f);
+        return true;
+    }
+
+    bool simulationQuadDescriptionObstacle(const API &api) {
+        api.simulation->update(0.0f);
+        const std::size_t quadsBefore = api.simulation->getStatistics().quadsXZCount;
+        {
+            core::SimulationInterface::BodyPtr wall = addTestWall(api);
+            core::SimulationInterface::BodyPtr sized = addSizedQuad(api, {-2, 0, -5}, 0.0f);
+            core::SimulationInterface::BodyPtr rotated = addSizedQuad(api, {-2, 0, 5}, 1.5707963f);
+            sized->setVelocity({1, 0, 0});
+            rotated->setVelocity({1, 0, 0});
+
+            for (int i = 0; i < 40; i++) {
+                api.simulation->update(0.1f);
+            }
+
+            EXPECT_EQ(api.simulation->getStatistics().quadsXZCount, quadsBefore + 2);
+            EXPECT_LT(std::fabs(sized->getTransform().v3.x), 1.0e-4f);
+            EXPECT_LT(std::fabs(rotated->getTransform().v3.x - 1.75f), 1.0e-4f);
+        }
+        api.simulation->update(0.0f);
+        EXPECT_EQ(api.simulation->getStatistics().quadsXZCount, quadsBefore);
+        return true;
+    }
 }
 
 namespace test {
@@ -765,6 +827,8 @@ namespace test {
         REGISTER_UNIT_TEST(simulationQuadPullsTiedCircle);
         REGISTER_UNIT_TEST(simulationConstraintBodyStates);
         REGISTER_UNIT_TEST(simulationConstraintReleasedBody);
+        REGISTER_UNIT_TEST(simulationQuadDescriptionContacts);
+        REGISTER_UNIT_TEST(simulationQuadDescriptionObstacle);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
