@@ -632,7 +632,7 @@ namespace test {
         static constexpr const char *DESCRIPTION = "resource_provider_tests/resource_provider_description_loading_test";
 
         using Texture = foundation::RenderTexturePtr;
-        using Frames = std::vector<foundation::RenderDataPtr>;
+        using Offsets = std::vector<std::uint32_t>;
 
         static bool _all(const resource::ResourceProvider::StatInfo &s, std::size_t v) {
             return s.texturesCount == v && s.cubeTexturesCount == v && s.meshesCount == v && s.groundsCount == v && s.emittersCount == v && s.descriptionsCount == v;
@@ -660,7 +660,7 @@ namespace test {
             switch (step % 6) {
                 case 0: _provider->getOrLoadTexture(TEXTURE, [next](const Texture &) { next(); }); break;
                 case 1: _provider->getOrLoadCubeTexture(CUBE, [next](const Texture &) { next(); }); break;
-                case 2: _provider->getOrLoadVoxelMesh(MESH, [next](const Frames &, const util::Description &) { next(); }); break;
+                case 2: _provider->getOrLoadVoxelMesh(MESH, [next](const foundation::RenderDataPtr &, const Offsets &, const util::Description &) { next(); }); break;
                 case 3: _provider->getOrLoadGround(GROUND, [next](const foundation::RenderDataPtr &, const Texture &, const resource::GroundMapDescription &) { next(); }); break;
                 case 4: _provider->getOrLoadEmitter(EMITTER, [next](const util::Description &, const Texture &, const Texture &) { next(); }); break;
                 case 5: _provider->getOrLoadDescription(DESCRIPTION, [next](const util::Description &) { next(); }); break;
@@ -678,7 +678,7 @@ namespace test {
             _provider->removeTexture(TEXTURE);
             _provider->getOrLoadTexture(TEXTURE, [this](const Texture &) { _completed++; });
             _provider->getOrLoadCubeTexture(CUBE, [this](const Texture &) { _completed++; });
-            _provider->getOrLoadVoxelMesh(MESH, [this](const Frames &, const util::Description &) { _completed++; });
+            _provider->getOrLoadVoxelMesh(MESH, [this](const foundation::RenderDataPtr &, const Offsets &, const util::Description &) { _completed++; });
             _provider->getOrLoadDescription(DESCRIPTION, [this](const util::Description &) { _completed++; });
             _snapshot();
         }
