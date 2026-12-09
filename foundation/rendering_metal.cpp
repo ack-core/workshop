@@ -639,7 +639,7 @@ namespace foundation {
                 
                 if (state) {
                     [_currentRenderCommandEncoder setRenderPipelineState:state];
-                    [_currentRenderCommandEncoder setDepthStencilState:_depthStates[int(depthBehavior)]];
+                    [_currentRenderCommandEncoder setDepthStencilState:_depthStates[platformTarget && platformTarget->getDepth() == nullptr ? int(DepthBehavior::DISABLED) : int(depthBehavior)]];
                     
                     _currentTopology = topology;
                     _currentShader = shader;
