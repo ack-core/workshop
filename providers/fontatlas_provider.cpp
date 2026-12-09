@@ -247,11 +247,10 @@ namespace resource {
                             if (suitable->offsetX + ix1 - ix0 + 1 >= ATLAS_SIZE - ATLAS_SPACE) {
                                 suitable->offsetX = 10;
                                 suitable->offsetY = suitable->offsetY + lineHeight;
-                                
-                                if (suitable->offsetY >= ATLAS_SIZE - ATLAS_SPACE) { // TODO: atlas growing 4096x32 -> 4096x64 ...
-                                    self->_platform->logError("[FontAtlasProviderImpl::getTextFontAtlas] Atlas overflow");
-                                    return;
-                                }
+                            }
+                            if (suitable->offsetY + int(ceilfloat(suitable->baseLine)) + iy1 >= ATLAS_SIZE - ATLAS_SPACE) { // TODO: atlas growing 4096x32 -> 4096x64 ...
+                                self->_platform->logError("[FontAtlasProviderImpl::getTextFontAtlas] Atlas overflow");
+                                return;
                             }
                             
                             FontAtlas::CharInfo &chInfo = ctx.resultChars.emplace(makeKey(u16ch, blur), FontAtlas::CharInfo{}).first->second;

@@ -1,5 +1,6 @@
 
 #include "runner.h"
+#include <set>
 
 namespace test {
     bool fontatlas_provider_non_uniquity_test(const API &api) {
