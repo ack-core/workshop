@@ -95,9 +95,9 @@ namespace resource {
 
         // Asynchronously load voxels with VTXMVOX layout from file if they aren't loaded yet
         // @meshPath - path to file without extension
-        // @return - mesh frames (zero size if not loaded)
+        // @return - voxels of all frames (nullptr if not loaded) and first voxel index of every frame
         //
-        virtual void getOrLoadVoxelMesh(const char *meshPath, util::callback<void(const std::vector<foundation::RenderDataPtr> &, const util::Description &)> &&completion) = 0;
+        virtual void getOrLoadVoxelMesh(const char *meshPath, util::callback<void(const foundation::RenderDataPtr &, const std::vector<std::uint32_t> &, const util::Description &)> &&completion) = 0;
         
         // Asynchronously load ground from file if it isn't loaded yet
         // @groundPath - path to file without extension

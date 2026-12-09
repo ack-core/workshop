@@ -236,23 +236,20 @@ namespace core {
     class VoxelMeshImpl : public SceneInterface::VoxelMesh {
     public:
         bool enabled = true;
-        std::unique_ptr<foundation::RenderDataPtr[]> frames;
+        foundation::RenderDataPtr voxels;
+        std::vector<std::uint32_t> frameOffsets;
         std::uint32_t frameIndex = 0;
-        std::uint32_t frameCount = 0;
         math::transform3f transform = math::transform3f::identity();
         util::Description description;
 
     public:
-        VoxelMeshImpl(const foundation::RenderDataPtr *frameArray, std::uint32_t count, const util::Description &desc) {
-            frameCount = count;
-            frames = std::make_unique<foundation::RenderDataPtr[]>(count);
-            description = desc;
-
-            for (std::uint32_t i = 0; i < count; i++) {
-                frames[i] = std::move(frameArray[i]);
-            }
-        }
+        VoxelMeshImpl(const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) : voxels(voxels), frameOffsets(frameOffsets), description(desc) {}
         ~VoxelMeshImpl() override {}
+
+        std::uint32_t getFrameVoxelCount() const {
+            const std::uint32_t end = frameIndex + 1 < frameOffsets.size() ? frameOffsets[frameIndex + 1] : voxels->getVertexCount();
+            return end - frameOffsets[frameIndex];
+        }
 
         void setPosition(const math::vector3f &pos) override {
             transform.m41 = pos.x;
@@ -266,10 +263,10 @@ namespace core {
             transform = trfm;
         }
         void setFrame(std::uint32_t index) override {
-            frameIndex = std::min(index, frameCount - 1);
+            frameIndex = std::min(index, std::uint32_t(frameOffsets.size()) - 1);
         }
         std::uint32_t getFrameCount() const override {
-            return frameCount;
+            return std::uint32_t(frameOffsets.size());
         }
         const util::Description &getDescription() const override {
             return description;
@@ -690,7 +687,7 @@ namespace core {
         auto addLineSet() -> LineSetPtr override;
         auto addBoundingSphere(const math::vector3f &position, float radius, const math::color &rgba) -> BoundingSpherePtr override;
         auto addBoundingBox(const math::vector3f &position, const math::bound3f &bbox, const math::color &rgba) -> BoundingBoxPtr override;
-        auto addVoxelMesh(const std::vector<foundation::RenderDataPtr> &frames, const util::Description &description) -> VoxelMeshPtr override;
+        auto addVoxelMesh(const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &description) -> VoxelMeshPtr override;
         auto addGroundMesh(const foundation::RenderDataPtr &mesh, const foundation::RenderTexturePtr &texture) -> GroundMeshPtr override;
         auto addVegetation(const ByteDataPtr &map, const math::vector3i &margs, const util::Description &desc, const foundation::RenderTexturePtr &tx) -> VegetationPtr override;
         auto addVegetation(const ByteDataPtr &map, const math::vector3i &margs, const util::Description &desc, const std::vector<std::pair<std::uint32_t, ByteDataPtr>> &vxm) -> VegetationPtr override;
@@ -1210,8 +1207,8 @@ namespace core {
         return _boundingBoxes.emplace_back(std::make_shared<BoundingBoxImpl>(position, bbox, rgba));
     }
     
-    SceneInterface::VoxelMeshPtr SceneInterfaceImpl::addVoxelMesh(const std::vector<foundation::RenderDataPtr> &frames, const util::Description &description) {
-        std::shared_ptr<VoxelMeshImpl> result = std::make_shared<VoxelMeshImpl>(frames.data(), std::uint32_t(frames.size()), description);
+    SceneInterface::VoxelMeshPtr SceneInterfaceImpl::addVoxelMesh(const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &description) {
+        std::shared_ptr<VoxelMeshImpl> result = std::make_shared<VoxelMeshImpl>(voxels, frameOffsets, description);
         return _voxelMeshes.emplace_back(result);
     }
     
@@ -1385,9 +1382,9 @@ namespace core {
             
                 rendering.applyShader(_voxelMeshShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::TEST_AND_WRITE);
                 for (const auto &voxelMesh : _voxelMeshes) {
-                    if (voxelMesh->enabled) {
+                    if (voxelMesh->enabled && voxelMesh->voxels) {
                         rendering.applyShaderConstants(&voxelMesh->transform);
-                        rendering.draw(voxelMesh->frames[voxelMesh->frameIndex]);
+                        rendering.draw(voxelMesh->voxels, 1, voxelMesh->frameOffsets[voxelMesh->frameIndex], voxelMesh->getFrameVoxelCount());
                     }
                 }
                 for (const auto &vegetation : _vegetations) {

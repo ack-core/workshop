@@ -26,7 +26,8 @@ namespace {
             std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
         };
         util::Description description;
-        std::vector<std::vector<VTXMVOX>> voxels;
+        std::vector<VTXMVOX> voxels;
+        std::vector<std::uint32_t> frameOffsets;
     };
     struct GroundAsyncContext {
         struct Vertex {
@@ -106,7 +107,8 @@ namespace {
 
     void readMesh(MeshAsyncContext &ctx, const std::uint8_t *data) {
         ctx.voxels.clear();
-        
+        ctx.frameOffsets.clear();
+
         if (memcmp(data, "VOX ", 4) == 0) {
             if (*(std::int32_t *)(data + 4) == 0x7f) { // vox made by gen_meshes.py
                 data += 24;
@@ -116,21 +118,20 @@ namespace {
                 const math::vector3f originOffset = ctx.description.getVector3f("offset", {});
                 
                 std::uint32_t frameCount = *(std::uint32_t *)data;
-                ctx.voxels.resize(frameCount);
+                ctx.frameOffsets.resize(frameCount);
                 data += sizeof(std::uint32_t);
-                
+
                 for (std::uint32_t f = 0; f < frameCount; f++) {
                     const std::uint32_t voxelCount = *(std::uint32_t *)data;
                     data += sizeof(std::uint32_t);
-                    ctx.voxels[f].resize(voxelCount);
-                    std::uint32_t kept = 0;
+                    ctx.frameOffsets[f] = std::uint32_t(ctx.voxels.size());
 
                     for (std::uint32_t i = 0; i < voxelCount; i++) {
                         const MeshAsyncContext::Voxel &src = *(MeshAsyncContext::Voxel *)data;
                         data += sizeof(MeshAsyncContext::Voxel);
 
                         if (src.scaleX && src.scaleY && src.scaleZ) {
-                            MeshAsyncContext::VTXMVOX &voxel = ctx.voxels[f][kept++];
+                            MeshAsyncContext::VTXMVOX &voxel = ctx.voxels.emplace_back();
                             voxel.positionX = src.positionX - std::int16_t(originOffset.x);
                             voxel.positionY = src.positionY - std::int16_t(originOffset.y);
                             voxel.positionZ = src.positionZ - std::int16_t(originOffset.z);
@@ -141,8 +142,6 @@ namespace {
                             voxel.scaleZ = src.scaleZ;
                         }
                     }
-
-                    ctx.voxels[f].resize(kept);
                 }
             }
         }
@@ -313,7 +312,7 @@ namespace resource {
         
         void getOrLoadTexture(const char *texPath, util::callback<void(const foundation::RenderTexturePtr &)> &&completion) override;
         void getOrLoadCubeTexture(const char *texPath, util::callback<void(const foundation::RenderTexturePtr &)> &&completion) override;
-        void getOrLoadVoxelMesh(const char *meshPath, util::callback<void(const std::vector<foundation::RenderDataPtr> &, const util::Description &)> &&completion) override;
+        void getOrLoadVoxelMesh(const char *meshPath, util::callback<void(const foundation::RenderDataPtr &, const std::vector<std::uint32_t> &, const util::Description &)> &&completion) override;
         void getOrLoadGround(const char *groundPath, util::callback<void(const foundation::RenderDataPtr &, const foundation::RenderTexturePtr &, const GroundMapDescription &)> &&completion) override;
         void getOrLoadEmitter(const char *descPath, util::callback<void(const util::Description &, const foundation::RenderTexturePtr &, const foundation::RenderTexturePtr &)> &&completion) override;
         void getOrLoadDescription(const char *descPath, util::callback<void(const util::Description &)> &&completion) override;
@@ -340,7 +339,8 @@ namespace resource {
             bool outdated = false;
         };
         struct VoxelMesh {
-            std::vector<foundation::RenderDataPtr> frames;
+            foundation::RenderDataPtr voxels;
+            std::vector<std::uint32_t> frameOffsets;
             util::Description description;
             bool outdated = false;
         };
@@ -377,7 +377,7 @@ namespace resource {
         };
         struct QueueEntryMesh {
             std::string meshPath;
-            util::callback<void(const std::vector<foundation::RenderDataPtr> &, const util::Description &)> callback;
+            util::callback<void(const foundation::RenderDataPtr &, const std::vector<std::uint32_t> &, const util::Description &)> callback;
         };
         struct QueueEntryGround {
             std::string groundPath;
@@ -567,7 +567,7 @@ namespace resource {
         }
     }
 
-    void ResourceProviderImpl::getOrLoadVoxelMesh(const char *meshPath, util::callback<void(const std::vector<foundation::RenderDataPtr> &, const util::Description &)> &&completion) {
+    void ResourceProviderImpl::getOrLoadVoxelMesh(const char *meshPath, util::callback<void(const foundation::RenderDataPtr &, const std::vector<std::uint32_t> &, const util::Description &)> &&completion) {
         if (_asyncInProgress) {
             _callsQueueMesh.emplace_back(QueueEntryMesh {
                 .meshPath = meshPath,
@@ -581,7 +581,7 @@ namespace resource {
 
         auto index = _meshes.find(path);
         if (index != _meshes.end() && index->second.outdated == false) {
-            completion(index->second.frames, index->second.description);
+            completion(index->second.voxels, index->second.frameOffsets, index->second.description);
         }
         else {
             _asyncInProgress = true;
@@ -599,15 +599,11 @@ namespace resource {
                             if (std::shared_ptr<ResourceProviderImpl> self = weak.lock()) {
                                 self->_asyncInProgress = false;
                                 
-                                if (ctx.voxels.size()) {
-                                    std::vector<foundation::RenderDataPtr> frames (ctx.voxels.size());
-                                    for (std::size_t f = 0; f < ctx.voxels.size(); f++) {
-                                        frames[f] = self->_rendering->createData(layouts::VTXMVOX, ctx.voxels[f].data(), std::uint32_t(ctx.voxels[f].size()));
-                                    }
-                                    
+                                if (ctx.frameOffsets.size()) {
+                                    foundation::RenderDataPtr voxels = self->_rendering->createData(layouts::VTXMVOX, ctx.voxels.data(), std::uint32_t(ctx.voxels.size()));
                                     self->_meshes.erase(path);
-                                    const VoxelMesh &result = self->_meshes.emplace(path, VoxelMesh{std::move(frames), std::move(ctx.description)}).first->second;
-                                    completion(result.frames, result.description);
+                                    const VoxelMesh &result = self->_meshes.emplace(path, VoxelMesh{std::move(voxels), std::move(ctx.frameOffsets), std::move(ctx.description)}).first->second;
+                                    completion(result.voxels, result.frameOffsets, result.description);
                                 }
                                 else {
                                     self->_platform->logError("[ResourceProviderImpl::getOrLoadVoxelMesh] '%s' is not a valid vxm file", path.data());
@@ -618,7 +614,7 @@ namespace resource {
                     else {
                         self->_asyncInProgress = false;
                         self->_platform->logError("[ResourceProviderImpl::getOrLoadVoxelMesh] Unable to find file '%s'", path.data());
-                        completion({}, {});
+                        completion(nullptr, {}, {});
                     }
                 }
             });

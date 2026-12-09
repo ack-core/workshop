@@ -147,10 +147,11 @@ namespace core {
         virtual auto addBoundingBox(const math::vector3f &position, const math::bound3f &bbox, const math::color &rgba) -> BoundingBoxPtr = 0;
 
         // Animated voxel model
-        // @frames      - animation frames with VTXMVOX layout
-        // @desc        - model description. Center offset (pivot in voxels) is taken from it
+        // @voxels       - voxels of all animation frames with VTXMVOX layout
+        // @frameOffsets - first voxel index of every frame
+        // @desc         - model description. Center offset (pivot in voxels) is taken from it
         //
-        virtual auto addVoxelMesh(const std::vector<foundation::RenderDataPtr> &frames, const util::Description &desc) -> VoxelMeshPtr = 0;
+        virtual auto addVoxelMesh(const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets = {0}, const util::Description &desc = {}) -> VoxelMeshPtr = 0;
 
         // Textured ground
         // @mesh        - geometry with VTXNRMUV layout

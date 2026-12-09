@@ -16,9 +16,9 @@ namespace game {
         }
         else {
             resourcePath = path;
-            api.resources->getOrLoadVoxelMesh(path.c_str(), [this, weak = weak_from_this(), &api](const std::vector<foundation::RenderDataPtr> &data, const util::Description& desc) {
+            api.resources->getOrLoadVoxelMesh(path.c_str(), [this, weak = weak_from_this(), &api](const foundation::RenderDataPtr &data, const std::vector<std::uint32_t> &frameOffsets, const util::Description& desc) {
                 if (auto self = weak.lock()) {
-                    mesh = api.scene->addVoxelMesh(data, desc);
+                    mesh = api.scene->addVoxelMesh(data, frameOffsets, desc);
                     api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
                 }
             });
@@ -139,8 +139,8 @@ namespace game {
             _nodeAccess.forEachNode([this](const std::shared_ptr<EditorNode> &node) {
                 std::shared_ptr<EditorNodeVoxelMesh> meshNode = std::dynamic_pointer_cast<EditorNodeVoxelMesh>(node);
                 if (meshNode && meshNode->mesh) {
-                    _api.resources->getOrLoadVoxelMesh(meshNode->resourcePath.data(), [meshNode, this](const std::vector<foundation::RenderDataPtr> &data, const util::Description& desc) {
-                        meshNode->mesh = _api.scene->addVoxelMesh(data, desc);
+                    _api.resources->getOrLoadVoxelMesh(meshNode->resourcePath.data(), [meshNode, this](const foundation::RenderDataPtr &data, const std::vector<std::uint32_t> &frameOffsets, const util::Description& desc) {
+                        meshNode->mesh = _api.scene->addVoxelMesh(data, frameOffsets, desc);
                         meshNode->editOffset = {0, 0, 0};
                         meshNode->mesh->setPosition(meshNode->globalPosition);
                         _api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
