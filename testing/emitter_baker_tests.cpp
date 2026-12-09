@@ -1118,9 +1118,9 @@ namespace test {
         }
         void updateAndDraw(const API &api) override {}
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
-            const std::uint8_t *background = framePixel(api, frame, {0.0f, 5.0f, 0.0f});
-            const std::uint8_t *mixed = framePixel(api, frame, {-5.0f, 5.0f, 0.0f});
-            const std::uint8_t *additive = framePixel(api, frame, {5.0f, 5.0f, 0.0f});
+            const std::uint8_t *background = framePixel(api, frame, {0.0f, 6.25f, 0.0f});
+            const std::uint8_t *mixed = framePixel(api, frame, {-5.0f, 6.25f, 0.0f});
+            const std::uint8_t *additive = framePixel(api, frame, {5.0f, 6.25f, 0.0f});
 
             EXPECT_TRUE(mixed[0] > background[0]);
             EXPECT_TRUE(mixed[0] <= std::max(int(background[0]), 0x80) + 4);
