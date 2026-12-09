@@ -749,6 +749,7 @@ void formVSBlock(const foundation::InputLayout &layout, const std::string &fixed
     vsout += codeBlock;
     
     vsout += "    gl_Position.y *= -1.0;\n";
+    vsout += "    gl_Position.z = 2.0 * gl_Position.z - gl_Position.w;\n";
     vsout += "}\n\n";    
 }
 void formFSBlock(const std::string &fixed, const std::string &consts, const std::string &inoutFS, const std::string &funcs, const std::string &cb, const std::string &fdefs, const bool *textureCube, std::string &fsout) {
