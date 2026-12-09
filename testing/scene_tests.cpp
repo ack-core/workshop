@@ -1132,7 +1132,7 @@ namespace test {
                 {2, -2, 0, 40, 0x3f, 1, 1, 1, 0},
             };
             api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
-            _voxels = api.scene->addVoxelMesh({api.rendering->createData(layouts::VTXMVOX, voxels, 2)}, {});
+            _voxels = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 2));
             _meshes.push_back(addQuad(api, true, {-3.0f, 1.0f, 0.0f}, {-1.0f, 3.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
             _meshes.push_back(addQuad(api, true, {-3.0f, -3.0f, 0.0f}, {-1.0f, -1.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
             _meshes.push_back(addQuad(api, true, {-1.0f, -0.8f, -0.5f}, {1.0f, 0.8f, 0.5f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
