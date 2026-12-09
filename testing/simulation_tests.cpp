@@ -564,6 +564,76 @@ namespace test {
         return true;
     }
 
+    bool simulationQuadGravity(const API &api) {
+        core::SimulationInterface::BodyPtr quad = addTestQuad(api, {20, 0, 0});
+        core::SimulationInterface::BodyPtr circle = addTestCircle(api, {25, 0, 0}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr disabled = addTestQuad(api, {30, 0, 0});
+        core::SimulationInterface::BodyPtr fixed = addTestQuad(api, {35, 0, 0});
+        disabled->setEnabled(false);
+        fixed->setMovable(false);
+
+        api.simulation->setGravity({0, 0, 2});
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(quad->getTransform().v3.z, 0.02f);
+        EXPECT_EQ_F(circle->getTransform().v3.z, 0.02f);
+        api.simulation->update(0.1f);
+        api.simulation->setGravity({0, 0, 0});
+
+        EXPECT_EQ_F(quad->getTransform().v3.x, 20.0f);
+        EXPECT_EQ_F(quad->getTransform().v3.z, 0.06f);
+        EXPECT_EQ_F(circle->getTransform().v3.z, 0.06f);
+        EXPECT_EQ_F(quad->getVelocity().z, 0.4f);
+        EXPECT_EQ_F(circle->getVelocity().z, 0.4f);
+        EXPECT_EQ_F(disabled->getTransform().v3.z, 0.0f);
+        EXPECT_EQ_F(fixed->getTransform().v3.z, 0.0f);
+        return true;
+    }
+
+    bool simulationQuadImpulseFades(const API &api) {
+        core::SimulationInterface::BodyPtr quad = addTestQuad(api, {20, 0, 10});
+        quad->addImpulse({1, 0, 0}, 1.0f);
+
+        api.simulation->update(0.1f);
+        const float step1 = quad->getTransform().v3.x - 20.0f;
+        EXPECT_EQ_F(step1, 0.1f);
+        EXPECT_EQ_F(quad->getVelocity().x, 0.0f);
+
+        api.simulation->update(0.1f);
+        const float step2 = quad->getTransform().v3.x - 20.0f - step1;
+        EXPECT_TRUE(step2 > 0.0f && step2 < step1);
+        EXPECT_EQ_F(quad->getVelocity().x, 0.0f);
+        return true;
+    }
+
+    bool simulationQuadDamping(const API &api) {
+        core::SimulationInterface::BodyPtr moving = addTestQuad(api, {20, 0, 20});
+        core::SimulationInterface::BodyPtr spinning = addTestQuad(api, {20, 0, 30});
+        core::SimulationInterface::BodyPtr hitter = addTestCircle(api, {20.8f, 0, 30.8f}, {0, 0, 0});
+        const auto angle = [&spinning] {
+            const math::vector3f forward = spinning->getTransform().v2.xyz;
+            return std::atan2(forward.x, forward.z);
+        };
+
+        api.simulation->update(0.1f);
+        hitter->setEnabled(false);
+        moving->setVelocity({10, 0, 0});
+        const float a0 = angle();
+
+        api.simulation->setDamping(50.0f);
+        api.simulation->update(0.1f);
+        const float a1 = angle();
+        EXPECT_EQ_F(moving->getVelocity().x, 9.33033f);
+        api.simulation->update(0.1f);
+        const float a2 = angle();
+        api.simulation->setDamping(100.0f);
+
+        EXPECT_LT(1.0e-3f, std::fabs(a0));
+        EXPECT_LT(0.0f, (a1 - a0) * a0);
+        EXPECT_LT(0.0f, (a2 - a1) * a0);
+        EXPECT_LT(std::fabs(a2 - a1), std::fabs(a1 - a0));
+        return true;
+    }
+
     bool simulationQuadCircleCollision(const API &api) {
         core::SimulationInterface::BodyPtr quad = addTestQuad(api, {0, 0, 110});
         core::SimulationInterface::BodyPtr side = addTestCircle(api, {0.8f, 0, 110}, {0, 0, 0});
@@ -821,6 +891,9 @@ namespace test {
         REGISTER_UNIT_TEST(simulationQuadProperties);
         REGISTER_UNIT_TEST(simulationQuadKeepsOrientation);
         REGISTER_UNIT_TEST(simulationQuadKeepsSpinning);
+        REGISTER_UNIT_TEST(simulationQuadGravity);
+        REGISTER_UNIT_TEST(simulationQuadImpulseFades);
+        REGISTER_UNIT_TEST(simulationQuadDamping);
         REGISTER_UNIT_TEST(simulationQuadCircleCollision);
         REGISTER_UNIT_TEST(simulationQuadsCollision);
         REGISTER_UNIT_TEST(simulationQuadObstacle);
