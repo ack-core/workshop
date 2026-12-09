@@ -529,6 +529,7 @@ namespace core {
             const math::vector2f maxSize = desc.getVector2f("maxSize", {});
             
             additiveBlend = desc.getBool("additiveBlend", false);
+            _isLooped = desc.getBool("looped", false);
             _bakingTimeSec = bakingTimeTable[desc.getInteger("bakingFrameType", 0)];
             _secondsPerTextureWidth = (_bakingTimeSec * float(map->getWidth()));
             
@@ -594,7 +595,7 @@ namespace core {
             float koeff = std::max(totalTimeSec, 0.0f) / _secondsPerTextureWidth;
             if (koeff >= 1.0f) {
                 koeff = koeff - float(int(koeff));
-                _constants.t0_t1_mask_cap.z = TYPE_MASK_ALL;
+                _constants.t0_t1_mask_cap.z = _isLooped ? TYPE_MASK_ALL : 0.0f;
             }
             else {
                 _constants.t0_t1_mask_cap.z = TYPE_MASK_NEWBORN;
@@ -608,6 +609,7 @@ namespace core {
         }
         
     private:
+        bool _isLooped;
         float _secondsPerTextureWidth;
         float _bakingTimeSec;
 
