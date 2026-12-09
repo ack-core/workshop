@@ -715,6 +715,62 @@ namespace test {
         return true;
     }
 
+    bool util_description_serialize_text_test(const API &api) {
+        util::Description src;
+        src.setInteger("b", 2);
+        src.setNumber("a", 1.23456);
+        src.setString("c", "x", false);
+        src.setString("c", "y", false);
+        src.setBool("f", true, false);
+        src.setBool("f", false, false);
+        src.setVector2f("v", math::vector2f(1e-5f, -0.5f));
+        util::Description *d = src.setDescription("d");
+        d->setInteger("x", 1);
+        d->setDescription("e")->setInteger("y", 2);
+
+        const std::string text = util::Description::serialize(src);
+        EXPECT_EQ(text,
+            "a : number = 1.2346\r\n"
+            "b : integer = 2\r\n"
+            "c : string[2] = \"x\"  \"y\"\r\n"
+            "d {\r\n"
+            "    e {\r\n"
+            "        y : integer = 2\r\n"
+            "    }\r\n\r\n"
+            "    x : integer = 1\r\n"
+            "}\r\n\r\n"
+            "f : bool = true\r\n"
+            "f : bool = false\r\n"
+            "v : vector2f = 0.0000 -0.5000\r\n"
+        );
+
+        const util::Description desc = util::Description::parse(text);
+        EXPECT_EQ(desc.size(), src.size());
+        EXPECT_EQ_F(*desc.getNumber("a"), 1.2346f);
+        EXPECT_EQ_F(desc.getVector2f("v")->x, 0.0f);
+        auto f = desc.find("f");
+        EXPECT_EQ(std::get<bool>(f->second), true);
+        EXPECT_EQ(std::get<bool>((++f)->second), false);
+
+        EXPECT_EQ(util::Description::serialize(util::Description()), "");
+
+        return true;
+    }
+
+    bool util_description_serialize_mixed_types_test(const API &api) {
+        const util::Description values = util::Description::parse(util::Description::serialize(util::Description::parse("a : integer = 1 a : string = \"x\"")));
+        EXPECT_EQ(values.size(), 2u);
+        EXPECT_EQ(*values.getInteger("a"), 1);
+        EXPECT_EQ(*values.getString("a"), "x");
+
+        const util::Description block = util::Description::parse(util::Description::serialize(util::Description::parse("a : integer = 1 a { }")));
+        EXPECT_EQ(block.size(), 2u);
+        EXPECT_EQ(*block.getInteger("a"), 1);
+        EXPECT_TRUE(block.getDescription("a") != nullptr);
+
+        return true;
+    }
+
     bool util_description_collections_test(const API &api) {
         util::Description desc;
         desc.setInteger("a", 1);
@@ -1239,6 +1295,8 @@ namespace test {
         REGISTER_UNIT_TEST(util_description_parse_test);
         REGISTER_UNIT_TEST(util_description_parse_layout_test);
         REGISTER_UNIT_TEST(util_description_serialize_test);
+        REGISTER_UNIT_TEST(util_description_serialize_text_test);
+        REGISTER_UNIT_TEST(util_description_serialize_mixed_types_test);
         REGISTER_UNIT_TEST(util_description_collections_test);
         REGISTER_UNIT_TEST(util_description_typed_arrays_parse_test);
         REGISTER_UNIT_TEST(util_description_typed_arrays_serialize_test);
