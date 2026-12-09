@@ -53,5 +53,6 @@ namespace game {
         bool _animationRemoved(const std::string &data);
         bool _animationParameters(const std::string &data);
         bool _animationPlay(const std::string &data);
+        bool _meshFrame(const std::string &data);
     };
 }

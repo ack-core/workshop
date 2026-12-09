@@ -627,6 +627,10 @@
                         <input type="number" id="inspect_mesh_anim_time" style="width: 66px" step="10" min="100" max="9000" value="100" onchange="uiBindings.meshAnimationParameters()">
                     </div>
                     <div class="editor_inspect_row">
+                        <label>Frame:</label>
+                        <input type="range" id="inspect_mesh_frame" step="1" min="0" max="0" value="0" oninput="uiEditor.sendMsg('editor.mesh.frame', this.value)">
+                    </div>
+                    <div class="editor_inspect_row">
                         <select id="inspect_mesh_anim_list" size="10" style="height: 200px" onchange="uiEditor.sendMsg('editor.mesh.animationSelected', this.value)"></select>
                         <div class="editor_nodes_buttons">
                             <button id="button_mesh_anim_play" class="editor_top_button" title="Play animation" onclick="uiBindings.meshAnimationPlay()">&#x25B6;</button>
@@ -654,10 +658,12 @@
                 utility.setElementValue("inspect_mesh_anim_first", first);
                 utility.setElementValue("inspect_mesh_anim_last", last);
                 utility.setElementValue("inspect_mesh_anim_time", time);
+                Object.assign(document.getElementById("inspect_mesh_frame"), { min: first, max: last, value: first });
             }
             uiEditor["engine.mesh.editing"] = function(data) {
                 document.getElementById("inspect_mesh_anim_list").replaceChildren();
                 ["name", "first", "last", "time"].forEach(k => utility.setElementValue("inspect_mesh_anim_" + k, ""));
+                Object.assign(document.getElementById("inspect_mesh_frame"), { min: 0, max: 0, value: 0 });
                 utility.showSection("node_1_resource_list", false);
                 document.getElementById("edit_resource_buttons").hidden = false;
                 uiInspectMappingEdit["inspect_mesh"].forEach(item => {
