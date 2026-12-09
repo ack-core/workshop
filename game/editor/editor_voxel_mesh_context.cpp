@@ -42,6 +42,7 @@ namespace game {
         _handlers["editor.mesh.animationSelected"] = &EditorVoxelMeshContext::_animationSelected;
         _handlers["editor.mesh.animationParameters"] = &EditorVoxelMeshContext::_animationParameters;
         _handlers["editor.mesh.animationPlay"] = &EditorVoxelMeshContext::_animationPlay;
+        _handlers["editor.mesh.frame"] = &EditorVoxelMeshContext::_meshFrame;
         
         _editorEventsToken = _api.platform->addEditorEventHandler([this](const std::string &msg, const std::string &data) {
             auto handler = _handlers[msg];
@@ -272,6 +273,19 @@ namespace game {
     bool EditorVoxelMeshContext::_animationPlay(const std::string &data) {
         _currentAnimationTime = 0.0f;
         _animationLooped = data == "1";
+        return true;
+    }
+    bool EditorVoxelMeshContext::_meshFrame(const std::string &data) {
+        std::shared_ptr<EditorNodeVoxelMesh> node = std::dynamic_pointer_cast<EditorNodeVoxelMesh>(_nodeAccess.getSelectedNode().lock());
+        if (node && node->mesh) {
+            auto anim = node->animations.find(_currentAnimation);
+            util::strstream input(data.c_str(), data.length());
+            int index = 0;
+            if (anim != node->animations.end() && input >> index) {
+                _currentAnimationTime.reset();
+                node->mesh->setFrame(std::uint32_t(std::clamp(index, anim->second.x, anim->second.y)));
+            }
+        }
         return true;
     }
 

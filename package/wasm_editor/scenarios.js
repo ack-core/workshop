@@ -345,4 +345,19 @@ module.exports = {
         await page.evaluate(() => utility.selectNode('new0'));
         await expectNode('meshes/ruins');
     },
+    scenario_voxel_mesh_frame_slider: async page => {
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_10');
+        await ACTION(page, 'node_resource_list', 'meshes/knight');
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'voxel_mesh_edit_1');
+        await ACTION(page, 'inspect_mesh_anim_list', 'death');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_mesh_frame').min == '14' && document.getElementById('inspect_mesh_frame').max == '23');
+        await page.evaluate(() => {
+            const slider = document.getElementById('inspect_mesh_frame');
+            slider.value = slider.max;
+            slider.dispatchEvent(new Event('input'));
+        });
+        await EXPECT_TRUE(page, () => testing_value('inspect_mesh_frame') == '23');
+    },
 };
