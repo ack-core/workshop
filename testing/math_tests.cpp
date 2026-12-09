@@ -32,6 +32,13 @@ namespace {
     bool nearBound(const math::bound3f &b, float xmin, float ymin, float zmin, float xmax, float ymax, float zmax) {
         return near3({b.xmin, b.ymin, b.zmin}, xmin, ymin, zmin) && near3({b.xmax, b.ymax, b.zmax}, xmax, ymax, zmax);
     }
+    bool nearTransform(const math::transform3f &t, const math::transform3f &r) {
+        return near4(t.row0, r.m11, r.m12, r.m13, r.m14) && near4(t.row1, r.m21, r.m22, r.m23, r.m24) && near4(t.row2, r.m31, r.m32, r.m33, r.m34) && near4(t.row3, r.m41, r.m42, r.m43, r.m44);
+    }
+    math::vector3f unprojected(const math::vector4f &v, const math::transform3f &inv) {
+        const math::vector4f p = v.transformed(inv);
+        return {p.x / p.w, p.y / p.w, p.z / p.w};
+    }
 }
 
 namespace test {
@@ -771,6 +778,40 @@ namespace test {
         return true;
     }
 
+    bool math_transform3f_projective_inverted_test(const API &api) {
+        const math::transform3f id = math::transform3f::identity();
+        const math::transform3f view = math::transform3f::lookAtRH({2.0f, 1.0f, 3.0f}, {-2.0f, 1.0f, 0.0f}, {0.0f, 2.0f, 0.0f});
+        const math::transform3f viewi = view.inverted();
+        EXPECT_TRUE(near4(viewi.row0, 0.6f, 0.0f, -0.8f, 0.0f));
+        EXPECT_TRUE(near4(viewi.row1, 0.0f, 1.0f, 0.0f, 0.0f));
+        EXPECT_TRUE(near4(viewi.row2, 0.8f, 0.0f, 0.6f, 0.0f));
+        EXPECT_TRUE(near4(viewi.row3, 2.0f, 1.0f, 3.0f, 1.0f));
+
+        const math::transform3f proj = math::transform3f::perspectiveFovRH(MATH_PI * 0.5f, 2.0f, 1.0f, 3.0f);
+        const math::transform3f proji = proj.inverted();
+        EXPECT_TRUE(nearTransform(proj * proji, id));
+        EXPECT_TRUE(nearTransform(proji * proj, id));
+        EXPECT_TRUE(near3(unprojected({-1.0f, -1.0f, 0.0f, 1.0f}, proji), -6.0f, -3.0f, -3.0f));
+        EXPECT_TRUE(near3(unprojected({0.5f, 0.0f, 0.5f, 1.0f}, proji), 1.5f, 0.0f, -1.5f));
+
+        const math::transform3f plm = math::transform3f::platformPerspectiveFovRH(MATH_PI / 3.0f, 0.5f, 2.0f, 10.0f);
+        const math::transform3f plmi = plm.inverted();
+        EXPECT_TRUE(nearTransform(plm * plmi, id));
+        EXPECT_TRUE(nearTransform(plmi * plm, id));
+        const math::vector4f c = math::vector4f(1.5f, -2.0f, -4.0f, 1.0f).transformed(plm);
+        EXPECT_TRUE(near3(unprojected({c.x / c.w, c.y / c.w, c.z / c.w, 1.0f}, plmi), 1.5f, -2.0f, -4.0f));
+
+        const math::transform3f vp = view * proj;
+        const math::transform3f vpi = vp.inverted();
+        EXPECT_TRUE(near3(unprojected({0.0f, 0.0f, 1.0f, 1.0f}, vpi), 1.2f, 1.0f, 2.4f));
+        EXPECT_TRUE(near3(unprojected({0.0f, 0.0f, 0.0f, 1.0f}, vpi), -0.4f, 1.0f, 1.2f));
+        EXPECT_TRUE(near3(unprojected({1.0f, 1.0f, 1.0f, 1.0f}, vpi), 2.4f, 2.0f, 0.8f));
+        EXPECT_TRUE(near3(unprojected({1.0f, 1.0f, 0.0f, 1.0f}, vpi), 3.2f, 4.0f, -3.6f));
+        EXPECT_TRUE(nearTransform(vpi.inverted(), vp));
+
+        return true;
+    }
+
     bool math_bound3f_world_bounds_test(const API &api) {
         const math::transform3f id = math::transform3f::identity();
         const math::transform3f t = id.translated({1.0f, 2.0f, 3.0f});
@@ -1052,6 +1093,7 @@ namespace test {
         REGISTER_UNIT_TEST(math_color_conversion_test);
         REGISTER_UNIT_TEST(math_transform3f_camera_test);
         REGISTER_UNIT_TEST(math_platform_perspective_test);
+        REGISTER_UNIT_TEST(math_transform3f_projective_inverted_test);
         REGISTER_UNIT_TEST(math_bound3f_world_bounds_test);
         REGISTER_UNIT_TEST(math_bound3f_arbitrary_transform_bounds_test);
         REGISTER_UNIT_TEST(math_ray_geometry_test);
