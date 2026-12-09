@@ -1283,9 +1283,9 @@ namespace test {
         }
 
     protected:
-        static inline const math::vector3f UP = {-2.5f, 0.0f, 0.0f};
-        static inline const math::vector3f SIDE = {0.0f, 0.0f, 0.0f};
-        static inline const math::vector3f DOWN = {2.5f, 0.0f, 0.0f};
+        const math::vector3f UP = {-2.5f, 0.0f, 0.0f};
+        const math::vector3f SIDE = {0.0f, 0.0f, 0.0f};
+        const math::vector3f DOWN = {2.5f, 0.0f, 0.0f};
 
         void initScene(const API &api, const math::color &dark, const math::vector3f &sunDirection, const math::color &sunColor) {
             _scene = api.scene;
