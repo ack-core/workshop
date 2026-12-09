@@ -959,6 +959,51 @@ namespace test {
         EXPECT_LT(std::fabs(back->getTransform().v3.z - 358.0f), 1.0e-4f);
         return true;
     }
+
+    bool simulationCircleInsideObstaclePushout(const API &api) {
+        core::SimulationInterface::BodyPtr wall = addTestWall(api);
+        core::SimulationInterface::BodyPtr nearLeft = addTestCircle(api, {2.4f, 0, 0}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr nearRight = addTestCircle(api, {3.7f, 0, 3}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr fixed = addTestCircle(api, {3.0f, 0, 6}, {0, 0, 0});
+        fixed->setMovable(false);
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(nearLeft->getTransform().v3.x, 1.5f);
+        EXPECT_EQ_F(nearLeft->getTransform().v3.z, 0.0f);
+        EXPECT_EQ_F(nearLeft->getVelocity().x, -9.0f);
+        EXPECT_EQ_F(nearRight->getTransform().v3.x, 4.5f);
+        EXPECT_EQ_F(nearRight->getTransform().v3.z, 3.0f);
+        EXPECT_EQ_F(nearRight->getVelocity().x, 8.0f);
+        EXPECT_EQ_F(fixed->getTransform().v3.x, 3.0f);
+        EXPECT_EQ_F(fixed->getTransform().v3.z, 6.0f);
+        return true;
+    }
+
+    bool simulationCircleInsideQuadPushout(const API &api) {
+        core::SimulationInterface::BodyPtr quad = addTestQuad(api, {0, 0, 300});
+        core::SimulationInterface::BodyPtr side = addTestQuad(api, {0, 0, 310});
+        core::SimulationInterface::BodyPtr rotatedA = addTestQuad(api, {0, 0, 320}, 1.5707963f);
+        core::SimulationInterface::BodyPtr rotatedB = addTestQuad(api, {0, 0, 330}, 1.5707963f);
+        core::SimulationInterface::BodyPtr alongX = addTestCircle(api, {0.3f, 0, 300.2f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr alongZ = addTestCircle(api, {0.1f, 0, 310.8f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr rotatedZ = addTestCircle(api, {0.2f, 0, 320.3f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr rotatedX = addTestCircle(api, {0.8f, 0, 330.1f}, {0, 0, 0});
+        for (const core::SimulationInterface::BodyPtr &body : {quad, side, rotatedA, rotatedB}) {
+            body->setMovable(false);
+        }
+
+        api.simulation->update(0.1f);
+        EXPECT_LT(std::fabs(alongX->getTransform().v3.x - 1.0f), 1.0e-4f);
+        EXPECT_LT(std::fabs(alongX->getTransform().v3.z - 300.2f), 1.0e-4f);
+        EXPECT_LT(std::fabs(alongZ->getTransform().v3.x - 0.1f), 1.0e-4f);
+        EXPECT_LT(std::fabs(alongZ->getTransform().v3.z - 311.5f), 1.0e-4f);
+        EXPECT_LT(std::fabs(rotatedZ->getTransform().v3.x - 0.2f), 1.0e-4f);
+        EXPECT_LT(std::fabs(rotatedZ->getTransform().v3.z - 321.0f), 1.0e-4f);
+        EXPECT_LT(std::fabs(rotatedX->getTransform().v3.x - 1.5f), 1.0e-4f);
+        EXPECT_LT(std::fabs(rotatedX->getTransform().v3.z - 330.1f), 1.0e-4f);
+        EXPECT_LT(std::fabs(quad->getTransform().v3.x), 1.0e-4f);
+        return true;
+    }
 }
 
 namespace test {
@@ -1047,6 +1092,8 @@ namespace test {
         REGISTER_UNIT_TEST(simulationConvexesCollision);
         REGISTER_UNIT_TEST(simulationConvexOffCenterHit);
         REGISTER_UNIT_TEST(simulationConvexCenterOfMass);
+        REGISTER_UNIT_TEST(simulationCircleInsideObstaclePushout);
+        REGISTER_UNIT_TEST(simulationCircleInsideQuadPushout);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
