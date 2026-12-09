@@ -1269,7 +1269,6 @@ namespace test {
             return std::make_unique<scene_environment_sun_lighting_test>();
         }
         ~scene_environment_sun_lighting_test() override {
-            _scene->setAOEnabled(true);
             _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
         }
         void init(const API &api) override {
@@ -1290,8 +1289,7 @@ namespace test {
 
         void initScene(const API &api, const math::color &dark, const math::vector3f &sunDirection, const math::color &sunColor) {
             _scene = api.scene;
-            _scene->setAOEnabled(false);
-            _scene->setEnvironment(dark, sunDirection, sunColor, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 1.0f}, {1000.0f, 2000.0f});
+            _scene->setEnvironment(dark,sunDirection, sunColor, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 1.0f}, {1000.0f, 2000.0f});
             _scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
             _meshes.push_back(addNormalQuad(api, UP, {0.0f, 1.0f, 0.0f}));
             _meshes.push_back(addNormalQuad(api, SIDE, {1.0f, 0.0f, 0.0f}));
