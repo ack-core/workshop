@@ -1262,6 +1262,101 @@ namespace test {
     private:
         core::SceneInterfacePtr _scene;
     };
+
+    class scene_environment_sun_lighting_test : public scene_custom_mesh_depth_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_environment_sun_lighting_test>();
+        }
+        ~scene_environment_sun_lighting_test() override {
+            _scene->setAOEnabled(true);
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
+        }
+        void init(const API &api) override {
+            initScene(api, {0.3f, 0.3f, 0.3f, 1.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 1.0f, 1.0f, 1.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, UP), 128, 128, 128));        // lambert 1: full palette color
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, SIDE), 83, 83, 83));         // lambert 0.5: dark + (1 - dark) * 0.5
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, DOWN), 38, 38, 38));         // lambert 0: dark only
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.0f, 2.5f, 0.0f}), 0, 0, 255)); // background: fog color
+            return true;
+        }
+
+    protected:
+        static inline const math::vector3f UP = {-2.5f, 0.0f, 0.0f};
+        static inline const math::vector3f SIDE = {0.0f, 0.0f, 0.0f};
+        static inline const math::vector3f DOWN = {2.5f, 0.0f, 0.0f};
+
+        void initScene(const API &api, const math::color &dark, const math::vector3f &sunDirection, const math::color &sunColor) {
+            _scene = api.scene;
+            _scene->setAOEnabled(false);
+            _scene->setEnvironment(dark, sunDirection, sunColor, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 1.0f}, {1000.0f, 2000.0f});
+            _scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _meshes.push_back(addNormalQuad(api, UP, {0.0f, 1.0f, 0.0f}));
+            _meshes.push_back(addNormalQuad(api, SIDE, {1.0f, 0.0f, 0.0f}));
+            _meshes.push_back(addNormalQuad(api, DOWN, {0.0f, -1.0f, 0.0f}));
+        }
+        static auto addNormalQuad(const API &api, const math::vector3f &center, const math::vector3f &normal) -> core::SceneInterface::CustomMeshPtr {
+            const char *shaderSrc = R"(
+                const {
+                    gbuffer : float4
+                }
+                vssrc {
+                    output_position = _transform(float4(vertex_position.xyz, 1.0), frame_plmVPMatrix);
+                }
+                fssrc {
+                    output_color[0] = const_gbuffer;
+                }
+            )";
+            const float vertexes[] = {
+                center.x - 1.0f, center.y - 1.0f, 0.0f,
+                center.x + 1.0f, center.y - 1.0f, 0.0f,
+                center.x - 1.0f, center.y + 1.0f, 0.0f,
+                center.x + 1.0f, center.y + 1.0f, 0.0f,
+            };
+            const math::vector4f gbuffer = {0.5f + 0.5f * normal.x, 0.5f + 0.5f * normal.y, 0.5f + 0.5f * normal.z, 61.0f / 255.0f};
+            core::SceneInterface::CustomMeshPtr result = api.scene->addCustomMesh({.attributes = {{"position", foundation::InputAttributeFormat::FLOAT3}}}, shaderSrc, true);
+            result->setGeometry(foundation::RenderTopology::TRIANGLESTRIP, vertexes, 4);
+            result->setShaderConstants(&gbuffer);
+            return result;
+        }
+
+    private:
+        core::SceneInterfacePtr _scene;
+    };
+
+    class scene_environment_sun_color_test : public scene_environment_sun_lighting_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_environment_sun_color_test>();
+        }
+        void init(const API &api) override {
+            initScene(api, {0.3f, 0.3f, 0.3f, 1.0f}, {1.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, SIDE), 128, 38, 38));        // facing sun: brightest, only red grows
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, UP), 83, 38, 38));           // perpendicular to sun
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, DOWN), 83, 38, 38));         // perpendicular to sun
+            return true;
+        }
+    };
+
+    class scene_environment_white_dark_test : public scene_environment_sun_lighting_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_environment_white_dark_test>();
+        }
+        void init(const API &api) override {
+            initScene(api, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, UP), 128, 128, 128));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, SIDE), 128, 128, 128));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, DOWN), 128, 128, 128));
+            return true;
+        }
+    };
 }
 
 namespace test {
@@ -1274,6 +1369,9 @@ namespace test {
         REGISTER_UNIT_TEST(scene_voxel_mesh_frames_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_depth_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_blending_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_environment_sun_lighting_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_environment_sun_color_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_environment_white_dark_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_line_square_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_custom_mesh_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_custom_mesh_test);
