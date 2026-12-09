@@ -1098,11 +1098,11 @@ namespace test {
             return std::make_unique<emitter_baker_additive_blend_test>();
         }
         void init(const API &api) override {
-            // Two dense columns of dark gray half-transparent particles overlapping each other
+            // Two columns of 4 big gray half-transparent quads, each overlapping the next one
             // Left one is mixed: not brighter than the texture, right one is additive: overlaps sum up above the texture brightness
             //
-            const core::EmitterBakerPtr baker = makeFlyingFromPointBaker({0.0f, 10.0f, 0.0f}, 50, "0 0.5 0", "0 0.5 0", "0 0.5 0");
-            const std::uint32_t gray = 0xff404040;
+            const core::EmitterBakerPtr baker = makeFlyingFromPointBaker({0.0f, 10.0f, 0.0f}, 4, "0 4 0", "0 4 0", "0 0.5 0");
+            const std::uint32_t gray = 0xff808080;
             const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, { &gray });
             util::Description desc = baker->getDescription();
             desc.setInteger("particleOrientation", 1);
@@ -1112,18 +1112,18 @@ namespace test {
             for (std::size_t i = 0; i < 2; i++) {
                 desc.setBool("additiveBlend", i == 1);
                 _particles[i] = api.scene->addParticles(texture, baker->getMap(api.rendering), desc);
-                _particles[i]->setPosition({-4.0f + 8.0f * float(i), 0.0f, 0.0f});
+                _particles[i]->setPosition({-5.0f + 10.0f * float(i), 0.0f, 0.0f});
                 _particles[i]->setTimings(1.5f, 0.0f, {});
             }
         }
         void updateAndDraw(const API &api) override {}
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
             const std::uint8_t *background = framePixel(api, frame, {0.0f, 5.0f, 0.0f});
-            const std::uint8_t *mixed = framePixel(api, frame, {-4.0f, 5.0f, 0.0f});
-            const std::uint8_t *additive = framePixel(api, frame, {4.0f, 5.0f, 0.0f});
+            const std::uint8_t *mixed = framePixel(api, frame, {-5.0f, 5.0f, 0.0f});
+            const std::uint8_t *additive = framePixel(api, frame, {5.0f, 5.0f, 0.0f});
 
             EXPECT_TRUE(mixed[0] > background[0]);
-            EXPECT_TRUE(mixed[0] <= std::max(int(background[0]), 0x40) + 4);
+            EXPECT_TRUE(mixed[0] <= std::max(int(background[0]), 0x80) + 4);
             EXPECT_TRUE(additive[0] > mixed[0] + 16);
             return true;
         }
