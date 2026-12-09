@@ -37,9 +37,9 @@ namespace {
         return body;
     }
 
-    core::SimulationInterface::BodyPtr addTestPolygon(const test::API &api, const math::vector3f &position, float angle = 0.0f, const math::vector3f &center = {0, 0, 0}) {
+    core::SimulationInterface::BodyPtr addTestConvex(const test::API &api, const math::vector3f &position, float angle = 0.0f, const math::vector3f &center = {0, 0, 0}) {
         util::Description desc;
-        desc.setInteger("type", int(core::SimulationInterface::ShapeType::PolygonXZ));
+        desc.setInteger("type", int(core::SimulationInterface::ShapeType::ConvexXZ));
         desc.setNumber("mass", 1.0);
         desc.setVector3f("center", center);
         desc.setVector3f("points", math::vector3f(-1.0f, 0.0f, -0.5f), false);
@@ -838,89 +838,89 @@ namespace test {
         return true;
     }
 
-    bool simulationPolygonProperties(const API &api) {
+    bool simulationConvexProperties(const API &api) {
         api.simulation->update(0.0f);
-        const std::size_t polygonsBefore = api.simulation->getStatistics().polygonsXZCount;
+        const std::size_t convexesBefore = api.simulation->getStatistics().convexesXZCount;
         {
-            core::SimulationInterface::BodyPtr polygon = addTestPolygon(api, {0, 0, 300}, 1.5707963f);
-            EXPECT_TRUE(polygon->getType() == core::SimulationInterface::ShapeType::PolygonXZ);
-            EXPECT_EQ_F(polygon->getRadius(), 0.0f);
-            EXPECT_LT((polygon->getTransform().v0.xyz - math::vector3f(0, 0, 1)).length(), 1.0e-4f);
-            polygon->setMovable(false);
+            core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 300}, 1.5707963f);
+            EXPECT_TRUE(convex->getType() == core::SimulationInterface::ShapeType::ConvexXZ);
+            EXPECT_EQ_F(convex->getRadius(), 0.0f);
+            EXPECT_LT((convex->getTransform().v0.xyz - math::vector3f(0, 0, 1)).length(), 1.0e-4f);
+            convex->setMovable(false);
 
             core::SimulationInterface::BodyPtr alongZ = addTestCircle(api, {0, 0, 301.3f}, {0, 0, 0});
             core::SimulationInterface::BodyPtr alongX = addTestCircle(api, {0.8f, 0, 300}, {0, 0, 0});
             api.simulation->update(0.1f);
 
-            EXPECT_EQ(api.simulation->getStatistics().polygonsXZCount, polygonsBefore + 1);
+            EXPECT_EQ(api.simulation->getStatistics().convexesXZCount, convexesBefore + 1);
             EXPECT_LT(std::fabs(alongZ->getTransform().v3.z - 301.5f), 1.0e-4f);
             EXPECT_LT(std::fabs(alongX->getTransform().v3.x - 1.0f), 1.0e-4f);
         }
         api.simulation->update(0.0f);
-        EXPECT_EQ(api.simulation->getStatistics().polygonsXZCount, polygonsBefore);
+        EXPECT_EQ(api.simulation->getStatistics().convexesXZCount, convexesBefore);
         return true;
     }
 
-    bool simulationPolygonKeepsOrientation(const API &api) {
-        core::SimulationInterface::BodyPtr polygon = addTestPolygon(api, {0, 0, 310}, 0.5f);
-        const math::vector3f axisX = polygon->getTransform().v0.xyz;
-        polygon->setVelocity({1, 0, 1});
+    bool simulationConvexKeepsOrientation(const API &api) {
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 310}, 0.5f);
+        const math::vector3f axisX = convex->getTransform().v0.xyz;
+        convex->setVelocity({1, 0, 1});
         api.simulation->update(0.1f);
         api.simulation->update(0.1f);
 
-        EXPECT_LT((polygon->getTransform().v0.xyz - axisX).length(), 1.0e-4f);
-        EXPECT_LT((polygon->getTransform().v3.xyz - math::vector3f(0.2f, 0, 310.2f)).length(), 1.0e-4f);
+        EXPECT_LT((convex->getTransform().v0.xyz - axisX).length(), 1.0e-4f);
+        EXPECT_LT((convex->getTransform().v3.xyz - math::vector3f(0.2f, 0, 310.2f)).length(), 1.0e-4f);
         return true;
     }
 
-    bool simulationPolygonObstacle(const API &api) {
+    bool simulationConvexObstacle(const API &api) {
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
-        core::SimulationInterface::BodyPtr polygon = addTestPolygon(api, {0, 0, 0});
-        polygon->setVelocity({1, 0, 0});
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 0});
+        convex->setVelocity({1, 0, 0});
 
         for (int i = 0; i < 30; i++) {
             api.simulation->update(0.1f);
-            EXPECT_LT(polygon->getTransform().v3.x + 1.0f, 2.0f + 1.0e-3f);
+            EXPECT_LT(convex->getTransform().v3.x + 1.0f, 2.0f + 1.0e-3f);
         }
 
-        EXPECT_LT(std::fabs(polygon->getTransform().v3.x - 1.0f), 1.0e-4f);
-        EXPECT_LT((polygon->getTransform().v0.xyz - math::vector3f(1, 0, 0)).length(), 1.0e-4f);
+        EXPECT_LT(std::fabs(convex->getTransform().v3.x - 1.0f), 1.0e-4f);
+        EXPECT_LT((convex->getTransform().v0.xyz - math::vector3f(1, 0, 0)).length(), 1.0e-4f);
         return true;
     }
 
-    bool simulationPolygonCircleCollision(const API &api) {
-        core::SimulationInterface::BodyPtr polygon = addTestPolygon(api, {0, 0, 320});
+    bool simulationConvexCircleCollision(const API &api) {
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 320});
         core::SimulationInterface::BodyPtr circle = addTestCircle(api, {1.3f, 0, 320}, {0, 0, 0});
-        polygon->setMovable(false);
+        convex->setMovable(false);
 
         api.simulation->update(0.1f);
         EXPECT_EQ_F(circle->getTransform().v3.x, 1.5f);
-        EXPECT_EQ_F(polygon->getTransform().v3.x, 0.0f);
+        EXPECT_EQ_F(convex->getTransform().v3.x, 0.0f);
 
-        polygon->setMovable(true);
+        convex->setMovable(true);
         circle->setTransform(math::transform3f::identity().translated({1.3f, 0, 320}));
         api.simulation->update(0.1f);
         EXPECT_EQ_F(circle->getTransform().v3.x, 1.4f);
-        EXPECT_EQ_F(polygon->getTransform().v3.x, -0.1f);
-        EXPECT_LT((polygon->getTransform().v0.xyz - math::vector3f(1, 0, 0)).length(), 1.0e-4f);
+        EXPECT_EQ_F(convex->getTransform().v3.x, -0.1f);
+        EXPECT_LT((convex->getTransform().v0.xyz - math::vector3f(1, 0, 0)).length(), 1.0e-4f);
         return true;
     }
 
-    bool simulationPolygonQuadCollision(const API &api) {
-        core::SimulationInterface::BodyPtr polygon = addTestPolygon(api, {0, 0, 330});
+    bool simulationConvexQuadCollision(const API &api) {
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 330});
         core::SimulationInterface::BodyPtr quad = addTestQuad(api, {1.4f, 0, 330});
-        polygon->setMovable(false);
+        convex->setMovable(false);
 
         api.simulation->update(0.1f);
         EXPECT_LT(std::fabs(quad->getTransform().v3.x - 1.5f), 1.0e-4f);
         EXPECT_LT((quad->getTransform().v2.xyz - math::vector3f(0, 0, 1)).length(), 1.0e-4f);
-        EXPECT_EQ_F(polygon->getTransform().v3.x, 0.0f);
+        EXPECT_EQ_F(convex->getTransform().v3.x, 0.0f);
         return true;
     }
 
-    bool simulationPolygonsCollision(const API &api) {
-        core::SimulationInterface::BodyPtr a = addTestPolygon(api, {0, 0, 340});
-        core::SimulationInterface::BodyPtr b = addTestPolygon(api, {1.8f, 0, 340});
+    bool simulationConvexesCollision(const API &api) {
+        core::SimulationInterface::BodyPtr a = addTestConvex(api, {0, 0, 340});
+        core::SimulationInterface::BodyPtr b = addTestConvex(api, {1.8f, 0, 340});
 
         api.simulation->update(0.1f);
         EXPECT_LT(std::fabs(a->getTransform().v3.x + 0.1f), 1.0e-4f);
@@ -928,11 +928,11 @@ namespace test {
         return true;
     }
 
-    bool simulationPolygonOffCenterHit(const API &api) {
-        core::SimulationInterface::BodyPtr polygon = addTestPolygon(api, {0, 0, 350});
+    bool simulationConvexOffCenterHit(const API &api) {
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 350});
         core::SimulationInterface::BodyPtr hitter = addTestCircle(api, {1.3f, 0, 350.4f}, {0, 0, 0});
-        const auto angle = [&polygon] {
-            const math::vector3f axisX = polygon->getTransform().v0.xyz;
+        const auto angle = [&convex] {
+            const math::vector3f axisX = convex->getTransform().v0.xyz;
             return std::atan2(axisX.z, axisX.x);
         };
 
@@ -947,14 +947,14 @@ namespace test {
         return true;
     }
 
-    bool simulationPolygonCenterOfMass(const API &api) {
-        core::SimulationInterface::BodyPtr polygon = addTestPolygon(api, {0, 0, 360}, 1.5707963f, {0.5f, 0, 0});
+    bool simulationConvexCenterOfMass(const API &api) {
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 360}, 1.5707963f, {0.5f, 0, 0});
         core::SimulationInterface::BodyPtr front = addTestCircle(api, {0, 0, 360.8f}, {0, 0, 0});
         core::SimulationInterface::BodyPtr back = addTestCircle(api, {0, 0, 358.2f}, {0, 0, 0});
-        polygon->setMovable(false);
+        convex->setMovable(false);
 
         api.simulation->update(0.1f);
-        EXPECT_LT((polygon->getTransform().v3.xyz - math::vector3f(0, 0, 360)).length(), 1.0e-4f);
+        EXPECT_LT((convex->getTransform().v3.xyz - math::vector3f(0, 0, 360)).length(), 1.0e-4f);
         EXPECT_LT(std::fabs(front->getTransform().v3.z - 361.0f), 1.0e-4f);
         EXPECT_LT(std::fabs(back->getTransform().v3.z - 358.0f), 1.0e-4f);
         return true;
@@ -1039,14 +1039,14 @@ namespace test {
         REGISTER_UNIT_TEST(simulationConstraintReleasedBody);
         REGISTER_UNIT_TEST(simulationQuadDescriptionContacts);
         REGISTER_UNIT_TEST(simulationQuadDescriptionObstacle);
-        REGISTER_UNIT_TEST(simulationPolygonProperties);
-        REGISTER_UNIT_TEST(simulationPolygonKeepsOrientation);
-        REGISTER_UNIT_TEST(simulationPolygonObstacle);
-        REGISTER_UNIT_TEST(simulationPolygonCircleCollision);
-        REGISTER_UNIT_TEST(simulationPolygonQuadCollision);
-        REGISTER_UNIT_TEST(simulationPolygonsCollision);
-        REGISTER_UNIT_TEST(simulationPolygonOffCenterHit);
-        REGISTER_UNIT_TEST(simulationPolygonCenterOfMass);
+        REGISTER_UNIT_TEST(simulationConvexProperties);
+        REGISTER_UNIT_TEST(simulationConvexKeepsOrientation);
+        REGISTER_UNIT_TEST(simulationConvexObstacle);
+        REGISTER_UNIT_TEST(simulationConvexCircleCollision);
+        REGISTER_UNIT_TEST(simulationConvexQuadCollision);
+        REGISTER_UNIT_TEST(simulationConvexesCollision);
+        REGISTER_UNIT_TEST(simulationConvexOffCenterHit);
+        REGISTER_UNIT_TEST(simulationConvexCenterOfMass);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }

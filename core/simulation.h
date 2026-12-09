@@ -15,7 +15,7 @@ namespace core {
             CircleXZ = 1,           // dynamic circle, collides with circles, quads and obstacles
             ObstaclePolygonXZ,      // static closed convex polygon, pushes circles and quads out
             QuadXZ,                 // dynamic rectangle, collides with circles, quads and obstacles. Faces its movement direction
-            PolygonXZ,              // dynamic convex polygon, collides with circles, quads, polygons and obstacles
+            ConvexXZ,               // dynamic convex polygon, collides with circles, quads, convexes and obstacles
         };
 
     public:
@@ -35,7 +35,7 @@ namespace core {
             virtual auto getRadius() const -> float = 0;
             virtual auto getTransform() const -> const math::transform3f = 0;
 
-            // Teleport body and reset its velocity. Obstacles, quads and polygons take translation and Y-rotation only
+            // Teleport body and reset its velocity. Obstacles, quads and convexes take translation and Y-rotation only
             //
             virtual void setTransform(const math::transform3f &trfm) = 0;
 
@@ -66,7 +66,7 @@ namespace core {
         struct StatInfo {
             std::size_t circlesXZCount = 0;
             std::size_t quadsXZCount = 0;
-            std::size_t polygonsXZCount = 0;
+            std::size_t convexesXZCount = 0;
             std::size_t obstaclesXZCount = 0;
             std::size_t constraintsCount = 0;
             std::size_t collisionChecksCount = 0;
@@ -86,11 +86,11 @@ namespace core {
         //           halfLength : number, default 1.0, half size along local Z (forward direction)
         //           mass       : number, default 0.0, same as for CircleXZ
         //           Quad turns instantly to its movement direction. Collisions rotate it while it is slow or stopped
-        //         PolygonXZ:
+        //         ConvexXZ:
         //           points : vector3f, repeated, convex polygon vertices in local space (Y is ignored), +X is the base direction
         //           center : vector3f, default {0, 0, 0}, center of mass in local space. Transform position is the center of mass
         //           mass   : number, default 0.0, same as for CircleXZ
-        //           Polygon rotates around its center of mass only by collisions or setTransform
+        //           Convex rotates around its center of mass only by collisions or setTransform
         //         ObstaclePolygonXZ:
         //           points : vector3f, repeated, convex polygon vertices in local space (Y is ignored)
         // @return nullptr if type is unknown
