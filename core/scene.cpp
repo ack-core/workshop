@@ -1417,9 +1417,14 @@ namespace core {
             }
             _rendering->forTarget(nullptr, _gbuffer->getDepth(), std::nullopt, [&](foundation::RenderingInterface &rendering) {
                 drawCustomMeshes(rendering, false, foundation::BlendType::MIXING);
-                rendering.applyShader(_particlesShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::MIXING, foundation::DepthBehavior::TEST_ONLY);
+                std::optional<bool> additiveBlend;
                 for (const auto &emitter : _particleEmitters) {
                     if (emitter->enabled) {
+                        if (additiveBlend != emitter->additiveBlend) {
+                            additiveBlend = emitter->additiveBlend;
+                            const foundation::BlendType blendType = emitter->additiveBlend ? foundation::BlendType::ADDITIVE : foundation::BlendType::MIXING;
+                            rendering.applyShader(_particlesShader, foundation::RenderTopology::TRIANGLESTRIP, blendType, foundation::DepthBehavior::TEST_ONLY);
+                        }
                         rendering.applyShaderConstants(emitter->getUpdatedConstants(_camera.forward, _camera.right, _environment));
                         rendering.applyTextures({
                             {emitter->map, foundation::SamplerType::NEAREST},
