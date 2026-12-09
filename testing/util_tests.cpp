@@ -760,13 +760,13 @@ namespace test {
     bool util_description_serialize_mixed_types_test(const API &api) {
         const util::Description values = util::Description::parse(util::Description::serialize(util::Description::parse("a : integer = 1 a : string = \"x\"")));
         EXPECT_EQ(values.size(), 2u);
-        EXPECT_EQ(*values.getInteger("a"), 1);
-        EXPECT_EQ(*values.getString("a"), "x");
+        EXPECT_EQ(values.getIntegers("a"), std::vector<std::int64_t>({1}));
+        EXPECT_EQ(values.getStrings("a"), std::vector<std::string>({"x"}));
 
         const util::Description block = util::Description::parse(util::Description::serialize(util::Description::parse("a : integer = 1 a { }")));
         EXPECT_EQ(block.size(), 2u);
-        EXPECT_EQ(*block.getInteger("a"), 1);
-        EXPECT_TRUE(block.getDescription("a") != nullptr);
+        EXPECT_EQ(block.getIntegers("a"), std::vector<std::int64_t>({1}));
+        EXPECT_EQ(block.getDescriptions("a").size(), 1u);
 
         return true;
     }

@@ -381,7 +381,7 @@ namespace util {
                 Description::const_iterator index, next;
                 
                 auto accumulateOrPut = [&](const std::string &v, const std::string &key) {
-                    if (next == desc.end() || next->first != index->first) {
+                    if (next == desc.end() || next->first != index->first || next->second.index() != index->second.index()) {
                         if (arrayCount) {
                             result += std::string(ident, ' ') + index->first + " : " + key + "[" + std::to_string(arrayCount + 1) + "] = " + arrayString + v + "\r\n";
                             arrayString.clear();
