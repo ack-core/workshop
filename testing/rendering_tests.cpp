@@ -1458,7 +1458,16 @@ namespace test {
         }
 
     private:
-        void drawQuad(foundation::RenderingInterface &rendering, const math::vector4f &offset) {
+#ifdef PLATFORM_WASM
+        static constexpr float CLIP_Z_MIN = -1.0f;
+#else
+        static constexpr float CLIP_Z_MIN = 0.0f;
+#endif
+
+        // offset.z is the depth to write, mapped to platform clip space z
+        //
+        void drawQuad(foundation::RenderingInterface &rendering, math::vector4f offset) {
+            offset.z = CLIP_Z_MIN + offset.z * (1.0f - CLIP_Z_MIN);
             rendering.applyShader(_quadShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::TEST_AND_WRITE);
             rendering.applyShaderConstants(&offset);
             rendering.draw(1);
