@@ -198,10 +198,115 @@ namespace test {
 }
 
 namespace test {
+    class fontatlas_provider_atlas_rows_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<fontatlas_provider_atlas_rows_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            api.fontAtlasProvider->prepareFontAtlas(TEXT, FONT_SIZE, 0, [this, fonts = api.fontAtlasProvider]() {
+                _texture = fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _chars);
+                for (char ch : std::string(TEXT)) {
+                    std::vector<resource::FontCharInfo> single;
+                    _sameTexture = _sameTexture && fonts->getTextFontAtlas(std::string(1, ch).c_str(), FONT_SIZE, 0, single) == _texture;
+                }
+            });
+        }
+        bool testResult(const API &api) override {
+            const auto overlaps = [](const resource::FontCharInfo &a, const resource::FontCharInfo &b) {
+                return a.txLT.x < b.txRB.x && b.txLT.x < a.txRB.x && a.txLT.y < b.txRB.y && b.txLT.y < a.txRB.y;
+            };
+            std::set<float> rows;
+
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_TRUE(_sameTexture);
+            EXPECT_EQ(_chars.size(), 62);
+
+            for (std::size_t i = 0; i < _chars.size(); i++) {
+                const resource::FontCharInfo &ch = _chars[i];
+                EXPECT_LT(0.0f, ch.pxSize.x);
+                EXPECT_LT(0.0f, ch.pxSize.y);
+                EXPECT_FALSE(ch.txLT.x < 0.0f || ch.txLT.y < 0.0f);
+                EXPECT_FALSE(ch.txRB.x > 1.0f || ch.txRB.y > 1.0f);
+                EXPECT_EQ_F(ch.txRB.x - ch.txLT.x, ch.pxSize.x / 512.0f);
+                EXPECT_EQ_F(ch.txRB.y - ch.txLT.y, ch.pxSize.y / 512.0f);
+                for (std::size_t c = i + 1; c < _chars.size(); c++) {
+                    EXPECT_FALSE(overlaps(ch, _chars[c]));
+                }
+                rows.emplace(ch.txLT.y * 512.0f - ch.voffset);
+            }
+
+            const std::vector<float> rowY(rows.begin(), rows.end());
+            EXPECT_LT(2u, rowY.size());
+            EXPECT_LT(float(FONT_SIZE) * 0.5f, rowY[1] - rowY[0]);
+            EXPECT_LT(rowY[1] - rowY[0], float(FONT_SIZE) * 2.0f);
+            for (std::size_t i = 2; i < rowY.size(); i++) {
+                EXPECT_EQ_F(rowY[i] - rowY[i - 1], rowY[1] - rowY[0]);
+            }
+            return true;
+        }
+
+    private:
+        static constexpr const char *TEXT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        static constexpr std::uint8_t FONT_SIZE = 64;
+
+        foundation::RenderTexturePtr _texture;
+        std::vector<resource::FontCharInfo> _chars;
+        bool _sameTexture = true;
+    };
+}
+
+namespace test {
+    class fontatlas_provider_atlas_overflow_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<fontatlas_provider_atlas_overflow_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            api.fontAtlasProvider->prepareFontAtlas(TEXT, FONT_SIZE, 0, [this, fonts = api.fontAtlasProvider, platform = api.platform]() {
+                platform->setSuppressOutput(true, true);
+                _completed = true;
+                _fullTexture = fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _unused);
+                for (char ch : std::string(TEXT)) {
+                    std::vector<resource::FontCharInfo> single;
+                    if (fonts->getTextFontAtlas(std::string(1, ch).c_str(), FONT_SIZE, 0, single) != nullptr) {
+                        _placed.push_back(single[0]);
+                    }
+                }
+            });
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_completed);
+            EXPECT_EQ(_fullTexture, nullptr);
+            EXPECT_LT(0u, _placed.size());
+            EXPECT_LT(_placed.size(), std::string(TEXT).size());
+            EXPECT_EQ(_placed[0].u16ch, std::uint32_t('A'));
+            for (const resource::FontCharInfo &ch : _placed) {
+                EXPECT_FALSE(ch.txRB.x > 1.0f);
+                EXPECT_FALSE(ch.txRB.y > 1.0f);
+            }
+            return true;
+        }
+
+    private:
+        static constexpr const char *TEXT = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        static constexpr std::uint8_t FONT_SIZE = 250;
+
+        bool _completed = false;
+        foundation::RenderTexturePtr _fullTexture;
+        std::vector<resource::FontCharInfo> _placed, _unused;
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
         REGISTER_STEP_TEST(fontatlas_provider_sizes_and_glyphs_test);
+        REGISTER_STEP_TEST(fontatlas_provider_atlas_rows_test);
+        REGISTER_STEP_TEST(fontatlas_provider_atlas_overflow_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
     }
