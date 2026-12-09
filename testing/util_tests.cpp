@@ -1007,6 +1007,65 @@ namespace test {
         return true;
     }
 
+    bool util_space_map_neighbor_cells_test(const API &api) {
+        std::vector<core::SpaceMapXZ::ObjectId> around;
+        {
+            core::SpaceMapXZ map (1.0f);
+            const auto a = map.addObject({-0.4f, 0.0f, -0.4f}, 0.3f);
+            const auto b = map.addObject({-0.7f, 0.0f, -0.7f}, 0.3f);
+            map.getPairingObjectsAround(a, around);
+            EXPECT_EQ(around.size(), 1u);
+            EXPECT_EQ(around[0], b);
+        }
+        {
+            core::SpaceMapXZ map (1.0f);
+            const auto a = map.addObject({0.0f, 0.0f, 0.4f}, 0.3f);
+            const auto b = map.addObject({0.0f, 0.0f, 0.6f}, 0.3f);
+            map.getPairingObjectsAround(a, around);
+            EXPECT_EQ(around.size(), 1u);
+            EXPECT_EQ(around[0], b);
+        }
+        {
+            core::SpaceMapXZ map (1.0f);
+            const auto a = map.addObject({0.0f, 0.0f, 0.0f}, 0.25f);
+            map.addObject({0.5f, 0.0f, 0.0f}, 0.25f);
+            map.getPairingObjectsAround(a, around);
+            EXPECT_TRUE(around.empty());
+        }
+        {
+            core::SpaceMapXZ map (1.0f);
+            const auto a = map.addObject({0.0f, 0.0f, 0.0f}, 0.3f);
+            const auto b = map.addObject({0.0f, 0.4f, 0.0f}, 0.3f);
+            map.addObject({0.0f, 0.6f, 0.0f}, 0.3f);
+            map.getPairingObjectsAround(a, around);
+            EXPECT_EQ(around.size(), 1u);
+            EXPECT_EQ(around[0], b);
+        }
+        {
+            core::SpaceMapXZ map (1.0f);
+            const auto a = map.addObject({-0.4f, 0.0f, 0.0f}, 0.3f);
+            const auto b = map.addObject({-0.3f, 0.0f, 0.0f}, 0.3f);
+            map.getPairingObjectsAround(a, around);
+            EXPECT_EQ(around.size(), 1u);
+            map.moveObject(b, {0.3f, 0.0f, 0.0f});
+            map.getPairingObjectsAround(a, around);
+            EXPECT_TRUE(around.empty());
+        }
+        {
+            core::SpaceMapXZ map (1.0f);
+            const auto big0 = map.addObject({1.0f, 0.0f, 0.0f}, 1.5f);
+            const auto big1 = map.addObject({3.0f, 0.0f, 0.0f}, 1.5f);
+            map.addObject({2.0f, 0.0f, 0.0f}, 0.3f);
+            map.getPairingObjectsAround(big0, around);
+            EXPECT_EQ(around.size(), 1u);
+            EXPECT_EQ(around[0], big1);
+            map.getPairingObjectsAround(big1, around);
+            EXPECT_TRUE(around.empty());
+        }
+
+        return true;
+    }
+
     bool util_random_source_test(const API &api) {
         util::RandomSource a (42, 7), b (42, 7), otherSeed (43, 7), otherSeq (42, 8);
         int seedDiffs = 0, seqDiffs = 0;
@@ -1188,6 +1247,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_pairing_test);
         REGISTER_UNIT_TEST(util_space_map_levels_test);
         REGISTER_UNIT_TEST(util_space_map_move_remove_test);
+        REGISTER_UNIT_TEST(util_space_map_neighbor_cells_test);
         REGISTER_UNIT_TEST(util_random_source_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_on_remove_test);
