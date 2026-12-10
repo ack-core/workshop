@@ -21,19 +21,12 @@ namespace ui {
         MOVE,
         RELEASE
     };
-    enum class VerticalAnchor {
-        TOPSIDE,
-        TOP,
-        MIDDLE,
-        BOTTOM,
-        BOTTOMSIDE
-    };
-    enum class HorizontalAnchor {
-        LEFTSIDE,
-        LEFT,
-        CENTER,
-        RIGHT,
-        RIGHTSIDE
+    enum class Anchor {
+        TOPSIDE_LEFTSIDE, TOPSIDE_LEFT, TOPSIDE_CENTER, TOPSIDE_RIGHT, TOPSIDE_RIGHTSIDE,
+        TOP_LEFTSIDE, TOP_LEFT, TOP_CENTER, TOP_RIGHT, TOP_RIGHTSIDE,
+        MIDDLE_LEFTSIDE, MIDDLE_LEFT, MIDDLE_CENTER, MIDDLE_RIGHT, MIDDLE_RIGHTSIDE,
+        BOTTOM_LEFTSIDE, BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT, BOTTOM_RIGHTSIDE,
+        BOTTOMSIDE_LEFTSIDE, BOTTOMSIDE_LEFT, BOTTOMSIDE_CENTER, BOTTOMSIDE_RIGHT, BOTTOMSIDE_RIGHTSIDE
     };
     enum class TextAlign {
         LEFT,
@@ -128,26 +121,23 @@ namespace ui {
     public:
         // Anchors
         // Element is aligned to @anchorTarget (sibling) or to parent if target is nullptr (screen for top level)
-        // LEFT/CENTER/RIGHT, TOP/MIDDLE/BOTTOM - inside the target. *SIDE - outside, next to the target edge
+        // @anchor is VERTICAL_HORIZONTAL. LEFT/CENTER/RIGHT, TOP/MIDDLE/BOTTOM - inside the target. *SIDE - outside, next to the target edge
         // @anchorOffset moves element away from the aligned edge
         //
         struct PivotParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
-            const HorizontalAnchor anchorH = HorizontalAnchor::LEFT;
-            const VerticalAnchor anchorV = VerticalAnchor::TOP;
+            const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector2f anchorOffset = math::vector2f(0, 0);
         };
         struct CropParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
-            const HorizontalAnchor anchorH = HorizontalAnchor::LEFT;
-            const VerticalAnchor anchorV = VerticalAnchor::TOP;
+            const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector2f anchorOffset = math::vector2f(0, 0);
             const math::vector2f size = math::vector2f(100.0f, 100.0f);
         };
         struct ImageParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
-            const HorizontalAnchor anchorH = HorizontalAnchor::LEFT;
-            const VerticalAnchor anchorV = VerticalAnchor::TOP;
+            const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector2f anchorOffset = math::vector2f(0, 0);
             const char *texture = "";
             const float activeAreaOffset = 0.0f;    // padding of touchable rect inside element bounds
@@ -155,8 +145,7 @@ namespace ui {
         };
         struct ImgCustomParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
-            const HorizontalAnchor anchorH = HorizontalAnchor::LEFT;
-            const VerticalAnchor anchorV = VerticalAnchor::TOP;
+            const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector2f anchorOffset = math::vector2f(0, 0);
             const math::vector2f size = math::vector2f(100.0f, 100.0f);
             const char* texture = "";
@@ -165,8 +154,7 @@ namespace ui {
         };
         struct Img9SliceParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
-            const HorizontalAnchor anchorH = HorizontalAnchor::LEFT;
-            const VerticalAnchor anchorV = VerticalAnchor::TOP;
+            const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector2f anchorOffset = math::vector2f(0, 0);
             const math::vector2f size = math::vector2f(100.0f, 100.0f);
             const char *texture = "";
@@ -177,8 +165,7 @@ namespace ui {
         };
         struct TextLineParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
-            const HorizontalAnchor anchorH = HorizontalAnchor::LEFT;
-            const VerticalAnchor anchorV = VerticalAnchor::TOP;
+            const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector2f anchorOffset = math::vector2f(0, 0);
             const std::uint8_t fontSize = 10;
             const math::color fontColor = math::color(1.0f, 1.0f, 1.0f, 1.0f);
@@ -188,8 +175,7 @@ namespace ui {
         };
         struct TextBlockParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
-            const HorizontalAnchor anchorH = HorizontalAnchor::LEFT;
-            const VerticalAnchor anchorV = VerticalAnchor::TOP;
+            const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector2f anchorOffset = math::vector2f(0, 0);
             const math::vector2f size = math::vector2f(100.0f, 100.0f);
             const TextAlign textAlign = TextAlign::LEFT;

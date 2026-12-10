@@ -6,8 +6,7 @@ namespace ui {
     ElementImpl::ElementImpl(const StageFacility &facility, const std::shared_ptr<Element> &parent) : _facility(facility), _parent(std::dynamic_pointer_cast<ElementImpl>(parent)) {
         _globalPosition = math::vector2f(0, 0);
         _anchorOffsets = math::vector2f(0, 0);
-        _hAnchor = HorizontalAnchor::LEFT;
-        _vAnchor = VerticalAnchor::TOP;
+        _anchor = Anchor::TOP_LEFT;
         _size = math::vector2f(0, 0);
     }
     
@@ -15,7 +14,7 @@ namespace ui {
     
     }
     
-    void ElementImpl::setAnchor(const std::shared_ptr<Element> &target, HorizontalAnchor h, VerticalAnchor v, float hOffset, float vOffset) {
+    void ElementImpl::setAnchor(const std::shared_ptr<Element> &target, Anchor anchor, float hOffset, float vOffset) {
         if (target) {
             std::shared_ptr<ElementImpl> targetImpl = std::dynamic_pointer_cast<ElementImpl>(target);
             if (targetImpl->_parent.lock() == _parent.lock()) {
@@ -32,8 +31,7 @@ namespace ui {
         }
         
         _anchorOffsets = math::vector2f(hOffset, vOffset);
-        _hAnchor = h;
-        _vAnchor = v;
+        _anchor = anchor;
     }
     
     void ElementImpl::attachElement(const std::shared_ptr<ElementImpl> &element) {
@@ -61,35 +59,38 @@ namespace ui {
             rb = parent->_globalPosition + parent->_size;
         }
         
-        if (_hAnchor == HorizontalAnchor::LEFTSIDE) {
+        const int h = int(_anchor) % 5;
+        const int v = int(_anchor) / 5;
+
+        if (h == 0) {
             _globalPosition.x = lt.x - _anchorOffsets.x - _size.x;
         }
-        else if (_hAnchor == HorizontalAnchor::LEFT) {
+        else if (h == 1) {
             _globalPosition.x = lt.x + _anchorOffsets.x;
         }
-        else if (_hAnchor == HorizontalAnchor::CENTER) {
+        else if (h == 2) {
             _globalPosition.x = lt.x + std::floor(0.5f * (rb.x - lt.x - _size.x)) + _anchorOffsets.x;
         }
-        else if (_hAnchor == HorizontalAnchor::RIGHT) {
+        else if (h == 3) {
             _globalPosition.x = rb.x - _size.x - _anchorOffsets.x;
         }
-        else if (_hAnchor == HorizontalAnchor::RIGHTSIDE) {
+        else {
             _globalPosition.x = rb.x + _anchorOffsets.x;
         }
-        
-        if (_vAnchor == VerticalAnchor::TOPSIDE) {
+
+        if (v == 0) {
             _globalPosition.y = lt.y - _anchorOffsets.y - _size.y;
         }
-        else if (_vAnchor == VerticalAnchor::TOP) {
+        else if (v == 1) {
             _globalPosition.y = lt.y + _anchorOffsets.y;
         }
-        else if (_vAnchor == VerticalAnchor::MIDDLE) {
+        else if (v == 2) {
             _globalPosition.y = lt.y + std::floor(0.5f * (rb.y - lt.y - _size.y)) + _anchorOffsets.y;
         }
-        else if (_vAnchor == VerticalAnchor::BOTTOM) {
+        else if (v == 3) {
             _globalPosition.y = rb.y - _size.y - _anchorOffsets.y;
         }
-        else if (_vAnchor == VerticalAnchor::BOTTOMSIDE) {
+        else {
             _globalPosition.y = rb.y + _anchorOffsets.y;
         }
         
