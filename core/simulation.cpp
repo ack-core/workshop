@@ -27,6 +27,25 @@ namespace {
         }
         return summ / count;
     }
+    std::vector<math::vector3f> relativeXZ(const std::vector<math::vector3f> &points, const math::vector3f &center) {
+        std::vector<math::vector3f> result;
+        for (const math::vector3f &point : points) {
+            result.emplace_back(point.x - center.x, 0.0f, point.z - center.z);
+        }
+        return result;
+    }
+    float inertiaPerMassXZ(const std::vector<math::vector3f> &points) {
+        float area = 0.0f;
+        float moment = 0.0f;
+        for (std::size_t i = 0; i < points.size(); i++) {
+            const math::vector3f &a = points[i];
+            const math::vector3f &b = points[(i + 1) % points.size()];
+            const float cross = a.x * b.z - b.x * a.z;
+            area += cross;
+            moment += cross * (a.x * a.x + a.x * b.x + b.x * b.x + a.z * a.z + a.z * b.z + b.z * b.z);
+        }
+        return std::fabs(area) > std::numeric_limits<float>::epsilon() ? moment / (6.0f * area) : 0.0f;
+    }
 }
 
 namespace core {
@@ -131,26 +150,14 @@ namespace core {
 }
 
 namespace core {
-    struct QuadXZCorners {
-        math::vector3f points[4];
-    };
-
-    class QuadXZImpl : public DynamicBodyBase {
+    class RotatingBodyBase : public DynamicBodyBase {
     public:
-        const float halfWidth;
-        const float halfLength;
         const float invInertia;
 
     public:
-        QuadXZImpl(const core::SceneInterfacePtr &scene, float m, float hw, float hl) : DynamicBodyBase(m), halfWidth(hw), halfLength(hl), invInertia(invMass * 3.0f / std::max(hw * hw + hl * hl, std::numeric_limits<float>::epsilon())) {
-            _visual = scene->addLineSet();
-            _visual->fillAsClosedPolygon({{-hw, 0.0f, -hl}, {hw, 0.0f, -hl}, {hw, 0.0f, hl}, {-hw, 0.0f, hl}}, {0.0f, 1.0f, 1.0f, 0.7f});
-        }
-        ~QuadXZImpl() override {}
+        RotatingBodyBase(float m, float inertiaPerMass) : DynamicBodyBase(m), invInertia(invMass / std::max(inertiaPerMass, std::numeric_limits<float>::epsilon())) {}
+        ~RotatingBodyBase() override {}
 
-        SimulationInterface::ShapeType getType() const override {
-            return SimulationInterface::ShapeType::QuadXZ;
-        }
         float getRadius() const override {
             return 0.0f;
         }
@@ -181,15 +188,6 @@ namespace core {
                 DynamicBodyBase::push(offset, contact);
             }
         }
-        auto corners() const -> QuadXZCorners {
-            const math::vector3f &p = transform.v3.xyz;
-            const math::vector3f x = transform.v0.xyz * halfWidth;
-            const math::vector3f z = transform.v2.xyz * halfLength;
-            return {{p - x - z, p + x - z, p + x + z, p - x + z}};
-        }
-        void updateVisual() {
-            _visual->setTransform(transform);
-        }
 
     private:
         float _cross(const math::vector3f &contact, const math::vector3f &v) const {
@@ -203,6 +201,84 @@ namespace core {
     private:
         float _angle = 0.0f;
         float _prevAngle = 0.0f;
+    };
+}
+
+namespace core {
+    struct QuadXZCorners {
+        math::vector3f points[4];
+    };
+
+    class QuadXZImpl : public RotatingBodyBase {
+    public:
+        const float halfWidth;
+        const float halfLength;
+
+    public:
+        QuadXZImpl(const core::SceneInterfacePtr &scene, float m, float hw, float hl) : RotatingBodyBase(m, (hw * hw + hl * hl) / 3.0f), halfWidth(hw), halfLength(hl) {
+            _visual = scene->addLineSet();
+            _visual->fillAsClosedPolygon({{-hw, 0.0f, -hl}, {hw, 0.0f, -hl}, {hw, 0.0f, hl}, {-hw, 0.0f, hl}}, {0.0f, 1.0f, 1.0f, 0.7f});
+        }
+        ~QuadXZImpl() override {}
+
+        SimulationInterface::ShapeType getType() const override {
+            return SimulationInterface::ShapeType::QuadXZ;
+        }
+        auto corners() const -> QuadXZCorners {
+            const math::vector3f &p = transform.v3.xyz;
+            const math::vector3f x = transform.v0.xyz * halfWidth;
+            const math::vector3f z = transform.v2.xyz * halfLength;
+            return {{p - x - z, p + x - z, p + x + z, p - x + z}};
+        }
+        void updateVisual() {
+            _visual->setTransform(transform);
+        }
+
+    private:
+        core::SceneInterface::LineSetPtr _visual;
+    };
+}
+
+namespace core {
+    class ConvexXZImpl : public RotatingBodyBase {
+    public:
+        const std::vector<math::vector3f> localPoints;
+        std::vector<math::vector3f> points;
+
+    public:
+        ConvexXZImpl(const core::SceneInterfacePtr &scene, float m, const std::vector<math::vector3f> &src, const math::vector3f &center) : RotatingBodyBase(m, inertiaPerMassXZ(relativeXZ(src, center))), localPoints(relativeXZ(src, center)), points(localPoints) {
+            _visual = scene->addLineSet();
+            _visual->fillAsClosedPolygon(localPoints, {0.0f, 1.0f, 1.0f, 0.7f});
+        }
+        ~ConvexXZImpl() override {}
+
+        SimulationInterface::ShapeType getType() const override {
+            return SimulationInterface::ShapeType::ConvexXZ;
+        }
+        void setTransform(const math::transform3f &trfm) override {
+            RotatingBodyBase::setTransform(trfm);
+            _updatePoints();
+        }
+        void update(float dtSec, const math::vector3f &gravity, float damping) {
+            RotatingBodyBase::update(dtSec, gravity, damping);
+            _updatePoints();
+        }
+        void push(const math::vector3f &offset, const math::vector3f &contact) override {
+            RotatingBodyBase::push(offset, contact);
+            _updatePoints();
+        }
+        void updateVisual() {
+            _visual->setTransform(transform);
+        }
+
+    private:
+        void _updatePoints() {
+            for (std::size_t i = 0; i < localPoints.size(); i++) {
+                points[i] = localPoints[i].transformed(transform, true);
+            }
+        }
+
+    private:
         core::SceneInterface::LineSetPtr _visual;
     };
 }
@@ -393,15 +469,17 @@ namespace core {
         return true;
     }
 
-    bool checkCollisionCircleObstacleXZ(const CircleXZImpl &obj, const ObstaclePolygonXZImpl &obstacle, CollisionInfo &info) {
+    // Normal points from polygon to circle
+    //
+    bool checkCollisionCirclePolygonXZ(const CircleXZImpl &obj, std::span<const math::vector3f> points, CollisionInfo &info, math::vector3f &contact) {
         float minDistSq = std::numeric_limits<float>::max();
         bool isInside = false;
         math::vector3f closestPoint;
         const math::vector3f objpos = obj.transform.v3.xyz;
 
-        for (std::size_t i = 0; i < obstacle.points.size(); i++) {
-            const math::vector3f &a = obstacle.points[i];
-            const math::vector3f &b = obstacle.points[(i + 1) % obstacle.points.size()];
+        for (std::size_t i = 0; i < points.size(); i++) {
+            const math::vector3f &a = points[i];
+            const math::vector3f &b = points[(i + 1) % points.size()];
             const math::vector3f edge = b - a;
             const math::vector3f toObj = objpos - a;
             const float t = std::max(0.0f, std::min(1.0f, (toObj.x * edge.x + toObj.z * edge.z) / edge.xz.lengthSq()));
@@ -423,6 +501,7 @@ namespace core {
                 info.penetration = isInside ? distance + obj.radius : obj.radius - distance;
                 info.normal.x = sign * (objpos.x - closestPoint.x) / distance;
                 info.normal.z = sign * (objpos.z - closestPoint.z) / distance;
+                contact = closestPoint;
                 return true;
             }
         }
@@ -532,6 +611,11 @@ namespace core {
                 const float halfLength = float(desc.getNumber("halfLength", 1.0));
                 result = _quadsXZ.emplace_back(std::make_shared<QuadXZImpl>(_scene, mass, halfWidth, halfLength));
             }
+            else if (shapeType == core::SimulationInterface::ShapeType::ConvexXZ) {
+                const float mass = float(desc.getNumber("mass", 0.0));
+                const math::vector3f center = desc.getVector3f("center", {0.0f, 0.0f, 0.0f});
+                result = _convexesXZ.emplace_back(std::make_shared<ConvexXZImpl>(_scene, mass, desc.getVector3fs("points"), center));
+            }
             else if (shapeType == core::SimulationInterface::ShapeType::ObstaclePolygonXZ) {
                 std::vector<math::vector3f> points = desc.getVector3fs("points");
                 result = _obstaclesXZ.emplace_back(std::make_shared<ObstaclePolygonXZImpl>(_scene, std::move(points)));
@@ -563,11 +647,12 @@ namespace core {
                 _circlesBySpaceId[circle->spaceId] = nullptr;
             });
             util::cleanupUnused(_quadsXZ);
+            util::cleanupUnused(_convexesXZ);
             util::cleanupUnused(_obstaclesXZ);
             util::cleanupUnused(_constraints);
             std::erase_if(_constraints, [](const std::shared_ptr<DistanceConstraintImpl> &constraint) { return constraint->isExpired(); });
 
-            _statistics = StatInfo {_circlesXZ.size(), _quadsXZ.size(), _obstaclesXZ.size(), _constraints.size()};
+            _statistics = StatInfo {_circlesXZ.size(), _quadsXZ.size(), _convexesXZ.size(), _obstaclesXZ.size(), _constraints.size()};
 
             for (std::shared_ptr<CircleXZImpl> &obj : _circlesXZ) {
                 if (obj->enabled && obj->movable) {
@@ -575,6 +660,11 @@ namespace core {
                 }
             }
             for (std::shared_ptr<QuadXZImpl> &obj : _quadsXZ) {
+                if (obj->enabled && obj->movable) {
+                    obj->update(dtSec, _gravity, _damping);
+                }
+            }
+            for (std::shared_ptr<ConvexXZImpl> &obj : _convexesXZ) {
                 if (obj->enabled && obj->movable) {
                     obj->update(dtSec, _gravity, _damping);
                 }
@@ -607,7 +697,7 @@ namespace core {
                 for (std::size_t c = 0; c < _obstaclesXZ.size(); c++) {
                     if (_obstaclesXZ[c]->enabled) {
                         _statistics.collisionChecksCount++;
-                        if (checkCollisionCircleObstacleXZ(*_circlesXZ[i], *_obstaclesXZ[c], info)) {
+                        if (checkCollisionCirclePolygonXZ(*_circlesXZ[i], _obstaclesXZ[c]->points, info, contact)) {
                             resolveCollisionCircleObstacleXZ(info, *_circlesXZ[i], *_obstaclesXZ[c]);
                         }
                     }
@@ -643,6 +733,44 @@ namespace core {
                     }
                 }
             }
+            for (std::size_t i = 0; i < _convexesXZ.size(); i++) {
+                ConvexXZImpl &convex = *_convexesXZ[i];
+                if (convex.enabled == false) {
+                    continue;
+                }
+                for (std::size_t c = 0; c < _circlesXZ.size(); c++) {
+                    if (_circlesXZ[c]->enabled) {
+                        _statistics.collisionChecksCount++;
+                        if (checkCollisionCirclePolygonXZ(*_circlesXZ[c], convex.points, info, contact)) {
+                            resolveCollisionXZ(info, convex, *_circlesXZ[c], contact);
+                        }
+                    }
+                }
+                for (std::size_t c = 0; c < _quadsXZ.size(); c++) {
+                    if (_quadsXZ[c]->enabled) {
+                        _statistics.collisionChecksCount++;
+                        if (checkCollisionPolygonsXZ(convex.points, _quadsXZ[c]->corners().points, info, contact)) {
+                            resolveCollisionXZ(info, convex, *_quadsXZ[c], contact);
+                        }
+                    }
+                }
+                for (std::size_t c = i + 1; c < _convexesXZ.size(); c++) {
+                    if (_convexesXZ[c]->enabled) {
+                        _statistics.collisionChecksCount++;
+                        if (checkCollisionPolygonsXZ(convex.points, _convexesXZ[c]->points, info, contact)) {
+                            resolveCollisionXZ(info, convex, *_convexesXZ[c], contact);
+                        }
+                    }
+                }
+                for (std::size_t c = 0; c < _obstaclesXZ.size(); c++) {
+                    if (_obstaclesXZ[c]->enabled && convex.movable) {
+                        _statistics.collisionChecksCount++;
+                        if (checkCollisionPolygonsXZ(_obstaclesXZ[c]->points, convex.points, info, contact)) {
+                            convex.push(info.normal * info.penetration, contact);
+                        }
+                    }
+                }
+            }
 
             for (std::shared_ptr<CircleXZImpl> &obj : _circlesXZ) {
                 if (obj->enabled) {
@@ -650,6 +778,11 @@ namespace core {
                 }
             }
             for (std::shared_ptr<QuadXZImpl> &obj : _quadsXZ) {
+                if (obj->enabled) {
+                    obj->updateVisual();
+                }
+            }
+            for (std::shared_ptr<ConvexXZImpl> &obj : _convexesXZ) {
                 if (obj->enabled) {
                     obj->updateVisual();
                 }
@@ -671,6 +804,7 @@ namespace core {
 
         std::vector<std::shared_ptr<CircleXZImpl>> _circlesXZ;
         std::vector<std::shared_ptr<QuadXZImpl>> _quadsXZ;
+        std::vector<std::shared_ptr<ConvexXZImpl>> _convexesXZ;
         std::vector<std::shared_ptr<ObstaclePolygonXZImpl>> _obstaclesXZ;
         std::vector<std::shared_ptr<DistanceConstraintImpl>> _constraints;
 
