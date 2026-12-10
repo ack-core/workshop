@@ -770,7 +770,9 @@ namespace test {
         core::SceneInterface::GroundMeshPtr _transformed;
         core::SceneInterface::GroundMeshPtr _hidden;
     };
+}
 
+namespace test {
     class scene_textured_vegetation_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -814,7 +816,9 @@ namespace test {
         core::SceneInterface::VegetationPtr _other;
         core::SceneInterface::VegetationPtr _hidden;
     };
+}
 
+namespace test {
     class scene_textured_vegetation_voffset_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -881,7 +885,9 @@ namespace test {
     private:
         core::SceneInterface::VoxelMeshPtr _mesh;
     };
+}
 
+namespace test {
     class scene_ao_enabled_test : public scene_ao_disabled_test {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -899,7 +905,9 @@ namespace test {
     private:
         core::SceneInterfacePtr _scene;
     };
+}
 
+namespace test {
     class scene_post_fx_disabled_test : public scene_ao_disabled_test {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -1021,7 +1029,9 @@ namespace test {
         core::SceneInterface::BoundingBoxPtr _box;
         core::SceneInterface::BoundingSpherePtr _sphere;
     };
+}
 
+namespace test {
     class scene_lines_drawing_reenabled_test : public scene_lines_drawing_disabled_test {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -1217,7 +1227,9 @@ namespace test {
     private:
         core::SceneInterface::VoxelMeshPtr _voxels;
     };
+}
 
+namespace test {
     class scene_custom_mesh_blending_test : public scene_custom_mesh_depth_test {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {

@@ -2498,7 +2498,9 @@ namespace test {
     private:
         foundation::RenderShaderPtr _shader;
     };
+}
 
+namespace test {
     class rendering_culling_rect_pass_scope_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -2598,7 +2600,9 @@ namespace test {
         foundation::RenderShaderPtr _blitShader;
         foundation::RenderTargetPtr _target;
     };
+}
 
+namespace test {
     class rendering_wireframe_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -2756,7 +2760,9 @@ namespace test {
     private:
         foundation::RenderShaderPtr _shader;
     };
+}
 
+namespace test {
     class rendering_shader_fndef_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
