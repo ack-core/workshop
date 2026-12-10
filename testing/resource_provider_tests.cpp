@@ -754,6 +754,87 @@ namespace test {
 }
 
 namespace test {
+    class resource_provider_cube_texture_faces_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<resource_provider_cube_texture_faces_test>();
+        }
+        void init(const API &api) override {
+            // Strip of six 4x4 faces (+x, -x, +y, -y, +z, -z), each face has distinct top and bottom halves
+            // Screen columns are faces, top row samples directions tilted to the top halves, bottom row - to the bottom halves
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-0.1, 0.1][0.1, 0.1][-0.1, -0.1][0.1, -0.1]
+                }
+                const {
+                    position : float4
+                    direction : float4
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_position.xy, 0.5, 1.0);
+                }
+                fssrc [cube] {
+                    output_color[0] = _texcube(0, const_direction.xyz);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+            api.resourceProvider->getOrLoadCubeTexture("resource_provider_tests/resource_provider_cube_texture_faces_test", [this](const foundation::RenderTexturePtr &texture) {
+                _texture = texture;
+            });
+        }
+        void updateAndDraw(const API &api) override {
+            const math::vector4f directions[6][2] = {
+                { { 1.0f, 0.5f, 0.0f, 0.0f }, { 1.0f, -0.5f, 0.0f, 0.0f } },
+                { { -1.0f, 0.5f, 0.0f, 0.0f }, { -1.0f, -0.5f, 0.0f, 0.0f } },
+                { { 0.0f, 1.0f, -0.5f, 0.0f }, { 0.0f, 1.0f, 0.5f, 0.0f } },
+                { { 0.0f, -1.0f, 0.5f, 0.0f }, { 0.0f, -1.0f, -0.5f, 0.0f } },
+                { { 0.0f, 0.5f, 1.0f, 0.0f }, { 0.0f, -0.5f, 1.0f, 0.0f } },
+                { { 0.0f, 0.5f, -1.0f, 0.0f }, { 0.0f, -0.5f, -1.0f, 0.0f } },
+            };
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _texture, foundation::SamplerType::NEAREST } });
+                for (int f = 0; f < 6; f++) {
+                    for (int h = 0; h < 2; h++) {
+                        const math::vector4f constants[2] = { { float(2 * f - 5) / 6.0f, 0.5f - float(h), 0.0f, 0.0f }, directions[f][h] };
+                        rendering.applyShaderConstants(constants);
+                        rendering.draw(1);
+                    }
+                }
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+            EXPECT_NOT_EQ(_texture, nullptr);
+
+            auto pixelIs = [frame](int face, int half, int r, int g, int b) {
+                const std::uint8_t *p = frame + ((128 + 256 * half) * foundation::TESTING_RENDER_WIDTH + (2 * face + 1) * 256 / 6) * 4;
+                return p[0] == r && p[1] == g && p[2] == b;
+            };
+
+            EXPECT_TRUE(pixelIs(0, 0, 255, 0, 0));      // +x top
+            EXPECT_TRUE(pixelIs(0, 1, 128, 0, 0));      // +x bottom
+            EXPECT_TRUE(pixelIs(1, 0, 0, 255, 0));      // -x top
+            EXPECT_TRUE(pixelIs(1, 1, 0, 128, 0));      // -x bottom
+            EXPECT_TRUE(pixelIs(2, 0, 0, 0, 255));      // +y top
+            EXPECT_TRUE(pixelIs(2, 1, 0, 0, 128));      // +y bottom
+            EXPECT_TRUE(pixelIs(3, 0, 255, 255, 0));    // -y top
+            EXPECT_TRUE(pixelIs(3, 1, 128, 128, 0));    // -y bottom
+            EXPECT_TRUE(pixelIs(4, 0, 255, 0, 255));    // +z top
+            EXPECT_TRUE(pixelIs(4, 1, 128, 0, 128));    // +z bottom
+            EXPECT_TRUE(pixelIs(5, 0, 0, 255, 255));    // -z top
+            EXPECT_TRUE(pixelIs(5, 1, 0, 128, 128));    // -z bottom
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _texture;
+    };
+}
+
+namespace test {
     void registerResourceProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(resource_provider_non_uniquity_test);
         REGISTER_UNIT_TEST(resource_provider_prefabs_test);
@@ -771,5 +852,6 @@ namespace test {
         REGISTER_STEP_TEST(resource_provider_mixed_requests_queue_test);
         REGISTER_STEP_TEST(resource_provider_missing_texture_test);
         REGISTER_STEP_TEST(resource_provider_all_types_statistics_test);
+        REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_cube_texture_faces_test);
     }
 }
