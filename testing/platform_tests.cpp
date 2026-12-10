@@ -513,6 +513,65 @@ namespace test {
 }
 
 namespace test {
+    class platform_file_binary_nested_save_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<platform_file_binary_nested_save_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            for (std::size_t i = 0; i < 256; i++) {
+                _binary[i] = std::uint8_t(i);
+            }
+            api.platform->saveFile(PATH, _binary, 256, [this, platform = api.platform](bool result) {
+                _savedBinary = result;
+                platform->loadFile(PATH, [this, platform](ByteDataPtr &&data, std::size_t size) {
+                    _loadedBinary.assign(data.get(), data.get() + size);
+                    platform->saveFile(PATH, _binary + 7, 1, [this, platform](bool result) {
+                        _savedSingle = result;
+                        platform->loadFile(PATH, [this, platform](ByteDataPtr &&data, std::size_t size) {
+                            _loadedSingle.assign(data.get(), data.get() + size);
+                            platform->saveFile(PATH, nullptr, 0, [this, platform](bool result) {
+                                _deleted = result;
+                                platform->saveFile(PATH, nullptr, 0, [this](bool result) {
+                                    _deletedMissing = result;
+                                    _completed = true;
+                                });
+                            });
+                        });
+                    });
+                });
+            });
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_completed);
+            EXPECT_TRUE(_savedBinary);
+            EXPECT_EQ(_loadedBinary.size(), 256);
+            EXPECT_TRUE(std::equal(_loadedBinary.begin(), _loadedBinary.end(), _binary));
+            EXPECT_TRUE(_savedSingle);
+            EXPECT_EQ(_loadedSingle.size(), 1);
+            EXPECT_EQ(_loadedSingle[0], 7);
+            EXPECT_TRUE(_deleted);
+            EXPECT_FALSE(_deletedMissing);
+            EXPECT_EQ(api.platform->getStatistics().fileSaveTasksCount, 0);
+            EXPECT_EQ(api.platform->getStatistics().fileLoadTasksCount, 0);
+            return true;
+        }
+
+    private:
+        static constexpr const char *PATH = "platform_tests/nested/deeper/binary.bin";
+        std::uint8_t _binary[256] = {};
+        std::vector<std::uint8_t> _loadedBinary;
+        std::vector<std::uint8_t> _loadedSingle;
+        bool _savedBinary = false;
+        bool _savedSingle = false;
+        bool _deleted = false;
+        bool _deletedMissing = true;
+        bool _completed = false;
+    };
+}
+
+namespace test {
     class platform_execute_async_test : public StepTestInterface {
     public:
         static auto make() -> std::unique_ptr<StepTestInterface> {
@@ -600,6 +659,7 @@ namespace test {
         REGISTER_STEP_TEST(platform_file_save_and_loading_chain_test);
         REGISTER_STEP_TEST(platform_file_overwrite_and_multiple_loading_test);
         REGISTER_STEP_TEST(platform_file_delete_and_loading_fail_test);
+        REGISTER_STEP_TEST(platform_file_binary_nested_save_test);
         REGISTER_STEP_TEST(platform_execute_async_test);
         REGISTER_STEP_TEST(platform_async_work_in_progress_test);
     }
