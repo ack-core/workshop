@@ -280,6 +280,60 @@ namespace test {
         return true;
     }
 
+    bool emitter_baker_map_position_size_encoding_test(const API &api) {
+        // Point emitter: particle rises 0.5 units per frame, width grows from 1 to 3 during lifetime
+        // Map pixel 0 keeps position, pixel 2 keeps size as hi/low bytes of value normalized by bounds and max size
+        //
+        util::Description desc = makeEmitterDesc();
+        desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        desc.setVector3f("startShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+        desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        desc.setVector3f("endShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+        desc.setString("widthGraphData", "0 1 0 1 3 0");
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        baker->setParameters(desc);
+        baker->refresh();
+
+        const math::vector3f minXYZ = baker->getMinXYZ();
+        const math::vector3f maxXYZ = baker->getMaxXYZ();
+        const math::vector2f maxSize = baker->getMaxSize();
+        EXPECT_EQ_F(minXYZ.x, 0.0f);
+        EXPECT_EQ_F(minXYZ.y, 0.0f);
+        EXPECT_EQ_F(minXYZ.z, 0.0f);
+        EXPECT_EQ_F(maxXYZ.y, 4.5f);
+        EXPECT_EQ_F(maxSize.x, 3.0f);
+        EXPECT_EQ_F(maxSize.y, 2.0f);
+
+        auto decode = [](const std::uint8_t *bytes, float range) {
+            return (float(bytes[0]) + float(bytes[1]) / 255.0f) / 255.0f * range;
+        };
+
+        for (std::uint32_t k = 0; k < 10; k++) {
+            const std::uint8_t *m0 = getMapPixel(*baker, 0, k, 0);
+            const std::uint8_t *m1 = getMapPixel(*baker, 0, k, 1);
+            const std::uint8_t *m2 = getMapPixel(*baker, 0, k, 2);
+            EXPECT_TRUE(std::fabs(minXYZ.y + decode(m0 + 2, maxXYZ.y - minXYZ.y) - 0.5f * float(k)) < 0.001f);
+            EXPECT_TRUE(std::fabs(decode(m2, maxSize.x) - (1.0f + 0.2f * float(k))) < 0.001f);
+            EXPECT_EQ(m0[0] + m0[1] + m1[0] + m1[1], 0);
+            EXPECT_EQ(m2[2], 255);
+            EXPECT_EQ(m2[3], 0);
+            EXPECT_EQ(getMapPixel3(*baker, 0, k)[1], 255);
+        }
+        for (std::uint32_t p = 0; p < 10; p++) {
+            for (std::uint32_t k = 0; k < baker->getMapWidth(); k++) {
+                const std::uint8_t mask = getMapPixel3(*baker, p, k)[3];
+                EXPECT_TRUE(k != p || mask == 129);
+                EXPECT_TRUE((k >= p && k < p + 10) || mask == 128);
+            }
+        }
+
+        EXPECT_EQ_F(baker->getDescription().getVector3f("minXYZ", {1.0f, 1.0f, 1.0f}).y, minXYZ.y);
+        EXPECT_EQ_F(baker->getDescription().getVector3f("maxXYZ", {}).y, maxXYZ.y);
+        EXPECT_EQ_F(baker->getDescription().getVector2f("maxSize", {}).x, maxSize.x);
+        EXPECT_EQ_F(baker->getDescription().getVector2f("maxSize", {}).y, maxSize.y);
+        return true;
+    }
+
     bool emitter_baker_render_options_test(const API &api) {
         // Description keeps orientation, blending and texture from parameters and keeps them if later parameters omit them
         //
@@ -1149,6 +1203,7 @@ namespace test {
         REGISTER_UNIT_TEST(emitter_baker_baking_time_test);
         REGISTER_UNIT_TEST(emitter_baker_graph_values_test);
         REGISTER_UNIT_TEST(emitter_baker_angle_graph_test);
+        REGISTER_UNIT_TEST(emitter_baker_map_position_size_encoding_test);
         REGISTER_UNIT_TEST(emitter_baker_render_options_test);
         REGISTER_PIXEL_TEST("emitter_baker_tests", emitter_baker_additive_blend_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rising_from_square_test);
