@@ -183,7 +183,7 @@ namespace ui {
                     .size = params.size,
                     .texture = params.textureBase,
                     .sliceArgs = params.sliceArgs,
-                    .fill = ui::FillType::STRETCH
+                    .fill = ui::FillType::REPEAT
                 });
                 
                 bool texturesFound = false;
