@@ -275,8 +275,9 @@ namespace util {
                             type = extractNameAndCount(type, arrayCount);
                             if (type == "integer" && input >> sequence("=")) {
                                 for (int i = 0; i < arrayCount; i++) {
-                                    if (input >> valueInt[0]) {
-                                        result.emplace(std::make_pair(elementName, valueInt[0]));
+                                    std::int64_t value;
+                                    if (input >> value) {
+                                        result.emplace(std::make_pair(elementName, value));
                                     }
                                     else return false;
                                 }

@@ -666,6 +666,38 @@ namespace test {
         return true;
     }
 
+    bool util_description_parse_values_test(const API &api) {
+        const util::Description desc = util::Description::parse(
+            "b1 : bool = yes b2 : bool = 1 b3 : bool = TRUE b4 : bool = True\n"
+            "n1 : number = 0.1 n2 : number = 16777217\n"
+            "i1 : integer = 9000000000 i2 : integer = -0x10\n"
+            "s1 : string = \"a : b = { c }\" s2 : string = \"\" s3 : string = \"x\ty\r\nz\"\n"
+            "d { s : string = \"{ a } { }\" }\n"
+            "e : integer[0] = f : integer = 2\n"
+            "a : integer = 1 a : string = \"x\"\n"
+        );
+        EXPECT_EQ(*desc.getBool("b1"), false);
+        EXPECT_EQ(*desc.getBool("b2"), false);
+        EXPECT_EQ(*desc.getBool("b3"), false);
+        EXPECT_EQ(*desc.getBool("b4"), false);
+        EXPECT_EQ(*desc.getNumber("n1"), double(0.1f));
+        EXPECT_EQ(*desc.getNumber("n2"), 16777216.0);
+        EXPECT_EQ(*desc.getInteger("i1"), 9000000000);
+        EXPECT_EQ(*desc.getInteger("i2"), -16);
+        EXPECT_EQ(*desc.getString("s1"), "a : b = { c }");
+        EXPECT_EQ(*desc.getString("s2"), "");
+        EXPECT_EQ(*desc.getString("s3"), "x\ty\r\nz");
+        EXPECT_EQ(*desc.getDescription("d")->getString("s"), "{ a } { }");
+        EXPECT_EQ(desc.find("e"), desc.end());
+        EXPECT_EQ(*desc.getInteger("f"), 2);
+        EXPECT_EQ(*desc.getInteger("a"), 1);
+        EXPECT_EQ(desc.getString("a"), nullptr);
+        EXPECT_EQ(desc.getStrings("a"), std::vector<std::string>({"x"}));
+        EXPECT_EQ(desc.size(), 15u);
+
+        return true;
+    }
+
     bool util_description_serialize_test(const API &api) {
         util::Description src;
         src.setInteger("i", -5);
@@ -1294,6 +1326,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_description_default_values_test);
         REGISTER_UNIT_TEST(util_description_parse_test);
         REGISTER_UNIT_TEST(util_description_parse_layout_test);
+        REGISTER_UNIT_TEST(util_description_parse_values_test);
         REGISTER_UNIT_TEST(util_description_serialize_test);
         REGISTER_UNIT_TEST(util_description_serialize_text_test);
         REGISTER_UNIT_TEST(util_description_serialize_mixed_types_test);
