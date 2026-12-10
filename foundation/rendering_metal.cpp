@@ -34,10 +34,11 @@ namespace {
     
     const std::string &generateRenderPipelineStateName(const foundation::MetalShader *platformShader, const foundation::MetalTarget *platformTarget, foundation::BlendType blendType) {
         static std::string buffer = std::string(1024, 0);
-        strcpy(buffer.data(), "r0_b0_");
-        strcpy(buffer.data() + 6, platformShader->getName().c_str());
+        strcpy(buffer.data(), "r0_b0_d0_");
+        strcpy(buffer.data() + 9, platformShader->getName().c_str());
         buffer[1] = platformTarget ? '0' + int(platformTarget->getTexture(0)->getFormat()) : int(foundation::RenderTextureFormat::RGBA8UN);
         buffer[4] = '0' + int(blendType);
+        buffer[7] = platformTarget && platformTarget->getDepth() == nullptr ? '0' : '1';
         return buffer;
     }
     
@@ -638,7 +639,7 @@ namespace foundation {
                 
                 if (state) {
                     [_currentRenderCommandEncoder setRenderPipelineState:state];
-                    [_currentRenderCommandEncoder setDepthStencilState:_depthStates[int(depthBehavior)]];
+                    [_currentRenderCommandEncoder setDepthStencilState:_depthStates[platformTarget && platformTarget->getDepth() == nullptr ? int(DepthBehavior::DISABLED) : int(depthBehavior)]];
                     
                     _currentTopology = topology;
                     _currentShader = shader;

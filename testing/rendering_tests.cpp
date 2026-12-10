@@ -1353,6 +1353,141 @@ namespace test {
 }
 
 namespace test {
+    class rendering_target_depth_sampling_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_target_depth_sampling_test>();
+        }
+        void init(const API &api) override {
+            // Left half: depth of three overlapping quads at z 0.25, 0.5, 0.75 drawn far to near
+            // Right half: red channel of target without z-buffer, far quad overwrites near one
+            //
+            const char *quadSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, -1.0][1.0, -1.0]
+                }
+                const {
+                    offset : float4
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, const_offset.z, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(const_offset.w, 0.0, 0.0, 1.0);
+                }
+            )";
+            const char *screenSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 1.0][1.0, 1.0][0.0, -1.0][1.0, -1.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                const {
+                    offset : float4
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, 0.5, 1.0);
+                    output_uv = fixed_uv[repeat_ID];
+                }
+                fssrc {
+                    float v = _tex2d(0, input_uv).r;
+                    output_color[0] = float4(v, v, v, 1.0);
+                }
+            )";
+            _quadShader = api.rendering->createShader(quadSrc, foundation::InputLayout { .repeat = 4 });
+            _screenShader = api.rendering->createShader(screenSrc, foundation::InputLayout { .repeat = 4 });
+            _depthTarget = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, 64, 32, true);
+            _plainTarget = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, 64, 32, false);
+        }
+        void updateAndDraw(const API &api) override {
+            using foundation::DepthBehavior;
+
+            api.rendering->forTarget(_depthTarget, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                drawQuad(rendering, { 0.0f, 0.0f, 0.75f, 1.0f });
+                drawQuad(rendering, { -0.5f, 0.5f, 0.5f, 1.0f });
+                drawQuad(rendering, { -1.0f, 1.0f, 0.25f, 1.0f });
+            });
+            api.rendering->forTarget(_plainTarget, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                drawQuad(rendering, { -1.0f, 1.0f, 0.8f, 1.0f });
+                drawQuad(rendering, { -0.5f, 0.5f, 0.2f, 0.5f });
+            });
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                drawScreen(rendering, _depthTarget->getDepth(), -1.0f);
+                drawScreen(rendering, _plainTarget->getTexture(0), 0.0f);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_quadShader, nullptr);
+            EXPECT_NOT_EQ(_screenShader, nullptr);
+            EXPECT_NOT_EQ(_depthTarget, nullptr);
+            EXPECT_NOT_EQ(_plainTarget, nullptr);
+            EXPECT_EQ(_plainTarget->getDepth(), nullptr);
+
+            const foundation::RenderTexturePtr &depth = _depthTarget->getDepth();
+            EXPECT_NOT_EQ(depth, nullptr);
+            EXPECT_EQ(depth->getWidth(), 64);
+            EXPECT_EQ(depth->getHeight(), 32);
+            EXPECT_EQ(depth->getMipCount(), 1);
+            EXPECT_EQ(depth->getUVStart().x, 0.0f);
+            EXPECT_EQ(depth->getUVStart().y, 0.0f);
+            EXPECT_EQ(depth->getUVSize().x, 1.0f);
+            EXPECT_EQ(depth->getUVSize().y, 1.0f);
+
+            const float w = float(foundation::TESTING_RENDER_WIDTH);
+            const float h = float(foundation::TESTING_RENDER_HEIGHT);
+
+            auto grayIs = [&](float screenX, float u, float v, int value) {
+                const std::size_t x = std::size_t(w * (screenX + u) * 0.5f);
+                const std::size_t y = std::size_t(h * v);
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return std::abs(p[0] - value) <= 2 && p[0] == p[1] && p[1] == p[2] && p[3] == 255;
+            };
+
+            EXPECT_TRUE(grayIs(0.0f, 0.125f, 0.125f, 64));      // z 0.25 only
+            EXPECT_TRUE(grayIs(0.0f, 0.375f, 0.375f, 128));     // z 0.5 over z 0.25
+            EXPECT_TRUE(grayIs(0.0f, 0.625f, 0.375f, 128));     // z 0.5 only
+            EXPECT_TRUE(grayIs(0.0f, 0.625f, 0.625f, 191));     // z 0.75 over z 0.5
+            EXPECT_TRUE(grayIs(0.0f, 0.875f, 0.875f, 191));     // z 0.75 only
+            EXPECT_TRUE(grayIs(0.0f, 0.875f, 0.125f, 0));       // cleared depth
+            EXPECT_TRUE(grayIs(1.0f, 0.125f, 0.125f, 255));     // no z-buffer: near quad
+            EXPECT_TRUE(grayIs(1.0f, 0.375f, 0.375f, 128));     // no z-buffer: far quad drawn last
+            EXPECT_TRUE(grayIs(1.0f, 0.875f, 0.875f, 0));       // no z-buffer: cleared color
+            return true;
+        }
+
+    private:
+#ifdef PLATFORM_WASM
+        static constexpr float CLIP_Z_MIN = -1.0f;
+#else
+        static constexpr float CLIP_Z_MIN = 0.0f;
+#endif
+
+        // offset.z is the depth to write, mapped to platform clip space z
+        //
+        void drawQuad(foundation::RenderingInterface &rendering, math::vector4f offset) {
+            offset.z = CLIP_Z_MIN + offset.z * (1.0f - CLIP_Z_MIN);
+            rendering.applyShader(_quadShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::TEST_AND_WRITE);
+            rendering.applyShaderConstants(&offset);
+            rendering.draw(1);
+        }
+        void drawScreen(foundation::RenderingInterface &rendering, const foundation::RenderTexturePtr &texture, float x) {
+            const math::vector4f offset = { x, 0.0f, 0.0f, 0.0f };
+            rendering.applyShader(_screenShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+            rendering.applyShaderConstants(&offset);
+            rendering.applyTextures({ { texture, foundation::SamplerType::NEAREST } });
+            rendering.draw(1);
+        }
+
+        foundation::RenderShaderPtr _quadShader;
+        foundation::RenderShaderPtr _screenShader;
+        foundation::RenderTargetPtr _depthTarget;
+        foundation::RenderTargetPtr _plainTarget;
+    };
+}
+
+namespace test {
     class rendering_partial_data_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -2805,6 +2940,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_cube_texture_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_depth_behavior_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_target_no_clear_and_depth_override_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_target_depth_sampling_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_partial_data_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_indexed_data_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_points_and_line_strip_test);
