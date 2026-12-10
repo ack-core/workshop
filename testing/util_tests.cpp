@@ -1024,20 +1024,22 @@ namespace test {
         const auto a = map.addObject({0.0f, 0.0f, 0.0f}, 0.3f);
         const auto b = map.addObject({0.5f, 0.0f, 0.0f}, 0.3f);
         const auto c = map.addObject({2.0f, 0.0f, 0.0f}, 0.3f);
-        const auto d = map.addObject({0.0f, 1.0f, 0.0f}, 0.3f);
+        const auto d = map.addObject({-0.3f, 1.0f, 0.0f}, 0.3f);
         const auto e = map.addObject({-0.6f, 0.0f, 0.0f}, 0.4f);
 
-        // pair is reported by smaller id only, other layer and far objects are skipped
+        // pair is reported by smaller id only, Y is ignored, far objects are skipped
         map.getPairingObjectsAround(a, around);
-        EXPECT_EQ(around.size(), 2u);
+        EXPECT_EQ(around.size(), 3u);
         EXPECT_TRUE(std::find(around.begin(), around.end(), b) != around.end());
+        EXPECT_TRUE(std::find(around.begin(), around.end(), d) != around.end());
         EXPECT_TRUE(std::find(around.begin(), around.end(), e) != around.end());
         map.getPairingObjectsAround(b, around);
         EXPECT_TRUE(around.empty());
         map.getPairingObjectsAround(c, around);
         EXPECT_TRUE(around.empty());
         map.getPairingObjectsAround(d, around);
-        EXPECT_TRUE(around.empty());
+        EXPECT_EQ(around.size(), 1u);
+        EXPECT_EQ(around[0], e);
 
         return true;
     }
@@ -1122,15 +1124,6 @@ namespace test {
         }
         {
             core::SpaceMapXZ map (1.0f);
-            const auto a = map.addObject({0.0f, 0.0f, 0.0f}, 0.3f);
-            const auto b = map.addObject({0.0f, 0.4f, 0.0f}, 0.3f);
-            map.addObject({0.0f, 0.6f, 0.0f}, 0.3f);
-            map.getPairingObjectsAround(a, around);
-            EXPECT_EQ(around.size(), 1u);
-            EXPECT_EQ(around[0], b);
-        }
-        {
-            core::SpaceMapXZ map (1.0f);
             const auto a = map.addObject({-0.4f, 0.0f, 0.0f}, 0.3f);
             const auto b = map.addObject({-0.3f, 0.0f, 0.0f}, 0.3f);
             map.getPairingObjectsAround(a, around);
@@ -1150,6 +1143,69 @@ namespace test {
             map.getPairingObjectsAround(big1, around);
             EXPECT_TRUE(around.empty());
         }
+
+        return true;
+    }
+
+    bool util_space_map_ray_test(const API &api) {
+        core::SpaceMap map (1.0f);
+        std::vector<core::SpaceMap::ObjectId> along;
+        const auto collect = [&along] {
+            along.clear();
+            return [&along](core::SpaceMap::ObjectId id) { along.push_back(id); return true; };
+        };
+        const auto contains = [&along](core::SpaceMap::ObjectId id) {
+            return std::find(along.begin(), along.end(), id) != along.end();
+        };
+
+        const auto small = map.addObject({1.8f, -0.2f, -0.2f, 2.2f, 0.2f, 0.2f});
+        const auto straddling = map.addObject({4.3f, -0.2f, -0.2f, 4.7f, 0.2f, 0.2f});
+        const auto big = map.addObject({8.0f, -3.0f, -3.0f, 14.0f, 3.0f, 3.0f});
+        map.addObject({2.0f, 1.0f, 0.0f, 2.4f, 1.4f, 0.4f});
+        map.addObject({-3.2f, -0.2f, -0.2f, -2.8f, 0.2f, 0.2f});
+
+        // crossed objects from all levels, near and behind are skipped
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {20.0f, 0.0f, 0.0f}, collect());
+        EXPECT_EQ(along.size(), 3u);
+        EXPECT_TRUE(contains(small) && contains(straddling) && contains(big));
+
+        // segment ends before far objects
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {3.0f, 0.0f, 0.0f}, collect());
+        EXPECT_EQ(along.size(), 1u);
+        EXPECT_EQ(along[0], small);
+
+        // moved and removed
+        map.moveObject(small, {1.8f, 2.0f, -0.2f, 2.2f, 2.4f, 0.2f});
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {3.0f, 0.0f, 0.0f}, collect());
+        EXPECT_TRUE(along.empty());
+        map.removeObject(straddling);
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {20.0f, 0.0f, 0.0f}, collect());
+        EXPECT_EQ(along.size(), 1u);
+        EXPECT_EQ(along[0], big);
+
+        return true;
+    }
+
+    bool util_space_map_diagonal_ray_test(const API &api) {
+        core::SpaceMap map (1.0f);
+        std::vector<core::SpaceMap::ObjectId> along;
+        const auto collect = [&along] {
+            along.clear();
+            return [&along](core::SpaceMap::ObjectId id) { along.push_back(id); return true; };
+        };
+
+        const auto hit = map.addObject({2.6f, 2.6f, 2.6f, 3.0f, 3.0f, 3.0f});
+        map.addObject({2.6f, 0.6f, 2.6f, 3.0f, 1.0f, 3.0f});
+        map.addObject({0.6f, 2.6f, 0.6f, 1.0f, 3.0f, 1.0f});
+
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {4.0f, 4.0f, 4.0f}, collect());
+        EXPECT_EQ(along.size(), 1u);
+        EXPECT_EQ(along[0], hit);
+        map.nearestObjectsAlongTheRay({4.0f, 4.0f, 4.0f}, {-4.0f, -4.0f, -4.0f}, collect());
+        EXPECT_EQ(along.size(), 1u);
+        EXPECT_EQ(along[0], hit);
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {2.0f, 2.0f, 2.0f}, collect());
+        EXPECT_TRUE(along.empty());
 
         return true;
     }
@@ -1339,6 +1395,8 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_levels_test);
         REGISTER_UNIT_TEST(util_space_map_move_remove_test);
         REGISTER_UNIT_TEST(util_space_map_neighbor_cells_test);
+        REGISTER_UNIT_TEST(util_space_map_ray_test);
+        REGISTER_UNIT_TEST(util_space_map_diagonal_ray_test);
         REGISTER_UNIT_TEST(util_random_source_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_on_remove_test);

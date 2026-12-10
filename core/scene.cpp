@@ -1021,7 +1021,7 @@ namespace {
         fssrc {
             float4 color = _tex2d(1, input_uv_alpha.xy) * float4(1.0, 1.0, 1.0, input_uv_alpha.z);
             float  t = _sat((_len(input_wpos - const_fogCenter.xyz) - const_fogRadius.x) / (const_fogRadius.y - const_fogRadius.x));
-            output_color[0] = float4(_lerp(color.rgb, const_fogColor.rgb, t * (2.0 - t)), color.a);
+            output_color[0] = float4(_lerp(color.rgb, const_fogColor.rgb, t * t * (3.0 - 2.0 * t)), color.a);
         }
     )";
     const char *g_gbufferToImgShaderSrc = R"(
@@ -1111,7 +1111,7 @@ namespace {
             float3 dark = const_darkColor.rgb;
             float3 light = dark * (0.5 + 0.5 * lit) + (float3(1.0, 1.0, 1.0) - dark) * lambert * const_sunColor.rgb * lit;
             float  t = _sat((_len(wpos - const_fogCenter.xyz) - const_fogRadius.x) / (const_fogRadius.y - const_fogRadius.x));
-            float  fog = _select(t * (2.0 - t), 1.0, gdepth < 0.0000001);
+            float  fog = _select(t * t * (3.0 - 2.0 * t), 1.0, gdepth < 0.0000001);
             output_color[0] = float4(_lerp(light * color, const_fogColor.rgb, fog), 1);
 
         }
