@@ -233,7 +233,7 @@ const imports = {
                     const pathParts = path.split('/');
                     for (let i = 0; i < pathParts.length; i++) {
                         if (i == pathParts.length - 1) {
-                            let file = await handle.getFileHandle(pathParts[i], { create: true });
+                            let file = await handle.getFileHandle(pathParts[i], { create: !!data });
                             if (data) {
                                 writable = await file.createWritable();
                                 const u8sharedData = new Uint8Array(memory.buffer, data, dataLen);
@@ -252,7 +252,7 @@ const imports = {
                             }
                         }
                         else {
-                            handle = await handle.getDirectoryHandle(pathParts[i]);
+                            handle = await handle.getDirectoryHandle(pathParts[i], { create: !!data });
                         }
                     }
                 })
