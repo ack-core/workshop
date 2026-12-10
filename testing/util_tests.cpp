@@ -1147,10 +1147,10 @@ namespace test {
         return true;
     }
 
-    bool util_space_map_xyz_ray_test(const API &api) {
-        core::SpaceMapXYZ map (1.0f);
-        std::vector<core::SpaceMapXYZ::ObjectId> along;
-        const auto contains = [&along](core::SpaceMapXYZ::ObjectId id) {
+    bool util_space_map_ray_test(const API &api) {
+        core::SpaceMap map (1.0f);
+        std::vector<core::SpaceMap::ObjectId> along;
+        const auto contains = [&along](core::SpaceMap::ObjectId id) {
             return std::find(along.begin(), along.end(), id) != along.end();
         };
 
@@ -1182,9 +1182,9 @@ namespace test {
         return true;
     }
 
-    bool util_space_map_xyz_diagonal_ray_test(const API &api) {
-        core::SpaceMapXYZ map (1.0f);
-        std::vector<core::SpaceMapXYZ::ObjectId> along;
+    bool util_space_map_diagonal_ray_test(const API &api) {
+        core::SpaceMap map (1.0f);
+        std::vector<core::SpaceMap::ObjectId> along;
 
         const auto hit = map.addObject({2.6f, 2.6f, 2.6f, 3.0f, 3.0f, 3.0f});
         map.addObject({2.6f, 0.6f, 2.6f, 3.0f, 1.0f, 3.0f});
@@ -1387,8 +1387,8 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_levels_test);
         REGISTER_UNIT_TEST(util_space_map_move_remove_test);
         REGISTER_UNIT_TEST(util_space_map_neighbor_cells_test);
-        REGISTER_UNIT_TEST(util_space_map_xyz_ray_test);
-        REGISTER_UNIT_TEST(util_space_map_xyz_diagonal_ray_test);
+        REGISTER_UNIT_TEST(util_space_map_ray_test);
+        REGISTER_UNIT_TEST(util_space_map_diagonal_ray_test);
         REGISTER_UNIT_TEST(util_random_source_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_on_remove_test);

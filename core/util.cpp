@@ -90,130 +90,16 @@ namespace core {
 }
 
 namespace core {
-    SpaceMapXZ::CellKey::CellKey(std::int16_t level, const math::vector3f& position, float cellSize) : level(level) {
-        const float levelSize = cellSize * float(1 << level);
-        x = std::int16_t(std::floor(position.x / levelSize + 0.5f));
-        z = std::int16_t(std::floor(position.z / levelSize + 0.5f));
-    }
-
-    SpaceMapXZ::SpaceMapXZ(float cellSize) : _cellSize(cellSize) {}
-
-    SpaceMapXZ::ObjectId SpaceMapXZ::addObject(const math::vector3f &position, float radius) {
-        ObjectId id = ObjectId(_objects.size());
-        if (_freeIds.empty()) {
-            _objects.emplace_back();
-        }
-        else {
-            id = _freeIds.back();
-            _freeIds.pop_back();
-        }
-
-        Object &object = _objects[id];
-        object.position = position;
-        object.radius = radius;
-        object.cellKey = _getCellKey(position, radius);
-        _levelCounts[object.cellKey.level]++;
-        _insert(id);
-        return id;
-    }
-
-    void SpaceMapXZ::removeObject(ObjectId id) {
-        _levelCounts[_objects[id].cellKey.level]--;
-        _erase(id);
-        _freeIds.push_back(id);
-    }
-
-    void SpaceMapXZ::moveObject(ObjectId id, const math::vector3f &position) {
-        Object &object = _objects[id];
-        const CellKey key = _getCellKey(position, object.radius);
-        object.position = position;
-
-        if (key != object.cellKey) {
-            _erase(id);
-            _levelCounts[object.cellKey.level]--;
-            _levelCounts[key.level]++;
-            object.cellKey = key;
-            _insert(id);
-        }
-    }
-
-    void SpaceMapXZ::getPairingObjectsAround(ObjectId id, std::vector<ObjectId> &out) const {
-        const Object &object = _objects[id];
-        out.clear();
-
-        const math::vector3f extent = {object.radius, 0.0f, object.radius};
-
-        for (std::int16_t level = std::int16_t(object.cellKey.level); level < std::int16_t(LEVELS_MAX); level++) {
-            if (_levelCounts[level]) {
-                const CellKey min = CellKey(level, object.position - extent, _cellSize);
-                const CellKey max = CellKey(level, object.position + extent, _cellSize);
-                CellKey key = min;
-
-                for (key.x = min.x; key.x <= max.x; key.x++) {
-                    for (key.z = min.z; key.z <= max.z; key.z++) {
-                        const auto cell = _cells.find(key);
-                        if (cell != _cells.end()) {
-                            for (const ObjectId otherId : cell->second) {
-                                const Object &other = _objects[otherId];
-                                const float distX = other.position.x - object.position.x;
-                                const float distZ = other.position.z - object.position.z;
-                                const float radii = other.radius + object.radius;
-                                const bool pairing = other.cellKey.level > object.cellKey.level || otherId > id;
-                                if (pairing && distX * distX + distZ * distZ < radii * radii) {
-                                    out.push_back(otherId);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    SpaceMapXZ::CellKey SpaceMapXZ::_getCellKey(const math::vector3f &position, float radius) const {
-        const math::vector3f extent = {radius, 0.0f, radius};
-        const float ratio = std::min(std::ceil(2.0f * radius / _cellSize), float(1 << LEVELS_MAX));
-        std::int16_t level = std::int16_t(std::bit_width(std::uint32_t(std::max(ratio, 1.0f)) - 1));
-
-        for (; level < std::int16_t(LEVELS_MAX - 1); level++) {
-            if (CellKey(level, position - extent, _cellSize) == CellKey(level, position + extent, _cellSize)) {
-                break;
-            }
-        }
-
-        return CellKey(level, position, _cellSize);
-    }
-
-    void SpaceMapXZ::_insert(ObjectId id) {
-        Object &object = _objects[id];
-        std::vector<ObjectId> &cell = _cells[object.cellKey];
-        object.cell = &cell;
-        object.slot = std::uint32_t(cell.size());
-        cell.push_back(id);
-    }
-
-    void SpaceMapXZ::_erase(ObjectId id) {
-        Object &object = _objects[id];
-        std::vector<ObjectId> &cell = *object.cell;
-        const ObjectId last = cell.back();
-        cell[object.slot] = last;
-        _objects[last].slot = object.slot;
-        cell.pop_back();
-        object.cell = nullptr;
-    }
-}
-
-namespace core {
-    SpaceMapXYZ::CellKey::CellKey(std::int16_t level, const math::vector3f &position, float cellSize) : level(level) {
+    SpaceMap::CellKey::CellKey(std::int16_t level, const math::vector3f &position, float cellSize) : level(level) {
         const float levelSize = cellSize * float(1 << level);
         coord[0] = std::int16_t(std::floor(position.x / levelSize + 0.5f));
         coord[1] = std::int16_t(std::floor(position.y / levelSize + 0.5f));
         coord[2] = std::int16_t(std::floor(position.z / levelSize + 0.5f));
     }
 
-    SpaceMapXYZ::SpaceMapXYZ(float cellSize) : _cellSize(cellSize) {}
+    SpaceMap::SpaceMap(float cellSize) : _cellSize(cellSize) {}
 
-    SpaceMapXYZ::ObjectId SpaceMapXYZ::addObject(const math::bound3f &bb) {
+    SpaceMap::ObjectId SpaceMap::addObject(const math::bound3f &bb) {
         ObjectId id = ObjectId(_objects.size());
         if (_freeIds.empty()) {
             _objects.emplace_back();
@@ -231,13 +117,13 @@ namespace core {
         return id;
     }
 
-    void SpaceMapXYZ::removeObject(ObjectId id) {
+    void SpaceMap::removeObject(ObjectId id) {
         _levelCounts[_objects[id].cellKey.level]--;
         _erase(id);
         _freeIds.push_back(id);
     }
 
-    void SpaceMapXYZ::moveObject(ObjectId id, const math::bound3f &bb) {
+    void SpaceMap::moveObject(ObjectId id, const math::bound3f &bb) {
         Object &object = _objects[id];
         const CellKey key = _getCellKey(bb);
         object.bb = bb;
@@ -251,7 +137,7 @@ namespace core {
         }
     }
 
-    void SpaceMapXYZ::getObjectsAlongTheRay(const math::vector3f &start, const math::vector3f &dir, std::vector<ObjectId> &out) const {
+    void SpaceMap::getObjectsAlongTheRay(const math::vector3f &start, const math::vector3f &dir, std::vector<ObjectId> &out) const {
         out.clear();
 
         auto collect = [&](const CellKey &key) {
@@ -323,7 +209,7 @@ namespace core {
         }
     }
 
-    SpaceMapXYZ::CellKey SpaceMapXYZ::_getCellKey(const math::bound3f &bb) const {
+    SpaceMap::CellKey SpaceMap::_getCellKey(const math::bound3f &bb) const {
         const math::vector3f bbMin = {bb.xmin, bb.ymin, bb.zmin};
         const math::vector3f bbMax = {bb.xmax, bb.ymax, bb.zmax};
         const float size = std::max(std::max(bbMax.x - bbMin.x, bbMax.y - bbMin.y), bbMax.z - bbMin.z);
@@ -339,7 +225,7 @@ namespace core {
         return CellKey(level, (bbMin + bbMax) * 0.5f, _cellSize);
     }
 
-    void SpaceMapXYZ::_insert(ObjectId id) {
+    void SpaceMap::_insert(ObjectId id) {
         Object &object = _objects[id];
         std::vector<ObjectId> &cell = _cells[object.cellKey];
         object.cell = &cell;
@@ -347,7 +233,7 @@ namespace core {
         cell.push_back(id);
     }
 
-    void SpaceMapXYZ::_erase(ObjectId id) {
+    void SpaceMap::_erase(ObjectId id) {
         Object &object = _objects[id];
         std::vector<ObjectId> &cell = *object.cell;
         const ObjectId last = cell.back();
@@ -355,5 +241,50 @@ namespace core {
         _objects[last].slot = object.slot;
         cell.pop_back();
         object.cell = nullptr;
+    }
+}
+
+namespace core {
+    SpaceMapXZ::ObjectId SpaceMapXZ::addObject(const math::vector3f &position, float radius) {
+        return SpaceMap::addObject({position.x - radius, 0.0f, position.z - radius, position.x + radius, 0.0f, position.z + radius});
+    }
+
+    void SpaceMapXZ::moveObject(ObjectId id, const math::vector3f &position) {
+        const float radius = (_objects[id].bb.xmax - _objects[id].bb.xmin) * 0.5f;
+        SpaceMap::moveObject(id, {position.x - radius, 0.0f, position.z - radius, position.x + radius, 0.0f, position.z + radius});
+    }
+
+    void SpaceMapXZ::getPairingObjectsAround(ObjectId id, std::vector<ObjectId> &out) const {
+        const Object &object = _objects[id];
+        const float x = (object.bb.xmin + object.bb.xmax) * 0.5f;
+        const float z = (object.bb.zmin + object.bb.zmax) * 0.5f;
+        const float radius = (object.bb.xmax - object.bb.xmin) * 0.5f;
+        out.clear();
+
+        for (std::int16_t level = object.cellKey.level; level < std::int16_t(LEVELS_MAX); level++) {
+            if (_levelCounts[level]) {
+                const CellKey min = CellKey(level, {object.bb.xmin, 0.0f, object.bb.zmin}, _cellSize);
+                const CellKey max = CellKey(level, {object.bb.xmax, 0.0f, object.bb.zmax}, _cellSize);
+                CellKey key = min;
+
+                for (key.coord[0] = min.coord[0]; key.coord[0] <= max.coord[0]; key.coord[0]++) {
+                    for (key.coord[2] = min.coord[2]; key.coord[2] <= max.coord[2]; key.coord[2]++) {
+                        const auto cell = _cells.find(key);
+                        if (cell != _cells.end()) {
+                            for (const ObjectId otherId : cell->second) {
+                                const Object &other = _objects[otherId];
+                                const float distX = (other.bb.xmin + other.bb.xmax) * 0.5f - x;
+                                const float distZ = (other.bb.zmin + other.bb.zmax) * 0.5f - z;
+                                const float radii = (other.bb.xmax - other.bb.xmin) * 0.5f + radius;
+                                const bool pairing = other.cellKey.level > object.cellKey.level || otherId > id;
+                                if (pairing && distX * distX + distZ * distZ < radii * radii) {
+                                    out.push_back(otherId);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
