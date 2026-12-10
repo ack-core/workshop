@@ -138,7 +138,7 @@ namespace core {
         const math::vector3f bbMin = {bb.xmin, bb.ymin, bb.zmin};
         const math::vector3f bbMax = {bb.xmax, bb.ymax, bb.zmax};
         const float size = std::max(std::max(bbMax.x - bbMin.x, bbMax.y - bbMin.y), bbMax.z - bbMin.z);
-        const float ratio = std::min(std::ceil(size / _cellSize), float(1 << LEVELS_MAX));
+        const float ratio = std::min(std::ceil(size / _cellSize), float(1 << (LEVELS_MAX - 1)));
         std::int16_t level = std::int16_t(std::bit_width(std::uint32_t(std::max(ratio, 1.0f)) - 1));
 
         for (; level < std::int16_t(LEVELS_MAX - 1); level++) {
