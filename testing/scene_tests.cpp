@@ -590,7 +590,7 @@ namespace test {
             api.platform->setSuppressOutput(true, false);
             _scene = api.scene;
             _scene->setWireframeEnabled(true);
-            _scene->setCameraLookAt({12.0f, 30.0f, 30.0f}, {0.0f, 0.0f, 0.0f});
+            _scene->setCameraLookAt({0.0f, 40.0f, 30.0f}, {0.0f, 0.0f, 0.0f});
             api.resourceProvider->getOrLoadVoxelMesh("scene_tests/scene_voxel_mesh_face_mask_test", [this](const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) {
                 _mesh = _scene->addVoxelMesh(voxels, frameOffsets, desc);
                 _mesh->setPosition({-16.0f, 0.0f, -16.0f});
