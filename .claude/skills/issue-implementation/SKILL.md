@@ -18,7 +18,7 @@ Do these steps in exact order:
 5. Implement the feature according to the plan
    - Questions for self-check during implementation:
      - Does the implementation follow patterns used in the code around? Follow patterns in existing code
-     - Is there a simpler implementation? Simplify
+     - Is there a simpler yet readable implementation? Simplify
 6. Commit the changes
 7. Add a test if there is a testing suite for the changed interface/class/function. If there is a test but it does not cover changes - improve the test.
 8. Commit changes in the tests if there are any
@@ -28,4 +28,6 @@ Do these steps in exact order:
 12. Commit the fixes, go to step 9 if there were fixes
 13. Push the branch
 14. Using gh cli create a PR on github with a short description about what was implemented. Start the description with single line `Resolves #N` where N is THE_ISSUE number but don't put it in the title. 
-15. Request review from the repo owner
+15. If the change is in the editor UI (html/styles in `package/wasm_editor`) make a screenshot that shows new changes and attach it in a PR comment
+    - In `binary_editor/runner.js` replace the scenarios loop with `restoreSandbox()`, `page.goto` and actions reproducing the change (as in `scenarios.js`), then `page.screenshot({ path })`.
+16. Request review from the repo owner
