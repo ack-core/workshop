@@ -1147,6 +1147,61 @@ namespace test {
         return true;
     }
 
+    bool util_space_map_xyz_ray_test(const API &api) {
+        core::SpaceMapXYZ map (1.0f);
+        std::vector<core::SpaceMapXYZ::ObjectId> along;
+        const auto contains = [&along](core::SpaceMapXYZ::ObjectId id) {
+            return std::find(along.begin(), along.end(), id) != along.end();
+        };
+
+        const auto small = map.addObject({1.8f, -0.2f, -0.2f, 2.2f, 0.2f, 0.2f});
+        const auto straddling = map.addObject({4.3f, -0.2f, -0.2f, 4.7f, 0.2f, 0.2f});
+        const auto big = map.addObject({8.0f, -3.0f, -3.0f, 14.0f, 3.0f, 3.0f});
+        map.addObject({2.0f, 1.0f, 0.0f, 2.4f, 1.4f, 0.4f});
+        map.addObject({-3.2f, -0.2f, -0.2f, -2.8f, 0.2f, 0.2f});
+
+        // crossed objects from all levels, near and behind are skipped
+        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {20.0f, 0.0f, 0.0f}, along);
+        EXPECT_EQ(along.size(), 3u);
+        EXPECT_TRUE(contains(small) && contains(straddling) && contains(big));
+
+        // segment ends before far objects
+        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {3.0f, 0.0f, 0.0f}, along);
+        EXPECT_EQ(along.size(), 1u);
+        EXPECT_EQ(along[0], small);
+
+        // moved and removed
+        map.moveObject(small, {1.8f, 2.0f, -0.2f, 2.2f, 2.4f, 0.2f});
+        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {3.0f, 0.0f, 0.0f}, along);
+        EXPECT_TRUE(along.empty());
+        map.removeObject(straddling);
+        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {20.0f, 0.0f, 0.0f}, along);
+        EXPECT_EQ(along.size(), 1u);
+        EXPECT_EQ(along[0], big);
+
+        return true;
+    }
+
+    bool util_space_map_xyz_diagonal_ray_test(const API &api) {
+        core::SpaceMapXYZ map (1.0f);
+        std::vector<core::SpaceMapXYZ::ObjectId> along;
+
+        const auto hit = map.addObject({2.6f, 2.6f, 2.6f, 3.0f, 3.0f, 3.0f});
+        map.addObject({2.6f, 0.6f, 2.6f, 3.0f, 1.0f, 3.0f});
+        map.addObject({0.6f, 2.6f, 0.6f, 1.0f, 3.0f, 1.0f});
+
+        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {4.0f, 4.0f, 4.0f}, along);
+        EXPECT_EQ(along.size(), 1u);
+        EXPECT_EQ(along[0], hit);
+        map.getObjectsAlongTheRay({4.0f, 4.0f, 4.0f}, {-4.0f, -4.0f, -4.0f}, along);
+        EXPECT_EQ(along.size(), 1u);
+        EXPECT_EQ(along[0], hit);
+        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {2.0f, 2.0f, 2.0f}, along);
+        EXPECT_TRUE(along.empty());
+
+        return true;
+    }
+
     bool util_random_source_test(const API &api) {
         util::RandomSource a (42, 7), b (42, 7), otherSeed (43, 7), otherSeq (42, 8);
         int seedDiffs = 0, seqDiffs = 0;
@@ -1332,6 +1387,8 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_levels_test);
         REGISTER_UNIT_TEST(util_space_map_move_remove_test);
         REGISTER_UNIT_TEST(util_space_map_neighbor_cells_test);
+        REGISTER_UNIT_TEST(util_space_map_xyz_ray_test);
+        REGISTER_UNIT_TEST(util_space_map_xyz_diagonal_ray_test);
         REGISTER_UNIT_TEST(util_random_source_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_on_remove_test);

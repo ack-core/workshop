@@ -2,6 +2,7 @@
 #include "util.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace core {
     Easing::Easing(Formula f, float lengthSec) : _length(lengthSec) {
@@ -192,6 +193,161 @@ namespace core {
     }
 
     void SpaceMapXZ::_erase(ObjectId id) {
+        Object &object = _objects[id];
+        std::vector<ObjectId> &cell = *object.cell;
+        const ObjectId last = cell.back();
+        cell[object.slot] = last;
+        _objects[last].slot = object.slot;
+        cell.pop_back();
+        object.cell = nullptr;
+    }
+}
+
+namespace core {
+    SpaceMapXYZ::CellKey::CellKey(std::int16_t level, const math::vector3f &position, float cellSize) : level(level) {
+        const float levelSize = cellSize * float(1 << level);
+        coord[0] = std::int16_t(std::floor(position.x / levelSize + 0.5f));
+        coord[1] = std::int16_t(std::floor(position.y / levelSize + 0.5f));
+        coord[2] = std::int16_t(std::floor(position.z / levelSize + 0.5f));
+    }
+
+    SpaceMapXYZ::SpaceMapXYZ(float cellSize) : _cellSize(cellSize) {}
+
+    SpaceMapXYZ::ObjectId SpaceMapXYZ::addObject(const math::bound3f &bb) {
+        ObjectId id = ObjectId(_objects.size());
+        if (_freeIds.empty()) {
+            _objects.emplace_back();
+        }
+        else {
+            id = _freeIds.back();
+            _freeIds.pop_back();
+        }
+
+        Object &object = _objects[id];
+        object.bb = bb;
+        object.cellKey = _getCellKey(bb);
+        _levelCounts[object.cellKey.level]++;
+        _insert(id);
+        return id;
+    }
+
+    void SpaceMapXYZ::removeObject(ObjectId id) {
+        _levelCounts[_objects[id].cellKey.level]--;
+        _erase(id);
+        _freeIds.push_back(id);
+    }
+
+    void SpaceMapXYZ::moveObject(ObjectId id, const math::bound3f &bb) {
+        Object &object = _objects[id];
+        const CellKey key = _getCellKey(bb);
+        object.bb = bb;
+
+        if (key != object.cellKey) {
+            _erase(id);
+            _levelCounts[object.cellKey.level]--;
+            _levelCounts[key.level]++;
+            object.cellKey = key;
+            _insert(id);
+        }
+    }
+
+    void SpaceMapXYZ::getObjectsAlongTheRay(const math::vector3f &start, const math::vector3f &dir, std::vector<ObjectId> &out) const {
+        out.clear();
+
+        auto collect = [&](const CellKey &key) {
+            const auto cell = _cells.find(key);
+            if (cell != _cells.end()) {
+                for (const ObjectId id : cell->second) {
+                    if (math::intersectSegmentBBox(start, dir, _objects[id].bb)) {
+                        out.push_back(id);
+                    }
+                }
+            }
+        };
+
+        for (std::int16_t level = 0; level < std::int16_t(LEVELS_MAX); level++) {
+            if (_levelCounts[level]) {
+                const float levelSize = _cellSize * float(1 << level);
+                const CellKey last = CellKey(level, start + dir, _cellSize);
+                CellKey key = CellKey(level, start, _cellSize);
+                int step[3], left[3];
+                float tMax[3], diff[3];
+
+                for (int a = 0; a < 3; a++) {
+                    const float u = start.flat[a] / levelSize + 0.5f;
+                    const float d = std::fabs(dir.flat[a]) / levelSize;
+                    step[a] = dir.flat[a] < 0.0f ? -1 : 1;
+                    left[a] = std::abs(last.coord[a] - key.coord[a]);
+                    diff[a] = d > 0.0f ? 1.0f / d : std::numeric_limits<float>::max();
+                    tMax[a] = d > 0.0f ? (step[a] > 0 ? float(key.coord[a]) + 1.0f - u : u - float(key.coord[a])) * diff[a] : std::numeric_limits<float>::max();
+                }
+
+                collect(key);
+
+                while (left[0] + left[1] + left[2]) {
+                    float tMin = std::numeric_limits<float>::max();
+                    for (int a = 0; a < 3; a++) {
+                        if (left[a]) {
+                            tMin = std::min(tMin, tMax[a]);
+                        }
+                    }
+
+                    int mask = 0;
+                    for (int a = 0; a < 3; a++) {
+                        if (left[a] && tMax[a] - tMin <= std::numeric_limits<float>::epsilon()) {
+                            mask |= 1 << a;
+                        }
+                    }
+
+                    for (int sub = 1; sub <= mask; sub++) {
+                        if ((sub & mask) == sub) {
+                            CellKey corner = key;
+                            for (int a = 0; a < 3; a++) {
+                                if (sub & (1 << a)) {
+                                    corner.coord[a] += step[a];
+                                }
+                            }
+                            collect(corner);
+                        }
+                    }
+
+                    for (int a = 0; a < 3; a++) {
+                        if (mask & (1 << a)) {
+                            key.coord[a] += step[a];
+                            tMax[a] += diff[a];
+                            left[a]--;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    SpaceMapXYZ::CellKey SpaceMapXYZ::_getCellKey(const math::bound3f &bb) const {
+        const math::vector3f bbMin = {bb.xmin, bb.ymin, bb.zmin};
+        const math::vector3f bbMax = {bb.xmax, bb.ymax, bb.zmax};
+        const float size = std::max(std::max(bbMax.x - bbMin.x, bbMax.y - bbMin.y), bbMax.z - bbMin.z);
+        const float ratio = std::min(std::ceil(size / _cellSize), float(1 << LEVELS_MAX));
+        std::int16_t level = std::int16_t(std::bit_width(std::uint32_t(std::max(ratio, 1.0f)) - 1));
+
+        for (; level < std::int16_t(LEVELS_MAX - 1); level++) {
+            if (CellKey(level, bbMin, _cellSize) == CellKey(level, bbMax, _cellSize)) {
+                break;
+            }
+        }
+
+        return CellKey(level, (bbMin + bbMax) * 0.5f, _cellSize);
+    }
+
+    void SpaceMapXYZ::_insert(ObjectId id) {
+        Object &object = _objects[id];
+        std::vector<ObjectId> &cell = _cells[object.cellKey];
+        object.cell = &cell;
+        object.slot = std::uint32_t(cell.size());
+        cell.push_back(id);
+    }
+
+    void SpaceMapXYZ::_erase(ObjectId id) {
         Object &object = _objects[id];
         std::vector<ObjectId> &cell = *object.cell;
         const ObjectId last = cell.back();

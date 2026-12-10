@@ -1194,6 +1194,33 @@ namespace math {
         return false;
     }
 
+    // Check if Segment [@start, @start + @dir] crosses Bounding Box
+    //
+    inline bool intersectSegmentBBox(const vector3f &start, const vector3f &dir, const bound3f &bb) {
+        const float *bbMin = &bb.xmin;
+        const float *bbMax = &bb.xmax;
+        float tmin = 0.0f;
+        float tmax = 1.0f;
+
+        for (int a = 0; a < 3; a++) {
+            if (std::fabs(dir.flat[a]) < std::numeric_limits<float>::epsilon()) {
+                if (start.flat[a] < bbMin[a] || start.flat[a] > bbMax[a]) {
+                    return false;
+                }
+            }
+            else {
+                const float t0 = (bbMin[a] - start.flat[a]) / dir.flat[a];
+                const float t1 = (bbMax[a] - start.flat[a]) / dir.flat[a];
+                tmin = std::max(tmin, std::min(t0, t1));
+                tmax = std::min(tmax, std::max(t0, t1));
+                if (tmin > tmax) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     // Find the distance between Ray and Line
     // Assuming @rayDir is normalised
     //
