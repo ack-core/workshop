@@ -57,7 +57,7 @@ jobs:
           embuilder build sysroot libc++-mt-noexcept libc++abi-mt-noexcept
       - name: Install playwright
         run: |
-          call npm install -g playwright || exit /b 1
+          call npm install -g playwright@1.65.2 || exit /b 1
           call playwright install chromium
       - run: build_and_run_wasm_tests.bat
       - if: failure()
@@ -91,7 +91,7 @@ jobs:
           embuilder build sysroot libc++-mt-noexcept libc++abi-mt-noexcept
       - name: Install playwright
         run: |
-          call npm install -g playwright || exit /b 1
+          call npm install -g playwright@1.65.2 || exit /b 1
           call playwright install chromium
       - run: build_and_run_editor_scenarios.bat
 
