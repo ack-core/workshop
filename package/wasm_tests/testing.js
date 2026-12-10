@@ -33,7 +33,7 @@ https.createServer({
         return;
     }
     if (req.method == 'DELETE') {
-        return fs.rm(filePath, { force: true }, err => {
+        return fs.rm(filePath, err => {
             res.writeHead(err ? 500 : 200);
             res.end();
         });
