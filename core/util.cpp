@@ -92,7 +92,6 @@ namespace core {
     SpaceMapXZ::CellKey::CellKey(std::int16_t level, const math::vector3f& position, float cellSize) : level(level) {
         const float levelSize = cellSize * float(1 << level);
         x = std::int16_t(std::floor(position.x / levelSize + 0.5f));
-        y = std::int16_t(std::floor(position.y / cellSize + 0.5f));
         z = std::int16_t(std::floor(position.z / levelSize + 0.5f));
     }
 
@@ -111,7 +110,7 @@ namespace core {
         Object &object = _objects[id];
         object.position = position;
         object.radius = radius;
-        object.cellKey = CellKey(_getLevel(radius), position, _cellSize);
+        object.cellKey = _getCellKey(position, radius);
         _levelCounts[object.cellKey.level]++;
         _insert(id);
         return id;
@@ -125,11 +124,13 @@ namespace core {
 
     void SpaceMapXZ::moveObject(ObjectId id, const math::vector3f &position) {
         Object &object = _objects[id];
-        const CellKey key = CellKey(object.cellKey.level, position, _cellSize);
+        const CellKey key = _getCellKey(position, object.radius);
         object.position = position;
 
         if (key != object.cellKey) {
             _erase(id);
+            _levelCounts[object.cellKey.level]--;
+            _levelCounts[key.level]++;
             object.cellKey = key;
             _insert(id);
         }
@@ -139,15 +140,16 @@ namespace core {
         const Object &object = _objects[id];
         out.clear();
 
-        for (std::int16_t level = object.cellKey.level; level < std::int16_t(LEVELS_MAX); level++) {
-            if (_levelCounts[level]) {
-                const CellKey center = CellKey(level, object.position, _cellSize);
-                CellKey key = center;
+        const math::vector3f extent = {object.radius, 0.0f, object.radius};
 
-                for (int dx = -1; dx <= 1; dx++) {
-                    for (int dz = -1; dz <= 1; dz++) {
-                        key.x = std::int16_t(center.x + dx);
-                        key.z = std::int16_t(center.z + dz);
+        for (std::int16_t level = std::int16_t(object.cellKey.level); level < std::int16_t(LEVELS_MAX); level++) {
+            if (_levelCounts[level]) {
+                const CellKey min = CellKey(level, object.position - extent, _cellSize);
+                const CellKey max = CellKey(level, object.position + extent, _cellSize);
+                CellKey key = min;
+
+                for (key.x = min.x; key.x <= max.x; key.x++) {
+                    for (key.z = min.z; key.z <= max.z; key.z++) {
                         const auto cell = _cells.find(key);
                         if (cell != _cells.end()) {
                             for (const ObjectId otherId : cell->second) {
@@ -167,9 +169,18 @@ namespace core {
         }
     }
 
-    std::int16_t SpaceMapXZ::_getLevel(float radius) const {
+    SpaceMapXZ::CellKey SpaceMapXZ::_getCellKey(const math::vector3f &position, float radius) const {
+        const math::vector3f extent = {radius, 0.0f, radius};
         const float ratio = std::min(std::ceil(2.0f * radius / _cellSize), float(1 << LEVELS_MAX));
-        return std::int16_t(std::min(int(std::bit_width(std::uint32_t(std::max(ratio, 1.0f)) - 1)), int(LEVELS_MAX - 1)));
+        std::int16_t level = std::int16_t(std::bit_width(std::uint32_t(std::max(ratio, 1.0f)) - 1));
+
+        for (; level < std::int16_t(LEVELS_MAX - 1); level++) {
+            if (CellKey(level, position - extent, _cellSize) == CellKey(level, position + extent, _cellSize)) {
+                break;
+            }
+        }
+
+        return CellKey(level, position, _cellSize);
     }
 
     void SpaceMapXZ::_insert(ObjectId id) {

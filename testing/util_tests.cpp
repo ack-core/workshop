@@ -1024,20 +1024,22 @@ namespace test {
         const auto a = map.addObject({0.0f, 0.0f, 0.0f}, 0.3f);
         const auto b = map.addObject({0.5f, 0.0f, 0.0f}, 0.3f);
         const auto c = map.addObject({2.0f, 0.0f, 0.0f}, 0.3f);
-        const auto d = map.addObject({0.0f, 1.0f, 0.0f}, 0.3f);
+        const auto d = map.addObject({-0.3f, 1.0f, 0.0f}, 0.3f);
         const auto e = map.addObject({-0.6f, 0.0f, 0.0f}, 0.4f);
 
-        // pair is reported by smaller id only, other layer and far objects are skipped
+        // pair is reported by smaller id only, Y is ignored, far objects are skipped
         map.getPairingObjectsAround(a, around);
-        EXPECT_EQ(around.size(), 2u);
+        EXPECT_EQ(around.size(), 3u);
         EXPECT_TRUE(std::find(around.begin(), around.end(), b) != around.end());
+        EXPECT_TRUE(std::find(around.begin(), around.end(), d) != around.end());
         EXPECT_TRUE(std::find(around.begin(), around.end(), e) != around.end());
         map.getPairingObjectsAround(b, around);
         EXPECT_TRUE(around.empty());
         map.getPairingObjectsAround(c, around);
         EXPECT_TRUE(around.empty());
         map.getPairingObjectsAround(d, around);
-        EXPECT_TRUE(around.empty());
+        EXPECT_EQ(around.size(), 1u);
+        EXPECT_EQ(around[0], e);
 
         return true;
     }
@@ -1119,15 +1121,6 @@ namespace test {
             map.addObject({0.5f, 0.0f, 0.0f}, 0.25f);
             map.getPairingObjectsAround(a, around);
             EXPECT_TRUE(around.empty());
-        }
-        {
-            core::SpaceMapXZ map (1.0f);
-            const auto a = map.addObject({0.0f, 0.0f, 0.0f}, 0.3f);
-            const auto b = map.addObject({0.0f, 0.4f, 0.0f}, 0.3f);
-            map.addObject({0.0f, 0.6f, 0.0f}, 0.3f);
-            map.getPairingObjectsAround(a, around);
-            EXPECT_EQ(around.size(), 1u);
-            EXPECT_EQ(around[0], b);
         }
         {
             core::SpaceMapXZ map (1.0f);

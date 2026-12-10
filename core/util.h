@@ -38,9 +38,9 @@ namespace core {
 }
 
 namespace core {
-    // Sparse hierarchical grid in XZ with Y layers
-    // Object is placed into one cell of the lowest level where cell size >= 2 * radius
-    // Cell (0, 0, 0) center is in {0, 0, 0} coordinates
+    // Sparse hierarchical grid in XZ, Y is ignored
+    // Object is placed into one cell of the lowest level where it fits entirely
+    // Cell (0, 0) center is in {0, 0} coordinates
     //
     class SpaceMapXZ {
     public:
@@ -53,7 +53,7 @@ namespace core {
         void removeObject(ObjectId id);
         void moveObject(ObjectId id, const math::vector3f &position);
 
-        // Objects in the same Y layer intersecting with object 'id'
+        // Objects intersecting with object 'id' in XZ
         // Each pair is reported once: from the same level only objects with id greater than passed one
         void getPairingObjectsAround(ObjectId id, std::vector<ObjectId> &out) const;
 
@@ -61,9 +61,8 @@ namespace core {
         static constexpr std::uint32_t LEVELS_MAX = 16;
 
         struct CellKey {
-            std::int16_t level = 0;
+            std::int32_t level = 0;
             std::int16_t x = 0;
-            std::int16_t y = 0;
             std::int16_t z = 0;
 
             CellKey() = default;
@@ -85,7 +84,7 @@ namespace core {
             std::uint32_t slot = 0;
         };
 
-        std::int16_t _getLevel(float radius) const;
+        CellKey _getCellKey(const math::vector3f &position, float radius) const;
         void _insert(ObjectId id);
         void _erase(ObjectId id);
 
