@@ -1150,6 +1150,10 @@ namespace test {
     bool util_space_map_ray_test(const API &api) {
         core::SpaceMap map (1.0f);
         std::vector<core::SpaceMap::ObjectId> along;
+        const auto collect = [&along] {
+            along.clear();
+            return [&along](core::SpaceMap::ObjectId id) { along.push_back(id); return true; };
+        };
         const auto contains = [&along](core::SpaceMap::ObjectId id) {
             return std::find(along.begin(), along.end(), id) != along.end();
         };
@@ -1161,21 +1165,21 @@ namespace test {
         map.addObject({-3.2f, -0.2f, -0.2f, -2.8f, 0.2f, 0.2f});
 
         // crossed objects from all levels, near and behind are skipped
-        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {20.0f, 0.0f, 0.0f}, along);
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {20.0f, 0.0f, 0.0f}, collect());
         EXPECT_EQ(along.size(), 3u);
         EXPECT_TRUE(contains(small) && contains(straddling) && contains(big));
 
         // segment ends before far objects
-        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {3.0f, 0.0f, 0.0f}, along);
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {3.0f, 0.0f, 0.0f}, collect());
         EXPECT_EQ(along.size(), 1u);
         EXPECT_EQ(along[0], small);
 
         // moved and removed
         map.moveObject(small, {1.8f, 2.0f, -0.2f, 2.2f, 2.4f, 0.2f});
-        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {3.0f, 0.0f, 0.0f}, along);
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {3.0f, 0.0f, 0.0f}, collect());
         EXPECT_TRUE(along.empty());
         map.removeObject(straddling);
-        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {20.0f, 0.0f, 0.0f}, along);
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {20.0f, 0.0f, 0.0f}, collect());
         EXPECT_EQ(along.size(), 1u);
         EXPECT_EQ(along[0], big);
 
@@ -1185,18 +1189,22 @@ namespace test {
     bool util_space_map_diagonal_ray_test(const API &api) {
         core::SpaceMap map (1.0f);
         std::vector<core::SpaceMap::ObjectId> along;
+        const auto collect = [&along] {
+            along.clear();
+            return [&along](core::SpaceMap::ObjectId id) { along.push_back(id); return true; };
+        };
 
         const auto hit = map.addObject({2.6f, 2.6f, 2.6f, 3.0f, 3.0f, 3.0f});
         map.addObject({2.6f, 0.6f, 2.6f, 3.0f, 1.0f, 3.0f});
         map.addObject({0.6f, 2.6f, 0.6f, 1.0f, 3.0f, 1.0f});
 
-        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {4.0f, 4.0f, 4.0f}, along);
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {4.0f, 4.0f, 4.0f}, collect());
         EXPECT_EQ(along.size(), 1u);
         EXPECT_EQ(along[0], hit);
-        map.getObjectsAlongTheRay({4.0f, 4.0f, 4.0f}, {-4.0f, -4.0f, -4.0f}, along);
+        map.nearestObjectsAlongTheRay({4.0f, 4.0f, 4.0f}, {-4.0f, -4.0f, -4.0f}, collect());
         EXPECT_EQ(along.size(), 1u);
         EXPECT_EQ(along[0], hit);
-        map.getObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {2.0f, 2.0f, 2.0f}, along);
+        map.nearestObjectsAlongTheRay({0.0f, 0.0f, 0.0f}, {2.0f, 2.0f, 2.0f}, collect());
         EXPECT_TRUE(along.empty());
 
         return true;

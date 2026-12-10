@@ -1,8 +1,5 @@
 
 #include "util.h"
-#include <algorithm>
-#include <cmath>
-#include <limits>
 
 namespace core {
     Easing::Easing(Formula f, float lengthSec) : _length(lengthSec) {
@@ -134,78 +131,6 @@ namespace core {
             _levelCounts[key.level]++;
             object.cellKey = key;
             _insert(id);
-        }
-    }
-
-    void SpaceMap::getObjectsAlongTheRay(const math::vector3f &start, const math::vector3f &dir, std::vector<ObjectId> &out) const {
-        out.clear();
-
-        auto collect = [&](const CellKey &key) {
-            const auto cell = _cells.find(key);
-            if (cell != _cells.end()) {
-                for (const ObjectId id : cell->second) {
-                    if (math::intersectSegmentBBox(start, dir, _objects[id].bb)) {
-                        out.push_back(id);
-                    }
-                }
-            }
-        };
-
-        for (std::int16_t level = 0; level < std::int16_t(LEVELS_MAX); level++) {
-            if (_levelCounts[level]) {
-                const float levelSize = _cellSize * float(1 << level);
-                const CellKey last = CellKey(level, start + dir, _cellSize);
-                CellKey key = CellKey(level, start, _cellSize);
-                int step[3], left[3];
-                float tMax[3], diff[3];
-
-                for (int a = 0; a < 3; a++) {
-                    const float u = start.flat[a] / levelSize + 0.5f;
-                    const float d = std::fabs(dir.flat[a]) / levelSize;
-                    step[a] = dir.flat[a] < 0.0f ? -1 : 1;
-                    left[a] = std::abs(last.coord[a] - key.coord[a]);
-                    diff[a] = d > 0.0f ? 1.0f / d : std::numeric_limits<float>::max();
-                    tMax[a] = d > 0.0f ? (step[a] > 0 ? float(key.coord[a]) + 1.0f - u : u - float(key.coord[a])) * diff[a] : std::numeric_limits<float>::max();
-                }
-
-                collect(key);
-
-                while (left[0] + left[1] + left[2]) {
-                    float tMin = std::numeric_limits<float>::max();
-                    for (int a = 0; a < 3; a++) {
-                        if (left[a]) {
-                            tMin = std::min(tMin, tMax[a]);
-                        }
-                    }
-
-                    int mask = 0;
-                    for (int a = 0; a < 3; a++) {
-                        if (left[a] && tMax[a] - tMin <= std::numeric_limits<float>::epsilon()) {
-                            mask |= 1 << a;
-                        }
-                    }
-
-                    for (int sub = 1; sub <= mask; sub++) {
-                        if ((sub & mask) == sub) {
-                            CellKey corner = key;
-                            for (int a = 0; a < 3; a++) {
-                                if (sub & (1 << a)) {
-                                    corner.coord[a] += step[a];
-                                }
-                            }
-                            collect(corner);
-                        }
-                    }
-
-                    for (int a = 0; a < 3; a++) {
-                        if (mask & (1 << a)) {
-                            key.coord[a] += step[a];
-                            tMax[a] += diff[a];
-                            left[a]--;
-                        }
-                    }
-                }
-            }
         }
     }
 
