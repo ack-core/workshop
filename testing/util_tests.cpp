@@ -1147,6 +1147,147 @@ namespace test {
         return true;
     }
 
+    bool util_space_map_cell_bookkeeping_test(const API &api) {
+        core::SpaceMapXZ map (1.0f);
+        std::vector<core::SpaceMapXZ::ObjectId> inCell, around;
+        const auto position = [](core::SpaceMapXZ::ObjectId id) {
+            return math::vector3f{-0.175f + 0.05f * float(id), 0.0f, 0.0f};
+        };
+        const auto partnersAreValid = [&] {
+            for (auto it = inCell.begin(); it != inCell.end(); ++it) {
+                map.getPairingObjectsAround(*it, around);
+                std::sort(around.begin(), around.end());
+                if (around != std::vector<core::SpaceMapXZ::ObjectId>(it + 1, inCell.end())) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        const auto remove = [&](std::size_t index) {
+            map.removeObject(inCell[index]);
+            inCell.erase(inCell.begin() + index);
+        };
+        const auto moveOut = [&](std::size_t index) {
+            const auto id = inCell[index];
+            map.moveObject(id, {5.0f, 0.0f, 0.0f});
+            inCell.erase(inCell.begin() + index);
+            return id;
+        };
+        const auto moveBack = [&](core::SpaceMapXZ::ObjectId id) {
+            map.moveObject(id, position(id));
+            inCell.insert(std::lower_bound(inCell.begin(), inCell.end(), id), id);
+        };
+
+        for (core::SpaceMapXZ::ObjectId i = 0; i < 8; i++) {
+            inCell.push_back(map.addObject(position(i), 0.3f));
+        }
+        EXPECT_TRUE(partnersAreValid());
+        remove(3);
+        EXPECT_TRUE(partnersAreValid());
+        remove(0);
+        EXPECT_TRUE(partnersAreValid());
+        remove(5);
+        EXPECT_TRUE(partnersAreValid());
+        remove(2);
+        EXPECT_TRUE(partnersAreValid());
+
+        const auto moved = moveOut(1);
+        EXPECT_TRUE(partnersAreValid());
+        map.getPairingObjectsAround(moved, around);
+        EXPECT_TRUE(around.empty());
+        moveBack(moved);
+        EXPECT_TRUE(partnersAreValid());
+
+        for (int i = 0; i < 1000; i++) {
+            map.addObject({10.0f + 2.0f * float(i), 0.0f, 0.0f}, 0.3f);
+        }
+        moveBack(moveOut(0));
+        EXPECT_TRUE(partnersAreValid());
+        remove(1);
+        EXPECT_TRUE(partnersAreValid());
+
+        return true;
+    }
+
+    bool util_space_map_id_reuse_test(const API &api) {
+        core::SpaceMapXZ map (1.0f);
+        std::vector<core::SpaceMapXZ::ObjectId> around;
+
+        const auto a = map.addObject({0.0f, 0.0f, 0.0f}, 0.3f);
+        const auto b = map.addObject({0.1f, 0.0f, 0.0f}, 0.3f);
+        const auto c = map.addObject({0.2f, 0.0f, 0.0f}, 0.3f);
+        const auto small = map.addObject({11.0f, 0.0f, 0.0f}, 0.3f);
+
+        map.removeObject(c);
+        map.removeObject(b);
+        EXPECT_EQ(map.addObject({10.0f, 0.0f, 0.0f}, 3.0f), b);
+        map.getPairingObjectsAround(a, around);
+        EXPECT_TRUE(around.empty());
+        map.getPairingObjectsAround(small, around);
+        EXPECT_EQ(around.size(), 1u);
+        EXPECT_EQ(around[0], b);
+
+        EXPECT_EQ(map.addObject({0.2f, 0.0f, 0.0f}, 0.3f), c);
+        map.getPairingObjectsAround(a, around);
+        EXPECT_EQ(around.size(), 1u);
+        EXPECT_EQ(around[0], c);
+
+        return true;
+    }
+
+    bool util_space_map_huge_radius_test(const API &api) {
+        core::SpaceMapXZ map (1.0f);
+        std::vector<core::SpaceMapXZ::ObjectId> around;
+
+        const auto huge = map.addObject({0.0f, 0.0f, 0.0f}, 1.0e7f);
+        const auto near0 = map.addObject({5000.0f, 0.0f, 0.0f}, 0.3f);
+        const auto near1 = map.addObject({-5000.0f, 0.0f, 5000.0f}, 0.3f);
+        map.addObject({3.0e7f, 0.0f, 0.0f}, 1.0e7f);
+
+        map.getPairingObjectsAround(near0, around);
+        EXPECT_EQ(around.size(), 1u);
+        EXPECT_EQ(around[0], huge);
+        map.getPairingObjectsAround(near1, around);
+        EXPECT_EQ(around.size(), 1u);
+        EXPECT_EQ(around[0], huge);
+        map.getPairingObjectsAround(huge, around);
+        EXPECT_TRUE(around.empty());
+
+        return true;
+    }
+
+    bool util_space_map_cell_size_test(const API &api) {
+        using Pairs = std::vector<std::pair<core::SpaceMapXZ::ObjectId, core::SpaceMapXZ::ObjectId>>;
+        const core::SpaceMapXZ::ObjectId count = 40;
+        core::SpaceMapXZ coarse (1.0f), fine (0.25f);
+        const auto getPairs = [count](const core::SpaceMapXZ &map) {
+            Pairs pairs;
+            std::vector<core::SpaceMapXZ::ObjectId> around;
+            for (core::SpaceMapXZ::ObjectId id = 0; id < count; id++) {
+                map.getPairingObjectsAround(id, around);
+                for (const auto other : around) {
+                    pairs.emplace_back(std::min(id, other), std::max(id, other));
+                }
+            }
+            std::sort(pairs.begin(), pairs.end());
+            return pairs;
+        };
+
+        for (core::SpaceMapXZ::ObjectId i = 0; i < count; i++) {
+            const math::vector3f position = {float(i % 7) * 0.45f - 1.5f, 0.0f, float(i % 5) * 0.55f - 1.2f};
+            const float radius = 0.1f + float(i % 4) * 0.23f;
+            coarse.addObject(position, radius);
+            fine.addObject(position, radius);
+        }
+
+        const Pairs pairs = getPairs(coarse);
+        EXPECT_FALSE(pairs.empty());
+        EXPECT_TRUE(std::adjacent_find(pairs.begin(), pairs.end()) == pairs.end());
+        EXPECT_TRUE(pairs == getPairs(fine));
+
+        return true;
+    }
+
     bool util_space_map_ray_test(const API &api) {
         core::SpaceMap map (1.0f);
         std::vector<core::SpaceMap::ObjectId> along;
@@ -1395,6 +1536,10 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_levels_test);
         REGISTER_UNIT_TEST(util_space_map_move_remove_test);
         REGISTER_UNIT_TEST(util_space_map_neighbor_cells_test);
+        REGISTER_UNIT_TEST(util_space_map_cell_bookkeeping_test);
+        REGISTER_UNIT_TEST(util_space_map_id_reuse_test);
+        REGISTER_UNIT_TEST(util_space_map_huge_radius_test);
+        REGISTER_UNIT_TEST(util_space_map_cell_size_test);
         REGISTER_UNIT_TEST(util_space_map_ray_test);
         REGISTER_UNIT_TEST(util_space_map_diagonal_ray_test);
         REGISTER_UNIT_TEST(util_random_source_test);
