@@ -712,6 +712,58 @@ namespace test {
         EXPECT_EQ(api.raycast->rayCast(math::vector3f(330.0f, 0.0f, 60.0f), math::vector3f(-1.0f, 0.0f, 0.0f), 20.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
         return true;
     }
+
+    bool raycast_tilted_box_all_faces_test(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::BOXES));
+        desc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f));
+        desc.setVector3f("sizes", math::vector3f(2.0f, 1.0f, 3.0f));
+        const core::RaycastInterface::ShapePtr shape = api.raycast->addShape(desc, 113);
+        EXPECT_NOT_EQ(shape, nullptr);
+
+        const math::transform3f trfm = math::transform3f({1.0f, 0.0f, 0.0f}, MATH_PI / 4.0f).rotated({0.0f, 0.0f, 1.0f}, MATH_PI / 4.0f).translated({2.0f, -20.0f, 3.0f});
+        shape->setTransform(trfm);
+
+        const math::vector3f localCenter = math::vector3f(0.5f, 0.0f, 1.0f);
+        const math::vector3f halfSizes = math::vector3f(1.0f, 0.5f, 1.5f);
+        const math::vector3f center = localCenter.transformed(trfm, true);
+
+        for (int axis = 0; axis < 3; axis++) {
+            for (float sign : {-1.0f, 1.0f}) {
+                math::vector3f localNormal = math::vector3f(0.0f);
+                localNormal.flat[axis] = sign;
+                const math::vector3f normal = localNormal.transformed(trfm);
+                const math::vector3f face = (localCenter + localNormal * halfSizes.flat[axis]).transformed(trfm, true);
+
+                const core::RaycastInterface::RaycastResult outside = api.raycast->rayCast(face + normal * 5.0f, -1.0f * normal, 10.0f);
+                EXPECT_EQ(outside.uniqueId, 113u);
+                EXPECT_EQ_F(outside.point.x, face.x);
+                EXPECT_EQ_F(outside.point.y, face.y);
+                EXPECT_EQ_F(outside.point.z, face.z);
+                EXPECT_EQ_F(outside.normal.x, normal.x);
+                EXPECT_EQ_F(outside.normal.y, normal.y);
+                EXPECT_EQ_F(outside.normal.z, normal.z);
+
+                const core::RaycastInterface::RaycastResult inside = api.raycast->rayCast(center, normal, 10.0f);
+                EXPECT_EQ(inside.uniqueId, 113u);
+                EXPECT_EQ_F(inside.point.x, face.x);
+                EXPECT_EQ_F(inside.point.y, face.y);
+                EXPECT_EQ_F(inside.point.z, face.z);
+                EXPECT_EQ_F(inside.normal.x, normal.x);
+                EXPECT_EQ_F(inside.normal.y, normal.y);
+                EXPECT_EQ_F(inside.normal.z, normal.z);
+
+                const core::RaycastInterface::RaycastResult shortMiss = api.raycast->rayCast(face + normal * 5.0f, -1.0f * normal, 4.9f);
+                EXPECT_EQ(shortMiss.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+            }
+        }
+
+        const math::vector3f alongEdge = math::vector3f(1.0f, -1.0f, 0.0f).normalized(1.0f).transformed(trfm);
+        const math::vector3f nearEdge = math::vector3f(-0.55f, -0.55f, 0.7f).transformed(trfm, true);
+        const core::RaycastInterface::RaycastResult edgeMiss = api.raycast->rayCast(nearEdge - alongEdge * 5.0f, alongEdge, 10.0f);
+        EXPECT_EQ(edgeMiss.uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        return true;
+    }
 }
 
 namespace test {
@@ -778,6 +830,7 @@ namespace test {
         REGISTER_UNIT_TEST(raycast_shape_set_mask_test);
         REGISTER_UNIT_TEST(raycast_transformed_compound_boxes_test);
         REGISTER_UNIT_TEST(raycast_transformed_compound_cylinders_test);
+        REGISTER_UNIT_TEST(raycast_tilted_box_all_faces_test);
         REGISTER_SCREENSHOT_TEST("raycast_tests", raycast_cylinder_visual_test);
     }
 }
