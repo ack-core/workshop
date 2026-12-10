@@ -89,19 +89,19 @@ namespace test {
         const math::vector2f size = {20.0f, 10.0f};
 
         ui::TextBlockPtr lt = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchorH = ui::HorizontalAnchor::LEFT, .anchorV = ui::VerticalAnchor::TOP, .anchorOffset = {3.0f, 4.0f}, .size = size
+            .anchor = ui::Anchor::TOP_LEFT, .anchorOffset = {3.0f, 4.0f}, .size = size
         });
         ui::TextBlockPtr center = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchorH = ui::HorizontalAnchor::CENTER, .anchorV = ui::VerticalAnchor::MIDDLE, .size = size
+            .anchor = ui::Anchor::MIDDLE_CENTER, .size = size
         });
         ui::TextBlockPtr rb = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchorH = ui::HorizontalAnchor::RIGHT, .anchorV = ui::VerticalAnchor::BOTTOM, .anchorOffset = {3.0f, 4.0f}, .size = size
+            .anchor = ui::Anchor::BOTTOM_RIGHT, .anchorOffset = {3.0f, 4.0f}, .size = size
         });
         ui::TextBlockPtr outsideRB = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchorTarget = lt, .anchorH = ui::HorizontalAnchor::RIGHTSIDE, .anchorV = ui::VerticalAnchor::BOTTOMSIDE, .anchorOffset = {1.0f, 2.0f}, .size = size
+            .anchorTarget = lt, .anchor = ui::Anchor::BOTTOMSIDE_RIGHTSIDE, .anchorOffset = {1.0f, 2.0f}, .size = size
         });
         ui::TextBlockPtr outsideLT = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchorTarget = lt, .anchorH = ui::HorizontalAnchor::LEFTSIDE, .anchorV = ui::VerticalAnchor::TOPSIDE, .anchorOffset = {1.0f, 2.0f}, .size = size
+            .anchorTarget = lt, .anchor = ui::Anchor::TOPSIDE_LEFTSIDE, .anchorOffset = {1.0f, 2.0f}, .size = size
         });
         api.stage->updateAndDraw(0.0f);
 
@@ -127,20 +127,18 @@ namespace test {
     }
 
     bool stage_anchor_follows_resize_test(const API &api) {
-        using HA = ui::HorizontalAnchor;
-        using VA = ui::VerticalAnchor;
         const math::vector2f size = {4.0f, 2.0f};
 
         ui::Img9SlicePtr slice = api.stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {10.0f, 20.0f}, .size = {40.0f, 30.0f}, .texture = "stage_tests/stage_texture"});
         ui::CropPtr crop = api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {100.0f, 20.0f}, .size = {40.0f, 30.0f}});
         ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {200.0f, 20.0f}, .texture = "stage_tests/stage_texture"});
-        ui::TextBlockPtr sliceCenter = api.stage->addTextBlock(std::nullopt, slice, {.anchorH = HA::CENTER, .anchorV = VA::MIDDLE, .size = size});
-        ui::TextBlockPtr sliceRB = api.stage->addTextBlock(std::nullopt, slice, {.anchorH = HA::RIGHT, .anchorV = VA::BOTTOM, .anchorOffset = {1.0f, 2.0f}, .size = size});
+        ui::TextBlockPtr sliceCenter = api.stage->addTextBlock(std::nullopt, slice, {.anchor = ui::Anchor::MIDDLE_CENTER, .size = size});
+        ui::TextBlockPtr sliceRB = api.stage->addTextBlock(std::nullopt, slice, {.anchor = ui::Anchor::BOTTOM_RIGHT, .anchorOffset = {1.0f, 2.0f}, .size = size});
         ui::TextBlockPtr sliceLT = api.stage->addTextBlock(std::nullopt, slice, {.anchorOffset = {3.0f, 4.0f}, .size = size});
-        ui::TextBlockPtr sibling = api.stage->addTextBlock(std::nullopt, nullptr, {.anchorTarget = slice, .anchorH = HA::RIGHTSIDE, .anchorV = VA::BOTTOMSIDE, .anchorOffset = {1.0f, 2.0f}, .size = size});
-        ui::TextBlockPtr cropRB = api.stage->addTextBlock(std::nullopt, crop, {.anchorH = HA::RIGHT, .anchorV = VA::BOTTOM, .size = size});
+        ui::TextBlockPtr sibling = api.stage->addTextBlock(std::nullopt, nullptr, {.anchorTarget = slice, .anchor = ui::Anchor::BOTTOMSIDE_RIGHTSIDE, .anchorOffset = {1.0f, 2.0f}, .size = size});
+        ui::TextBlockPtr cropRB = api.stage->addTextBlock(std::nullopt, crop, {.anchor = ui::Anchor::BOTTOM_RIGHT, .size = size});
         ui::TextBlockPtr grandchild = api.stage->addTextBlock(std::nullopt, cropRB, {.anchorOffset = {1.0f, 1.0f}, .size = size});
-        ui::TextBlockPtr imageCenter = api.stage->addTextBlock(std::nullopt, image, {.anchorH = HA::CENTER, .anchorV = VA::MIDDLE, .size = size});
+        ui::TextBlockPtr imageCenter = api.stage->addTextBlock(std::nullopt, image, {.anchor = ui::Anchor::MIDDLE_CENTER, .size = size});
         api.stage->updateAndDraw(0.0f);
 
         EXPECT_EQ_F(sliceRB->getPosition().x, 45.0f);         // right before resize
@@ -591,7 +589,7 @@ namespace test {
         }
         void init(const API &api) override {
             _line = api.stage->addTextLine(std::nullopt, nullptr, {.anchorOffset = {3.0f, 4.0f}, .fontSize = FONT_SIZE});
-            _next = api.stage->addTextBlock(std::nullopt, nullptr, {.anchorTarget = _line, .anchorH = ui::HorizontalAnchor::RIGHTSIDE});
+            _next = api.stage->addTextBlock(std::nullopt, nullptr, {.anchorTarget = _line, .anchor = ui::Anchor::TOP_RIGHTSIDE});
             api.fontAtlasProvider->prepareFontAtlas(TEXT, FONT_SIZE, 0, [this]() {
                 _line->setText(TEXT);
             });
@@ -965,7 +963,7 @@ namespace test {
             _images.push_back(earlier);
             _images.push_back(anchored);
             _images.push_back(api.stage->addImage(std::nullopt, earlier, {.texture = BLUE}));
-            _images.push_back(api.stage->addImage(std::nullopt, anchored, {.anchorH = ui::HorizontalAnchor::RIGHT, .anchorV = ui::VerticalAnchor::BOTTOM, .texture = BLUE}));
+            _images.push_back(api.stage->addImage(std::nullopt, anchored, {.anchor = ui::Anchor::BOTTOM_RIGHT, .texture = BLUE}));
             _images.push_back(api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {16.0f, 16.0f}, .texture = RED}));
             _images.back()->setTexture(api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 24, 24, {greenPixels.data()}));
         }
@@ -1481,9 +1479,9 @@ namespace test {
             //
             api.resourceProvider->getOrLoadTexture(TEXTURE, [this, stage = api.stage](const foundation::RenderTexturePtr &) {
                 const math::vector3f sliceArgs = {12.0f, 12.0f, 16.0f};
-                _parent = stage->addImg9Slice(std::nullopt, nullptr, {.anchorH = ui::HorizontalAnchor::CENTER, .anchorV = ui::VerticalAnchor::MIDDLE, .size = {128.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _parent = stage->addImg9Slice(std::nullopt, nullptr, {.anchor = ui::Anchor::MIDDLE_CENTER, .size = {128.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
                 _parent->setRotation(30.0f);
-                _child = stage->addImg9Slice(std::nullopt, _parent, {.anchorH = ui::HorizontalAnchor::RIGHT, .anchorV = ui::VerticalAnchor::BOTTOM, .size = {48.0f, 48.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _child = stage->addImg9Slice(std::nullopt, _parent, {.anchor = ui::Anchor::BOTTOM_RIGHT, .size = {48.0f, 48.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
                 _child->setRotation(45.0f);
             });
         }
@@ -1515,10 +1513,10 @@ namespace test {
             //
             api.resourceProvider->getOrLoadTexture(TEXTURE, [this, stage = api.stage](const foundation::RenderTexturePtr &) {
                 const math::vector3f sliceArgs = {12.0f, 12.0f, 16.0f};
-                _parent = stage->addImg9Slice(std::nullopt, nullptr, {.anchorH = ui::HorizontalAnchor::CENTER, .anchorV = ui::VerticalAnchor::MIDDLE, .size = {128.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _parent = stage->addImg9Slice(std::nullopt, nullptr, {.anchor = ui::Anchor::MIDDLE_CENTER, .size = {128.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
                 _parent->setScale(1.5f);
                 _parent->setRotation(30.0f);
-                _child = stage->addImg9Slice(std::nullopt, _parent, {.anchorH = ui::HorizontalAnchor::RIGHT, .anchorV = ui::VerticalAnchor::BOTTOM, .size = {48.0f, 48.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _child = stage->addImg9Slice(std::nullopt, _parent, {.anchor = ui::Anchor::BOTTOM_RIGHT, .size = {48.0f, 48.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
                 _child->setScale(0.5f);
             });
         }
