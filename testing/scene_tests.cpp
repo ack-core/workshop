@@ -578,6 +578,40 @@ namespace test {
 }
 
 namespace test {
+    class scene_voxel_mesh_face_mask_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_voxel_mesh_face_mask_test>();
+        }
+        ~scene_voxel_mesh_face_mask_test() override {
+            _scene->setWireframeEnabled(false);
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            _scene = api.scene;
+            _scene->setWireframeEnabled(true);
+            _scene->setCameraLookAt({12.0f, 30.0f, 30.0f}, {0.0f, 0.0f, 0.0f});
+            api.resourceProvider->getOrLoadVoxelMesh("scene_tests/scene_voxel_mesh_face_mask_test", [this](const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) {
+                _mesh = _scene->addVoxelMesh(voxels, frameOffsets, desc);
+                _mesh->setPosition({-16.0f, 0.0f, -16.0f});
+            });
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        core::SceneInterfacePtr _scene;
+        core::SceneInterface::VoxelMeshPtr _mesh;
+    };
+}
+
+namespace test {
     class scene_bounding_shapes_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -1283,6 +1317,7 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_mesh_set_frame_test);
 #ifndef PLATFORM_WASM
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_mesh_wireframe_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_mesh_face_mask_test);
 #endif
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_bounding_shapes_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_environment_fog_test);
