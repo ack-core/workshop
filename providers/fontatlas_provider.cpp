@@ -25,14 +25,14 @@ namespace {
                 result = (result & 0x0f) << 12;
                 result |= (*src++ & 0x3f) << 6;
                 result |= (*src++ & 0x3f);
-                length++;
+                length += 2;
             }
             else if ((result & 0xf8) == 0xf0) {
                 result = (result & 0x07) << 18;
                 result |= (*src++ & 0x3f) << 12;
                 result |= (*src++ & 0x3f) << 6;
                 result |= (*src++ & 0x3f);
-                length++;
+                length += 3;
             }
         }
 

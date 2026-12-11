@@ -302,12 +302,80 @@ namespace test {
 }
 
 namespace test {
+    class fontatlas_provider_utf8_multibyte_and_repeats_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<fontatlas_provider_utf8_multibyte_and_repeats_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            const resource::FontAtlasProviderPtr &fonts = api.fontAtlasProvider;
+
+            fonts->prepareFontAtlas(TEXT, FONT_SIZE, 0, [this, fonts]() {
+                _texture = fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _chars);
+                bool completed = false;
+                fonts->prepareFontAtlas(TEXT, FONT_SIZE, 0, [&completed]() {
+                    completed = true;
+                });
+                _syncCompleted = completed;
+                _secondTexture = fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _unused);
+                fonts->prepareFontAtlas(MISSING, FONT_SIZE, 0, [this, fonts]() {
+                    fonts->getTextFontAtlas(MISSING, FONT_SIZE, 0, _missing);
+                });
+            });
+        }
+        bool testResult(const API &api) override {
+            const auto same = [](const resource::FontCharInfo &a, const resource::FontCharInfo &b) {
+                return a.txLT == b.txLT && a.txRB == b.txRB && a.pxSize == b.pxSize && a.advance == b.advance;
+            };
+
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_chars.size(), 6);
+            EXPECT_EQ(_chars[0].u16ch, std::uint32_t('A'));
+            EXPECT_EQ(_chars[1].u16ch, 0x20AC);
+            EXPECT_EQ(_chars[2].u16ch, std::uint32_t('B'));
+            EXPECT_EQ(_chars[3].u16ch, 0x25A1);
+            EXPECT_EQ(_chars[4].u16ch, std::uint32_t('A'));
+            EXPECT_EQ(_chars[5].u16ch, std::uint32_t('A'));
+            EXPECT_TRUE(same(_chars[0], _chars[4]));
+            EXPECT_TRUE(same(_chars[0], _chars[5]));
+
+            float advances = 0.0f;
+            for (const resource::FontCharInfo &ch : _chars) {
+                advances += ch.advance;
+            }
+            EXPECT_EQ_F(api.fontAtlasProvider->getTextWidth(TEXT, FONT_SIZE).x, advances);
+
+            EXPECT_EQ(_missing.size(), 1);
+            EXPECT_EQ(_missing[0].u16ch, 0xE000);
+            EXPECT_TRUE(_missing[0].pxSize == math::vector2f(0.0f, 0.0f));
+            EXPECT_EQ_F(_missing[0].advance, 0.0f);
+            EXPECT_EQ_F(api.fontAtlasProvider->getTextWidth(MISSING, FONT_SIZE).x, 0.0f);
+
+            EXPECT_TRUE(_syncCompleted);
+            EXPECT_EQ(_secondTexture, _texture);
+            return true;
+        }
+
+    private:
+        static constexpr const char *TEXT = "A\xE2\x82\xAC" "B\xF0\x9F\x98\x80" "AA";
+        static constexpr const char *MISSING = "\xEE\x80\x80";
+        static constexpr std::uint8_t FONT_SIZE = 20;
+
+        bool _syncCompleted = false;
+        foundation::RenderTexturePtr _texture, _secondTexture;
+        std::vector<resource::FontCharInfo> _chars, _missing, _unused;
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
         REGISTER_STEP_TEST(fontatlas_provider_sizes_and_glyphs_test);
         REGISTER_STEP_TEST(fontatlas_provider_atlas_rows_test);
         REGISTER_STEP_TEST(fontatlas_provider_atlas_overflow_test);
+        REGISTER_STEP_TEST(fontatlas_provider_utf8_multibyte_and_repeats_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
     }
