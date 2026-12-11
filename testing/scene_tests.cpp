@@ -1209,6 +1209,15 @@ namespace test {
 
     protected:
         static auto addQuad(const API &api, bool renderToGBuffer, const math::vector3f &min, const math::vector3f &max, const math::vector4f &color) -> core::SceneInterface::CustomMeshPtr {
+            const float vertexes[] = {
+                min.x, min.y, min.z,
+                max.x, min.y, max.z,
+                min.x, max.y, min.z,
+                max.x, max.y, max.z,
+            };
+            return addMesh(api, renderToGBuffer, foundation::RenderTopology::TRIANGLESTRIP, vertexes, 4, &color);
+        }
+        static auto addMesh(const API &api, bool renderToGBuffer, foundation::RenderTopology topology, const float *vertexes, std::uint32_t vcnt, const math::vector4f *color) -> core::SceneInterface::CustomMeshPtr {
             const char *shaderSrc = renderToGBuffer ? R"(
                 const {
                     color : float4
@@ -1235,15 +1244,11 @@ namespace test {
                     {"position", foundation::InputAttributeFormat::FLOAT3},
                 }
             };
-            const float vertexes[] = {
-                min.x, min.y, min.z,
-                max.x, min.y, max.z,
-                min.x, max.y, min.z,
-                max.x, max.y, max.z,
-            };
             core::SceneInterface::CustomMeshPtr result = api.scene->addCustomMesh(layout, shaderSrc, renderToGBuffer);
-            result->setGeometry(foundation::RenderTopology::TRIANGLESTRIP, vertexes, 4);
-            result->setShaderConstants(&color);
+            result->setGeometry(topology, vertexes, vcnt);
+            if (color) {
+                result->setShaderConstants(color);
+            }
             return result;
         }
         static auto framePixel(const API &api, const std::uint8_t *frame, const math::vector3f &position) -> const std::uint8_t * {
@@ -1257,6 +1262,17 @@ namespace test {
         }
         static bool pixelIs(const std::uint8_t *p, const std::uint8_t *other) {
             return pixelIs(p, other[0], other[1], other[2]);
+        }
+        static bool pixelNear(const API &api, const std::uint8_t *frame, const math::vector3f &position, const std::uint8_t *other) {
+            const std::uint8_t *center = framePixel(api, frame, position);
+            for (int y = -1; y <= 1; y++) {
+                for (int x = -1; x <= 1; x++) {
+                    if (pixelIs(center + (y * int(foundation::TESTING_RENDER_WIDTH) + x) * 4, other)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         std::vector<core::SceneInterface::CustomMeshPtr> _meshes;
@@ -1460,6 +1476,99 @@ namespace test {
             initScene(api, {4.0f, 3.0f, 16.0f});
         }
     };
+
+    class scene_custom_mesh_topology_test : public scene_custom_mesh_depth_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_custom_mesh_topology_test>();
+        }
+        void init(const API &api) override {
+            const float lines[] = {
+                -3.0f, 2.0f, 0.0f,  -2.0f, 2.0f, 0.0f,
+                -1.5f, 2.0f, 0.0f,  -0.5f, 2.0f, 0.0f,
+            };
+            const float strip[] = {
+                0.5f, 2.0f, 0.0f,  1.5f, 2.0f, 0.0f,  1.5f, 1.0f, 0.0f,  2.5f, 1.0f, 0.0f,
+            };
+            const float points[] = {
+                -2.0f, -1.0f, 0.0f,  0.0f, -1.0f, 0.0f,  2.0f, -1.0f, 0.0f,
+            };
+            const math::vector4f red = {1.0f, 0.0f, 0.0f, 1.0f};
+            const math::vector4f green = {0.0f, 1.0f, 0.0f, 1.0f};
+            const math::vector4f blue = {0.0f, 0.0f, 1.0f, 1.0f};
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _meshes.push_back(addMesh(api, false, foundation::RenderTopology::LINES, lines, 4, &red));
+            _meshes.push_back(addMesh(api, false, foundation::RenderTopology::LINESTRIP, strip, 4, &green));
+            _meshes.push_back(addMesh(api, false, foundation::RenderTopology::POINTS, points, 3, &blue));
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t RED[] = {255, 0, 0};
+            const std::uint8_t GREEN[] = {0, 255, 0};
+            const std::uint8_t BLUE[] = {0, 0, 255};
+            const std::uint8_t *background = framePixel(api, frame, {0.0f, 0.0f, 0.0f});
+
+            EXPECT_TRUE(pixelNear(api, frame, {-2.5f, 2.0f, 0.0f}, RED));                       // first LINES segment
+            EXPECT_TRUE(pixelNear(api, frame, {-1.0f, 2.0f, 0.0f}, RED));                       // second LINES segment
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-1.75f, 2.0f, 0.0f}), background));    // gap between LINES segments
+            EXPECT_TRUE(pixelNear(api, frame, {1.0f, 2.0f, 0.0f}, GREEN));                      // first LINESTRIP segment
+            EXPECT_TRUE(pixelNear(api, frame, {1.5f, 1.5f, 0.0f}, GREEN));                      // second LINESTRIP segment
+            EXPECT_TRUE(pixelNear(api, frame, {2.0f, 1.0f, 0.0f}, GREEN));                      // third LINESTRIP segment
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {1.0f, 1.5f, 0.0f}), background));      // LINESTRIP isn't filled
+            EXPECT_TRUE(pixelNear(api, frame, {-2.0f, -1.0f, 0.0f}, BLUE));                     // first point
+            EXPECT_TRUE(pixelNear(api, frame, {0.0f, -1.0f, 0.0f}, BLUE));                      // second point
+            EXPECT_TRUE(pixelNear(api, frame, {2.0f, -1.0f, 0.0f}, BLUE));                      // third point
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-1.0f, -1.0f, 0.0f}), background));    // between points
+            return true;
+        }
+    };
+
+    class scene_custom_mesh_geometry_reset_test : public scene_custom_mesh_depth_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_custom_mesh_geometry_reset_test>();
+        }
+        void init(const API &api) override {
+            const float triangle[] = {
+                -3.0f, 0.5f, 0.0f,  -1.0f, 0.5f, 0.0f,  -3.0f, 2.5f, 0.0f,
+            };
+            const float restored[] = {
+                2.0f, 1.0f, 0.0f,  3.0f, 1.0f, 0.0f,  2.0f, 2.0f, 0.0f,  3.0f, 2.0f, 0.0f,
+            };
+            const float noConstants[] = {
+                -1.5f, -2.0f, 0.0f,  -0.5f, -2.0f, 0.0f,  -1.5f, -1.0f, 0.0f,  -0.5f, -1.0f, 0.0f,
+            };
+            const math::vector4f lit = {0.0f, 0.0f, 0.0f, 10.0f / 255.0f};
+            const math::vector4f green = {0.0f, 1.0f, 0.0f, 1.0f};
+            math::vector4f color = {0.0f, 0.0f, 1.0f, 1.0f};
+
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _meshes.push_back(addMesh(api, true, foundation::RenderTopology::TRIANGLES, triangle, 3, &lit));
+            _meshes.back()->setGeometry(foundation::RenderTopology::LINESTRIP, triangle, 3);
+            _meshes.push_back(addQuad(api, true, {2.0f, -2.0f, 0.0f}, {3.0f, -1.0f, 0.0f}, lit));
+            _meshes.push_back(addQuad(api, false, {0.5f, 1.0f, 0.0f}, {1.5f, 2.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}));
+            _meshes.back()->setGeometry(foundation::RenderTopology::TRIANGLESTRIP, nullptr, 0);
+            _meshes.push_back(addMesh(api, false, foundation::RenderTopology::TRIANGLESTRIP, restored, 4, &green));
+            _meshes.back()->setGeometry(foundation::RenderTopology::TRIANGLESTRIP, nullptr, 0);
+            _meshes.back()->setGeometry(foundation::RenderTopology::TRIANGLESTRIP, restored, 4);
+            _meshes.push_back(addQuad(api, false, {-3.0f, -2.0f, 0.0f}, {-2.0f, -1.0f, 0.0f}, color));
+            color = {1.0f, 0.0f, 0.0f, 1.0f};
+            _meshes.push_back(addMesh(api, false, foundation::RenderTopology::TRIANGLESTRIP, noConstants, 4, nullptr));
+            _meshes.push_back(addQuad(api, false, {0.5f, -2.0f, 0.0f}, {1.5f, -1.0f, 0.0f}, green));
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t *background = framePixel(api, frame, {0.0f, 0.0f, 0.0f});
+            const std::uint8_t *lit = framePixel(api, frame, {2.5f, -1.5f, 0.0f});
+
+            EXPECT_TRUE(pixelNear(api, frame, {-2.0f, 0.5f, 0.0f}, lit));                       // LINESTRIP first segment
+            EXPECT_TRUE(pixelNear(api, frame, {-2.0f, 1.5f, 0.0f}, lit));                       // LINESTRIP second segment
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.5f, 1.0f, 0.0f}), background));      // former triangle interior
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {1.0f, 1.5f, 0.0f}), background));       // geometry removed
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.5f, 1.5f, 0.0f}), 0, 255, 0));        // geometry restored
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.5f, -1.5f, 0.0f}), 0, 0, 255));      // constants copied
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {1.0f, -1.5f, 0.0f}), 0, 255, 0));       // drawn after mesh without constants
+            return true;
+        }
+    };
 }
 
 namespace test {
@@ -1477,6 +1586,8 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_white_dark_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_fog_distance_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_fog_camera_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_topology_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_geometry_reset_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_line_square_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_custom_mesh_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_custom_mesh_test);
