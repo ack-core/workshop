@@ -302,12 +302,79 @@ namespace test {
 }
 
 namespace test {
+    class fontatlas_provider_blur_levels_metrics_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<fontatlas_provider_blur_levels_metrics_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            api.fontAtlasProvider->prepareFontAtlas(TEXT, FONT_SIZE, 1, [this, fonts = api.fontAtlasProvider, platform = api.platform]() {
+                fonts->prepareFontAtlas(TEXT, FONT_SIZE, 3, [this, fonts, platform]() {
+                    platform->setSuppressOutput(true, true);
+                    for (std::uint8_t b = 0; b < 4; b++) {
+                        _textures[b] = fonts->getTextFontAtlas(TEXT, FONT_SIZE, b, _chars[b]);
+                    }
+                });
+            });
+        }
+        bool testResult(const API &api) override {
+            const auto overlaps = [](const resource::FontCharInfo &a, const resource::FontCharInfo &b) {
+                return a.txLT.x < b.txRB.x && b.txLT.x < a.txRB.x && a.txLT.y < b.txRB.y && b.txLT.y < a.txRB.y;
+            };
+            std::vector<resource::FontCharInfo> all;
+
+            EXPECT_NOT_EQ(_textures[0], nullptr);
+            EXPECT_EQ(_textures[1], _textures[0]);
+            EXPECT_EQ(_textures[3], _textures[0]);
+            EXPECT_EQ(_textures[2], nullptr);
+            EXPECT_EQ(_chars[0].size(), 2);
+            EXPECT_EQ(_chars[1].size(), 2);
+            EXPECT_EQ(_chars[3].size(), 2);
+
+            for (std::uint8_t b : { 0, 1, 3 }) {
+                for (std::size_t i = 0; i < 2; i++) {
+                    const resource::FontCharInfo &base = _chars[0][i];
+                    const resource::FontCharInfo &ch = _chars[b][i];
+                    EXPECT_EQ_F(ch.pxSize.x, base.pxSize.x + 2.0f * b);
+                    EXPECT_EQ_F(ch.pxSize.y, base.pxSize.y + 2.0f * b);
+                    EXPECT_EQ_F(ch.voffset, base.voffset - b);
+                    EXPECT_EQ_F(ch.advance, base.advance);
+                    EXPECT_EQ_F(ch.lsb, base.lsb);
+                    EXPECT_EQ_F(ch.txRB.x - ch.txLT.x, ch.pxSize.x / 512.0f);
+                    EXPECT_EQ_F(ch.txRB.y - ch.txLT.y, ch.pxSize.y / 512.0f);
+                    for (const resource::FontCharInfo &other : all) {
+                        EXPECT_FALSE(overlaps(ch, other));
+                    }
+                    all.push_back(ch);
+                }
+            }
+
+            api.platform->setSuppressOutput(true, true);
+            const resource::FontAtlasProviderPtr fresh = resource::FontAtlasProvider::instance(api.platform, api.rendering);
+            std::vector<resource::FontCharInfo> out;
+            EXPECT_TRUE(fresh->getTextWidth(TEXT, FONT_SIZE) == math::vector2f(0.0f, 0.0f));
+            EXPECT_EQ(fresh->getTextFontAtlas(TEXT, FONT_SIZE, 0, out), nullptr);
+            return true;
+        }
+
+    private:
+        static constexpr const char *TEXT = "Hg";
+        static constexpr std::uint8_t FONT_SIZE = 24;
+
+        foundation::RenderTexturePtr _textures[4];
+        std::vector<resource::FontCharInfo> _chars[4];
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
         REGISTER_STEP_TEST(fontatlas_provider_sizes_and_glyphs_test);
         REGISTER_STEP_TEST(fontatlas_provider_atlas_rows_test);
         REGISTER_STEP_TEST(fontatlas_provider_atlas_overflow_test);
+        REGISTER_STEP_TEST(fontatlas_provider_blur_levels_metrics_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
     }
