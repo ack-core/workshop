@@ -115,6 +115,90 @@ namespace test {
         return true;
     }
 
+    bool util_callback_arguments_test(const API &api) {
+        // reference args modify caller's variables
+        util::callback<void(std::string &, int &)> cb0 = [](std::string &s, int &n) {
+            s += "x";
+            n++;
+        };
+        std::string text = "a";
+        int number = 1;
+        cb0(text, number);
+        EXPECT_EQ(text, "ax");
+        EXPECT_EQ(number, 2);
+
+        // move-only by-value arg is owned by lambda
+        std::unique_ptr<int> kept;
+        util::callback<int(std::unique_ptr<int>)> cb1 = [&kept](std::unique_ptr<int> p) {
+            kept = std::move(p);
+            return *kept;
+        };
+        auto arg = std::make_unique<int>(9);
+        int *raw = arg.get();
+        EXPECT_EQ(cb1(std::move(arg)), 9);
+        EXPECT_FALSE(arg);
+        EXPECT_EQ(kept.get(), raw);
+
+        // move-only lambda
+        util::callback<int()> cb2 = [p = std::make_unique<int>(4)]() {
+            return *p;
+        };
+        EXPECT_EQ(cb2(), 4);
+
+        // weak object + void method
+        auto target = std::make_shared<SignalTarget>();
+        util::callback<void(int, int)> cb3 (std::weak_ptr<SignalTarget>(target), &SignalTarget::add);
+        cb3(1, 2);
+        EXPECT_EQ(target->sum, 3);
+        target = nullptr;
+        EXPECT_TRUE(cb3);
+        cb3(1, 2);
+
+        // already expired weak object
+        std::weak_ptr<CallbackTarget> expired = std::make_shared<CallbackTarget>();
+        util::callback<int(int)> cb4 (expired, &CallbackTarget::add);
+        EXPECT_TRUE(cb4);
+        EXPECT_EQ(cb4(5), 0);
+
+        return true;
+    }
+
+    bool util_callback_rearm_test(const API &api) {
+        auto token = std::make_shared<int>(7);
+
+        // move-assigning empty releases captures
+        util::callback<int()> cb0 = [token]() {
+            return *token;
+        };
+        EXPECT_EQ(token.use_count(), 2);
+        cb0 = util::callback<int()>();
+        EXPECT_FALSE(cb0);
+        EXPECT_EQ(token.use_count(), 1);
+
+        // callAndReset releases captures
+        util::callback<int()> cb1 = [token]() {
+            return *token;
+        };
+        EXPECT_EQ(cb1.callAndReset(), 7);
+        EXPECT_EQ(token.use_count(), 1);
+
+        // re-arm inside callAndReset
+        util::callback<int()> cb2;
+        cb2 = [&cb2, token]() {
+            cb2 = []() {
+                return 2;
+            };
+            return 1;
+        };
+        EXPECT_EQ(token.use_count(), 2);
+        EXPECT_EQ(cb2.callAndReset(), 1);
+        EXPECT_EQ(token.use_count(), 1);
+        EXPECT_TRUE(cb2);
+        EXPECT_EQ(cb2(), 2);
+
+        return true;
+    }
+
     bool util_signal_test(const API &api) {
         // notify without subscribers
         util::signal<void(int, int)> empty;
@@ -1511,6 +1595,8 @@ namespace test {
 namespace test {
     void registerUtilTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(util_callback_test);
+        REGISTER_UNIT_TEST(util_callback_arguments_test);
+        REGISTER_UNIT_TEST(util_callback_rearm_test);
         REGISTER_UNIT_TEST(util_signal_test);
         REGISTER_UNIT_TEST(util_strstream_atoi_atof_test);
         REGISTER_UNIT_TEST(util_strstream_char_reading_test);
