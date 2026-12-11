@@ -783,8 +783,8 @@
                         <button id="button_ptc_reroll" class="editor_top_button" title="Reroll">&#x1F3B2;</button>
                     </div>
                     <div class="editor_inspect_row">
-                        <label>Time offset:</label>
-                        <input type="range" id="inspect_ptc_time_offset" step="0.01" min="0" max="1" value="0" oninput="uiEditor.sendMsg('editor.particles.timeOffset', this.value)">
+                        <label style="flex: none">Time offset:</label>
+                        <input type="range" id="inspect_ptc_time_offset" style="flex: 1" step="0.01" min="0" max="1" value="0" oninput="uiEditor.sendMsg('editor.particles.timeOffset', this.value)">
                     </div>`
             });
             utility.addInspectSection({
