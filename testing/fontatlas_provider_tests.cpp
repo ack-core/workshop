@@ -115,19 +115,20 @@ namespace test {
                 return a.txLT.x < b.txRB.x && b.txLT.x < a.txRB.x && a.txLT.y < b.txRB.y && b.txLT.y < a.txRB.y;
             };
             const std::size_t length = std::strlen(TEXT);
-            foundation::RenderTexturePtr textures[4];
-            std::vector<resource::FontCharInfo> chars[4];
+            foundation::RenderTexturePtr textures[5];
+            std::vector<resource::FontCharInfo> chars[5];
             std::vector<resource::FontCharInfo> all;
 
             api.platform->setSuppressOutput(true, true);
-            for (std::uint8_t b = 0; b < 4; b++) {
+            for (std::uint8_t b = 0; b < 5; b++) {
                 textures[b] = api.fontAtlasProvider->getTextFontAtlas(TEXT, FONT_SIZE, b, chars[b]);
             }
+            api.platform->setSuppressOutput(false, false);
 
             EXPECT_NOT_EQ(textures[0], nullptr);
             EXPECT_EQ(textures[1], textures[0]);
             EXPECT_EQ(textures[3], textures[0]);
-            EXPECT_EQ(textures[2], nullptr);
+            EXPECT_EQ(textures[4], nullptr);
             EXPECT_EQ(chars[0].size(), length);
             EXPECT_EQ(chars[1].size(), length);
             EXPECT_EQ(chars[3].size(), length);
@@ -150,10 +151,14 @@ namespace test {
                 }
             }
 
+            api.platform->setSuppressOutput(true, true);
             const resource::FontAtlasProviderPtr fresh = resource::FontAtlasProvider::instance(api.platform, api.rendering);
             std::vector<resource::FontCharInfo> out;
-            EXPECT_TRUE(fresh->getTextWidth(TEXT, FONT_SIZE) == math::vector2f(0.0f, 0.0f));
-            EXPECT_EQ(fresh->getTextFontAtlas(TEXT, FONT_SIZE, 0, out), nullptr);
+            const math::vector2f freshWidth = fresh->getTextWidth(TEXT, FONT_SIZE);
+            const foundation::RenderTexturePtr freshTexture = fresh->getTextFontAtlas(TEXT, FONT_SIZE, 0, out);
+            api.platform->setSuppressOutput(false, false);
+            EXPECT_TRUE(freshWidth == math::vector2f(0.0f, 0.0f));
+            EXPECT_EQ(freshTexture, nullptr);
             return fontatlas_provider_atlas_test_base::testResult(api, outOfThresholdPixelCount);
         }
     };
