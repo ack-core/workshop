@@ -74,18 +74,22 @@ namespace core {
         // Create body. Body starts with identity transform, enabled and with zero velocity
         // @desc - body description:
         //         type   : integer, ShapeType value
+        // 
         //         CircleXZ:
         //           radius : number, default 1.0
         //           mass   : number, default 0.0. Defines share of collision response between circles.
         //                    Mass < 1.0 means infinite mass: the circle is not pushed by finite-mass circles.
         //                    Two infinite-mass circles push each other equally
+        // 
         //         ConvexXZ:
         //           points : vector3f, repeated, convex polygon vertices in local space (Y is ignored), +X is the base direction
         //           center : vector3f, default {0, 0, 0}, center of mass in local space. Transform position is the center of mass
         //           mass   : number, default 0.0, same as for CircleXZ
         //           Convex rotates around its center of mass only by collisions or setTransform
+        // 
         //         ObstaclePolygonXZ:
         //           points : vector3f, repeated, convex polygon vertices in local space (Y is ignored)
+        // 
         // @return nullptr if type is unknown
         //
         virtual auto addBody(const util::Description &desc) -> BodyPtr = 0;
