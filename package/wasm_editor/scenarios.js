@@ -301,4 +301,23 @@ module.exports = {
         });
         await EXPECT_TRUE(page, () => testing_value('inspect_mesh_frame') == '23');
     },
+    scenario_particles_time_offset_slider: async page => {
+        const slide = value => page.evaluate(value => {
+            const slider = document.getElementById('inspect_ptc_time_offset');
+            slider.value = value;
+            slider.dispatchEvent(new Event('input'));
+        }, value);
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_20');
+        await ACTION(page, 'node_resource_list', 'emitters/basic');
+        await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'inspect_ptc_time_offset');
+        await EXPECT_TRUE(page, () => testing_value('inspect_ptc_time_offset') == '0');
+        await slide('0.3');
+        await ACTION(page, 'button_ptc_restart');
+        await slide('0.5');
+        await EXPECT_TRUE(page, () => testing_value('inspect_ptc_time_offset') == '0.5');
+        await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
+    },
 };
