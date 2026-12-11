@@ -1,6 +1,7 @@
 
 #include "runner.h"
 #include "foundation/layouts.h"
+#include "core/emitter_baker.h"
 
 namespace test {
     bool scene_statistics_test(const API &api) {
@@ -1371,6 +1372,94 @@ namespace test {
             return true;
         }
     };
+
+    class scene_environment_fog_distance_test : public scene_custom_mesh_depth_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_environment_fog_distance_test>();
+        }
+        ~scene_environment_fog_distance_test() override {
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
+            _scene->setPostFXEnabled(true);
+        }
+        void init(const API &api) override {
+            initScene(api, {0.0f, 0.0f, 10.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t *lit = framePixel(api, frame, at(1.5f, MESH_ROW));
+            const std::uint8_t white[] = {255, 255, 255};
+
+            EXPECT_FALSE(pixelIs(lit, 0, 0, 255));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, at(2.3f, MESH_ROW)), lit));                         // below fogRadius.x
+            EXPECT_TRUE(pixelIsFogged(framePixel(api, frame, at(3.5f, MESH_ROW)), lit, 0.15625f));         // quarter of range
+            EXPECT_TRUE(pixelIsFogged(framePixel(api, frame, at(4.5f, MESH_ROW)), lit, 0.5f));             // middle of range
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, at(7.0f, MESH_ROW)), 0, 0, 255));                   // above fogRadius.y
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, at(1.5f, PARTICLES_ROW)), white));                  // particle below fogRadius.x
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, at(2.3f, PARTICLES_ROW)), white));
+            EXPECT_TRUE(pixelIsFogged(framePixel(api, frame, at(3.5f, PARTICLES_ROW)), white, 0.15625f));
+            EXPECT_TRUE(pixelIsFogged(framePixel(api, frame, at(4.5f, PARTICLES_ROW)), white, 0.5f));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, at(7.0f, PARTICLES_ROW)), 0, 0, 255));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, FOG_CENTER), 0, 0, 255));                           // background near fog center
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {3.4f, 0.0f, 0.0f}), 0, 0, 255));                   // background far from fog center
+            return true;
+        }
+
+    protected:
+        const math::vector3f FOG_CENTER = {-3.4f, 0.0f, 0.0f};
+        const float MESH_ROW = -1.5f;
+        const float PARTICLES_ROW = 1.5f;
+
+        // Point in row at distance from fog center
+        auto at(float distance, float row) const -> math::vector3f {
+            return {FOG_CENTER.x + std::sqrt(distance * distance - row * row), row, 0.0f};
+        }
+        static bool pixelIsFogged(const std::uint8_t *p, const std::uint8_t *lit, float fog) {
+            return pixelIs(p, int(float(lit[0]) * (1.0f - fog)), int(float(lit[1]) * (1.0f - fog)), int(float(lit[2]) * (1.0f - fog) + 255.0f * fog));
+        }
+        void initScene(const API &api, const math::vector3f &cameraPosition) {
+            util::Description desc;
+            desc.setInteger("particlesToEmit", 10);
+            desc.setBool("looped", true);
+            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 0.0f, 0.0f));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("widthGraphData", "0 0.5 0");
+            desc.setString("heightGraphData", "0 0.5 0");
+            desc.setString("speedGraphData", "0 0 0");
+
+            const core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->refresh();
+
+            const std::uint32_t white = 0xffffffff;
+            const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, { &white });
+
+            _scene = api.scene;
+            _scene->setPostFXEnabled(false);
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, FOG_CENTER, {0.0f, 0.0f, 1.0f, 1.0f}, {2.5f, 6.5f});
+            _scene->setCameraLookAt(cameraPosition, {0.0f, 0.0f, 0.0f});
+            _meshes.push_back(addQuad(api, true, {-3.9f, -2.0f, 0.0f}, {3.9f, -1.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
+
+            for (float distance : {1.5f, 2.3f, 3.5f, 4.5f, 7.0f}) {
+                _particles.push_back(_scene->addParticles(texture, baker->getMap(api.rendering), baker->getDescription()));
+                _particles.back()->setPosition(at(distance, PARTICLES_ROW));
+                _particles.back()->setTimings(1.5f, 0.0f, {});
+            }
+        }
+
+    private:
+        core::SceneInterfacePtr _scene;
+        std::vector<core::SceneInterface::ParticlesPtr> _particles;
+    };
+
+    class scene_environment_fog_camera_test : public scene_environment_fog_distance_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_environment_fog_camera_test>();
+        }
+        void init(const API &api) override {
+            initScene(api, {4.0f, 3.0f, 16.0f});
+        }
+    };
 }
 
 namespace test {
@@ -1386,6 +1475,8 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_sun_lighting_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_sun_color_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_white_dark_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_environment_fog_distance_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_environment_fog_camera_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_line_square_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_custom_mesh_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_custom_mesh_test);
