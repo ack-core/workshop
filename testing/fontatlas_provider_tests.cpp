@@ -313,14 +313,14 @@ namespace test {
 
             fonts->prepareFontAtlas(TEXT, FONT_SIZE, 0, [this, fonts]() {
                 _texture = fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _chars);
+                bool completed = false;
+                fonts->prepareFontAtlas(TEXT, FONT_SIZE, 0, [&completed]() {
+                    completed = true;
+                });
+                _syncCompleted = completed;
+                _secondTexture = fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _unused);
                 fonts->prepareFontAtlas(MISSING, FONT_SIZE, 0, [this, fonts]() {
                     fonts->getTextFontAtlas(MISSING, FONT_SIZE, 0, _missing);
-                    bool completed = false;
-                    fonts->prepareFontAtlas(TEXT, FONT_SIZE, 0, [&completed]() {
-                        completed = true;
-                    });
-                    _syncCompleted = completed;
-                    _secondTexture = fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _unused);
                 });
             });
         }
