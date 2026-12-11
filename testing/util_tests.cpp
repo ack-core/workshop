@@ -1101,6 +1101,69 @@ namespace test {
         return true;
     }
 
+    bool util_easing_reverse_test(const API &api) {
+        core::Easing easing (core::Easing::Formula::INOUT1, 2.0f);
+
+        easing.goTo_1();
+        easing.update(1.0f);
+        easing.goTo_0();
+        EXPECT_TRUE(easing.update(0.5f));
+        EXPECT_EQ_F(easing.getKoeff(), 0.15625f);
+        EXPECT_TRUE(easing.inProgress());
+
+        easing.goTo_1();
+        EXPECT_TRUE(easing.update(0.5f));
+        EXPECT_EQ_F(easing.getKoeff(), 0.5f);
+        EXPECT_TRUE(easing.update(1.0f));
+        EXPECT_EQ_F(easing.getKoeff(), 1.0f);
+
+        easing.goTo_1();
+        EXPECT_FALSE(easing.update(1.0f));
+        EXPECT_FALSE(easing.inProgress());
+
+        const auto koeffAfterLongDown = [](core::Easing::Formula f) {
+            core::Easing e (f, 1.0f);
+            e.goTo_1();
+            e.update(1.0f);
+            e.goTo_0();
+            e.update(0.3f);
+            e.update(10.0f);
+            return e.getKoeff();
+        };
+        EXPECT_EQ(koeffAfterLongDown(core::Easing::Formula::INOUT1), 0.0f);
+        EXPECT_EQ(koeffAfterLongDown(core::Easing::Formula::INOUT2), 0.0f);
+        EXPECT_EQ(koeffAfterLongDown(core::Easing::Formula::INCUBIC), 0.0f);
+        EXPECT_EQ(koeffAfterLongDown(core::Easing::Formula::OUTCUBIC), 0.0f);
+
+        return true;
+    }
+
+    bool util_easing_reached_flags_test(const API &api) {
+        core::Easing easing (core::Easing::Formula::INOUT1, 1.0f);
+
+        easing.goTo_1();
+        easing.update(2.0f);
+        easing.goTo_0();
+        EXPECT_FALSE(easing.hasReached_1());
+        EXPECT_FALSE(easing.hasReached_0());
+
+        easing.goTo_1();
+        easing.inProgress();
+        easing.getKoeff();
+        easing.inProgress();
+        EXPECT_TRUE(easing.hasReached_1());
+        EXPECT_FALSE(easing.hasReached_1());
+
+        core::Easing instant (core::Easing::Formula::INCUBIC, 0.0f);
+        instant.goTo_1();
+        EXPECT_TRUE(instant.update(0.001f));
+        EXPECT_EQ_F(instant.getKoeff(), 1.0f);
+        EXPECT_TRUE(instant.hasReached_1());
+        EXPECT_FALSE(instant.hasReached_1());
+
+        return true;
+    }
+
     bool util_space_map_pairing_test(const API &api) {
         core::SpaceMapXZ map (1.0f);
         std::vector<core::SpaceMapXZ::ObjectId> around;
@@ -1618,6 +1681,8 @@ namespace test {
         REGISTER_UNIT_TEST(util_description_typed_arrays_serialize_test);
         REGISTER_UNIT_TEST(util_easing_test);
         REGISTER_UNIT_TEST(util_easing_formulas_test);
+        REGISTER_UNIT_TEST(util_easing_reverse_test);
+        REGISTER_UNIT_TEST(util_easing_reached_flags_test);
         REGISTER_UNIT_TEST(util_space_map_pairing_test);
         REGISTER_UNIT_TEST(util_space_map_levels_test);
         REGISTER_UNIT_TEST(util_space_map_move_remove_test);

@@ -66,7 +66,7 @@ namespace core {
     }
 
     bool Easing::hasReached_0() {
-        if (_direction == false && _reached) {
+        if (_direction == false && _reached && _koeff <= 0.0f) {
             _reached = false;
             return true;
         }
@@ -74,7 +74,7 @@ namespace core {
     }
 
     bool Easing::hasReached_1() {
-        if (_direction == true && _reached) {
+        if (_direction == true && _reached && _koeff >= 1.0f) {
             _reached = false;
             return true;
         }
