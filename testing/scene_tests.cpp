@@ -1262,6 +1262,79 @@ namespace test {
     private:
         core::SceneInterfacePtr _scene;
     };
+
+    class scene_environment_sun_lighting_test : public scene_custom_mesh_depth_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_environment_sun_lighting_test>();
+        }
+        ~scene_environment_sun_lighting_test() override {
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
+        }
+        void init(const API &api) override {
+            initScene(api, {0.3f, 0.3f, 0.3f, 1.0f}, {0.0f, 0.6f, -0.8f}, {1.0f, 1.0f, 1.0f, 1.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, TOP), 110, 110, 110));       // lambert 0.8
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, RIGHT), 83, 83, 83));        // lambert 0.5: dark + (1 - dark) * 0.5
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, FRONT), 47, 47, 47));        // lambert 0.1
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {1.0f, -1.0f, 0.0f}), 0, 0, 255)); // background: fog color
+            return true;
+        }
+
+    protected:
+        const math::vector3f TOP = {0.0f, 0.5f, 0.0f};
+        const math::vector3f RIGHT = {0.5f, 0.0f, 0.0f};
+        const math::vector3f FRONT = {0.0f, 0.0f, 0.5f};
+
+        void initScene(const API &api, const math::color &dark, const math::vector3f &sunDirection, const math::color &sunColor) {
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const Voxel voxel = {0, 0, 0, 61, 0x3f, 1, 1, 1, 0};
+            _scene = api.scene;
+            _scene->setEnvironment(dark, sunDirection, sunColor, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 1.0f}, {1000.0f, 2000.0f});
+            _scene->setCameraLookAt({3.0f, 3.0f, 3.0f}, {0.0f, 0.0f, 0.0f});
+            _voxel = _scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1));
+        }
+
+    private:
+        core::SceneInterfacePtr _scene;
+        core::SceneInterface::VoxelMeshPtr _voxel;
+    };
+
+    class scene_environment_sun_color_test : public scene_environment_sun_lighting_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_environment_sun_color_test>();
+        }
+        void init(const API &api) override {
+            initScene(api, {0.3f, 0.3f, 0.3f, 1.0f}, {0.0f, -0.6f, 0.8f}, {1.0f, 0.0f, 0.0f, 1.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, FRONT), 119, 38, 38));       // lambert 0.9: only red grows
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, RIGHT), 83, 38, 38));        // lambert 0.5
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, TOP), 56, 38, 38));          // lambert 0.2
+            return true;
+        }
+    };
+
+    class scene_environment_white_dark_test : public scene_environment_sun_lighting_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_environment_white_dark_test>();
+        }
+        void init(const API &api) override {
+            initScene(api, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, TOP), 128, 128, 128));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, RIGHT), 128, 128, 128));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, FRONT), 128, 128, 128));
+            return true;
+        }
+    };
 }
 
 namespace test {
@@ -1274,6 +1347,9 @@ namespace test {
         REGISTER_UNIT_TEST(scene_voxel_mesh_frames_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_depth_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_blending_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_environment_sun_lighting_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_environment_sun_color_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_environment_white_dark_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_line_square_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_custom_mesh_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_custom_mesh_test);
