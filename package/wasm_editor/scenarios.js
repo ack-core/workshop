@@ -65,7 +65,10 @@ async function ACTION(page, id, value) {
 
 async function addVoxelMesh(page) {
     await ACTION(page, 'button_node_new');
+    await EXPECT_VISIBLE(page, 'add_node_menu');
     await ACTION(page, 'new_node_10');
+    await EXPECT_HIDDEN(page, 'add_node_menu');
+    await EXPECT_VISIBLE(page, 'node_1_resource_list');
     await EXPECT_TRUE(page, () => document.getElementById('node_resource_list').options.length > 0);
     const model = await page.evaluate(() => document.getElementById('node_resource_list').options[0].value);
     await ACTION(page, 'node_resource_list', model);
@@ -73,32 +76,15 @@ async function addVoxelMesh(page) {
 
 // Editor testing scenarios
 module.exports = {
-    scenario_node_menu_is_opened: async page => {
-        await EXPECT_VISIBLE(page, 'button_node_new');
-        await ACTION(page, 'button_node_new');
-        await EXPECT_VISIBLE(page, 'add_node_menu');
-        await ACTION(page, 'node_tree');
-        await EXPECT_HIDDEN(page, 'add_node_menu');
-    },
-    scenario_voxel_mesh_is_moved: async page => {
-        await ACTION(page, 'button_node_new');
-        await EXPECT_VISIBLE(page, 'add_node_menu');
-        await ACTION(page, 'new_node_10');
-        await EXPECT_HIDDEN(page, 'add_node_menu');
-        await EXPECT_VISIBLE(page, 'node_0');
-        await EXPECT_VISIBLE(page, 'node_1_resource_list');
-        await EXPECT_TRUE(page, () => document.getElementById('node_resource_list').options.length > 0);
-        const model = await page.evaluate(() => document.getElementById('node_resource_list').options[0].value);
-        await ACTION(page, 'node_resource_list', model);
-        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
-        await ACTION(page, 'inspect_node_x', '5');
-        await EXPECT_TRUE(page, () => testing_mtool_position().x == 5);
-    },
-    scenario_voxel_mesh_is_added_and_removed: async page => {
+    scenario_voxel_mesh_is_added_moved_and_removed: async page => {
         const deleteNode = async id => {
             await page.evaluate(id => utility.selectNode(id), id);
             await ACTION(page, 'button_node_delete');
         };
+        await ACTION(page, 'button_node_new');
+        await EXPECT_VISIBLE(page, 'add_node_menu');
+        await ACTION(page, 'node_tree');
+        await EXPECT_HIDDEN(page, 'add_node_menu');
         await addVoxelMesh(page);
         await addVoxelMesh(page);
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 2);
@@ -111,36 +97,14 @@ module.exports = {
         await EXPECT_TRUE(page, () => testing_value('node_tree') == '');
         await addVoxelMesh(page);
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
-    },
-    scenario_node_is_renamed_to_child: async page => {
-        await ACTION(page, 'button_node_new');
-        await ACTION(page, 'new_node_10');
-        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') != '');
-        const first = await page.evaluate(() => testing_value('inspect_node_name'));
-        await ACTION(page, 'button_node_new');
-        await ACTION(page, 'new_node_10');
-        await EXPECT_TRUE(page, `() => !['', '${first}'].includes(testing_value('inspect_node_name'))`);
-        const second = await page.evaluate(() => testing_value('inspect_node_name'));
-        const renamed = first + '.' + second;
-        await ACTION(page, 'inspect_node_name', renamed);
-        await EXPECT_TRUE(page, `() => testing_value('node_tree') == "'${first}' '${renamed}'"`);
-        await EXPECT_TRUE(page, `() => testing_value('inspect_node_name') == '${renamed}'`);
-    },
-    scenario_node_invalid_renames: async page => {
-        await ACTION(page, 'button_node_new');
-        await ACTION(page, 'new_node_10');
-        await ACTION(page, 'button_node_new');
-        await ACTION(page, 'new_node_10');
-        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new1'");
-        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new1');
-        for (const name of ['new0', 'missing.new1']) {
-            await ACTION(page, 'inspect_node_name', name);
-            await EXPECT_VISIBLE(page, 'editor_message');
-            await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new1');
-            await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new1'");
+        await ACTION(page, 'inspect_node_x', '5');
+        await EXPECT_TRUE(page, () => testing_mtool_position().x == 5);
+        for (const icon of ['axis_off.svg', 'axis.svg', 'axis_off.svg']) {
+            await ACTION(page, 'button_axis_switch');
+            await EXPECT_TRUE(page, `() => document.querySelector('#button_axis_switch img').src.endsWith('/${icon}')`);
         }
     },
-    scenario_node_with_children_is_renamed: async page => {
+    scenario_nodes_are_renamed: async page => {
         for (const name of ['new0', 'new1', 'new2', 'new3']) {
             await ACTION(page, 'button_node_new');
             await ACTION(page, 'new_node_10');
@@ -152,16 +116,21 @@ module.exports = {
             await ACTION(page, 'inspect_node_name', nv);
         };
         await rename('new1', 'new0.new1');
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new0.new1' 'new2' 'new3'");
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0.new1');
         await rename('new2', 'new0.new1.new2');
         await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0.new1.new2');
         await rename('new0', 'root');
         await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new3' 'root' 'root.new1' 'root.new1.new2'");
         await rename('root', 'new3.root');
-        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new3' 'new3.root' 'new3.root.new1' 'new3.root.new1.new2'");
-        await rename('new3.root', 'new3.root.new1.root');
-        await EXPECT_VISIBLE(page, 'editor_message');
-        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new3.root');
-        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new3' 'new3.root' 'new3.root.new1' 'new3.root.new1.new2'");
+        const tree = "'new3' 'new3.root' 'new3.root.new1' 'new3.root.new1.new2'";
+        await EXPECT_TRUE(page, `() => testing_value('node_tree') == "${tree}"`);
+        for (const name of ['new3', 'missing.new3.root', 'new3.root.new1.root']) {
+            await ACTION(page, 'inspect_node_name', name);
+            await EXPECT_VISIBLE(page, 'editor_message');
+            await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new3.root');
+            await EXPECT_TRUE(page, `() => testing_value('node_tree') == "${tree}"`);
+        }
     },
     scenario_complex_node_tree: async page => {
         const shape = [
@@ -190,21 +159,7 @@ module.exports = {
         await EXPECT_TRUE(page, `() => testing_value('node_tree') == "${expected.map(p => `'${p}'`).join(' ')}"`);
         await EXPECT_TRUE(page, `() => document.querySelector('[data-id="${deepest}"]').checkVisibility({ visibilityProperty: true })`);
     },
-    scenario_axis_is_switched_off: async page => {
-        await addVoxelMesh(page);
-        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
-        await ACTION(page, 'button_axis_switch');
-        await EXPECT_TRUE(page, () => document.querySelector('#button_axis_switch img').src.endsWith('axis_off.svg'));
-    },
-    scenario_axis_is_switched_off_and_on: async page => {
-        await addVoxelMesh(page);
-        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
-        await ACTION(page, 'button_axis_switch');
-        await EXPECT_TRUE(page, () => document.querySelector('#button_axis_switch img').src.endsWith('axis_off.svg'));
-        await ACTION(page, 'button_axis_switch');
-        await EXPECT_TRUE(page, () => document.querySelector('#button_axis_switch img').src.endsWith('axis.svg'));
-    },
-    scenario_voxel_mesh_is_cloned: async page => {
+    scenario_voxel_mesh_resource_is_cloned_and_deleted: async page => {
         const clone = ['resources/meshes/knight_clone.vox', 'resources/meshes/knight_clone.txt', 'binary_editor/data/meshes/knight_clone.vxm'];
         await EXPECT_FILES_EXIST('resources/meshes/knight.vox', 'resources/meshes/knight.txt');
         await EXPECT_FILES_NOT_EXIST(...clone);
@@ -227,35 +182,33 @@ module.exports = {
         await loaded.then(response => response.finished());
         await page.evaluate(() => utility.selectNode('new0'));
         await EXPECT_TRUE(page, () => document.getElementById('node_resource_list').value == 'meshes/knight_clone');
-    },
-    scenario_voxel_mesh_resource_is_deleted: async page => {
-        const files = ['resources/meshes/knight.vox', 'resources/meshes/knight.txt', 'binary_editor/data/meshes/knight.vxm'];
-        await EXPECT_FILES_EXIST(...files);
-        await ACTION(page, 'button_node_new');
-        await ACTION(page, 'new_node_10');
+        await ACTION(page, 'button_resource_delete');
+        await EXPECT_TRUE(page, () => !testing_value('node_resource_list').includes("'meshes/knight_clone'"));
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 0);
+        await EXPECT_FILES_NOT_EXIST(...clone);
         await ACTION(page, 'node_resource_list', 'meshes/knight');
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
-        await ACTION(page, 'button_resource_delete');
-        await EXPECT_TRUE(page, () => !testing_value('node_resource_list').includes("'meshes/knight'"));
-        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 0);
-        await EXPECT_FILES_NOT_EXIST(...files);
     },
-    scenario_prefab_is_saved: async page => {
+    scenario_prefab_and_voxel_mesh_center_offset_are_saved: async page => {
         await EXPECT_FILES_NOT_EXIST('resources/prefabs/prefab.txt');
-        for (const name of ['new0', 'new1']) {
+        for (const [name, mesh] of [['new0', 'meshes/1x1x1'], ['new1', 'meshes/ruins']]) {
             await ACTION(page, 'button_node_new');
             await ACTION(page, 'new_node_10');
             await EXPECT_TRUE(page, `() => testing_value('inspect_node_name') == '${name}'`);
-            await ACTION(page, 'node_resource_list', 'meshes/1x1x1');
+            await ACTION(page, 'node_resource_list', mesh);
         }
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 2);
         await ACTION(page, 'inspect_node_name', 'new0.new1');
         await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new0.new1'");
         await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0.new1');
-        await ACTION(page, 'inspect_node_y', '3');
-        await EXPECT_TRUE(page, () => testing_mtool_position().y == 3);
-        await page.evaluate(() => utility.selectNode('new0'));
-        await EXPECT_TRUE(page, () => testing_mtool_position().y == 0);
+        await ACTION(page, 'inspect_node_x', '20');
+        await EXPECT_TRUE(page, () => testing_mtool_position().x == 20);
+        const selectNode = async id => {
+            await page.evaluate(id => utility.selectNode(id), id);
+            await EXPECT_TRUE(page, `() => testing_value('inspect_node_name') == '${id}'`);
+        };
+        await selectNode('new0');
+        await EXPECT_TRUE(page, () => testing_mtool_position().x == 0);
         await ACTION(page, 'button_prefab_save');
         await EXPECT_FILES_EXIST('resources/prefabs/prefab.txt');
         await EXPECT_HIDDEN(page, 'processing_popup');
@@ -264,24 +217,13 @@ module.exports = {
             const nodes = [...text.matchAll(/([\w.]+) \{\s*([^}]*?)\s*\}/g)].map(([, name, body]) => name + ': ' + body.split(/\s*\n\s*/).join(', '));
             return nodes.join('\n') == [
                 'new0: position : vector3f = 0.0000 0.0000 0.0000, resourcePath : string = "meshes/1x1x1", type : integer = 10',
-                'new0.new1: parentIndex : integer = 0, position : vector3f = 0.0000 3.0000 0.0000, resourcePath : string = "meshes/1x1x1", type : integer = 10',
+                'new0.new1: parentIndex : integer = 0, position : vector3f = 20.0000 0.0000 0.0000, resourcePath : string = "meshes/ruins", type : integer = 10',
             ].join('\n');
         });
         await EXPECT_TRUE(page, async () => (await fetch('/data/prefabs.bin').then(r => r.text())).includes('prefabs/prefab\0'));
-    },
-    scenario_voxel_mesh_center_offset_is_persisted: async page => {
-        for (const [name, mesh] of [['new0', 'meshes/1x1x1'], ['new1', 'meshes/ruins']]) {
-            await ACTION(page, 'button_node_new');
-            await ACTION(page, 'new_node_10');
-            await EXPECT_TRUE(page, `() => testing_value('inspect_node_name') == '${name}'`);
-            await ACTION(page, 'node_resource_list', mesh);
-        }
-        await ACTION(page, 'inspect_node_x', '20');
-        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 2);
         const offset = { inspect_mesh_cx: 1, inspect_mesh_cy: 2, inspect_mesh_cz: 0.5 };
         const editNew0 = async () => {
-            await page.evaluate(() => utility.selectNode('new0'));
-            await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0');
+            await selectNode('new0');
             await ACTION(page, 'button_resource_edit');
             await EXPECT_VISIBLE(page, 'voxel_mesh_edit_0');
         };
@@ -292,8 +234,7 @@ module.exports = {
         await ACTION(page, 'button_resource_save');
         await EXPECT_HIDDEN(page, 'processing_popup');
         await EXPECT_FILES_EXIST('resources/meshes/1x1x1.txt');
-        await page.evaluate(() => utility.selectNode('new1'));
-        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new1');
+        await selectNode('new0.new1');
         await editNew0();
         for (const [id, value] of Object.entries(offset)) {
             await EXPECT_TRUE(page, `() => Number(testing_value('${id}')) == ${value}`);

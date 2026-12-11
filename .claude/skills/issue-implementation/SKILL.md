@@ -30,4 +30,5 @@ Do these steps in exact order:
 14. Using gh cli create a PR on github with a short description about what was implemented. Start the description with single line `Resolves #N` where N is THE_ISSUE number but don't put it in the title. 
 15. If the change is in the editor UI (html/styles in `package/wasm_editor`) make a screenshot that shows new changes and attach it in a PR comment
     - In `binary_editor/runner.js` replace the scenarios loop with `restoreSandbox()`, `page.goto` and actions reproducing the change (as in `scenarios.js`), then `page.screenshot({ path })`.
+    - Upload the screenshot as `pr-<N>_<name>.png` (N is the PR number) in a new commit on top of the remote `screenshots` branch, and link it in the comment.
 16. Request review from the repo owner

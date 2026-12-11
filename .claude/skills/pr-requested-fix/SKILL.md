@@ -21,3 +21,6 @@ Do these steps in exact order:
 7. Fix the code if tests actually found a problem, fix tests if they are wrong
 8. Commit the fixes, go to step 5 if there were fixes
 9. Push new commits, using gh cli re-request review from the repo owner
+10. If there are new changes in the editor UI (html/styles in `package/wasm_editor`) make a screenshot that shows new changes and attach it in a PR comment
+    - In `binary_editor/runner.js` replace the scenarios loop with `restoreSandbox()`, `page.goto` and actions reproducing the change (as in `scenarios.js`), then `page.screenshot({ path })`.
+    - Upload the screenshot as `pr-<N>_<name>.png` (N is the PR number) in a new commit on top of the remote `screenshots` branch, and link it in the comment.
