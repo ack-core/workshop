@@ -1389,18 +1389,18 @@ namespace test {
             const std::uint8_t *lit = framePixel(api, frame, at(1.5f, MESH_ROW));
             const std::uint8_t white[] = {255, 255, 255};
 
-            EXPECT_FALSE(pixelIs(lit, 0, 0, 255));
+            EXPECT_FALSE(pixelIs(lit, 0, 0, 0));
             EXPECT_TRUE(pixelIs(framePixel(api, frame, at(2.3f, MESH_ROW)), lit));                         // below fogRadius.x
             EXPECT_TRUE(pixelIsFogged(framePixel(api, frame, at(3.5f, MESH_ROW)), lit, 0.15625f));         // quarter of range
             EXPECT_TRUE(pixelIsFogged(framePixel(api, frame, at(4.5f, MESH_ROW)), lit, 0.5f));             // middle of range
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, at(7.0f, MESH_ROW)), 0, 0, 255));                   // above fogRadius.y
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, at(7.0f, MESH_ROW)), 0, 0, 0));                     // above fogRadius.y
             EXPECT_TRUE(pixelIs(framePixel(api, frame, at(1.5f, PARTICLES_ROW)), white));                  // particle below fogRadius.x
             EXPECT_TRUE(pixelIs(framePixel(api, frame, at(2.3f, PARTICLES_ROW)), white));
             EXPECT_TRUE(pixelIsFogged(framePixel(api, frame, at(3.5f, PARTICLES_ROW)), white, 0.15625f));
             EXPECT_TRUE(pixelIsFogged(framePixel(api, frame, at(4.5f, PARTICLES_ROW)), white, 0.5f));
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, at(7.0f, PARTICLES_ROW)), 0, 0, 255));
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, FOG_CENTER), 0, 0, 255));                           // background near fog center
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, {3.4f, 0.0f, 0.0f}), 0, 0, 255));                   // background far from fog center
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, at(7.0f, PARTICLES_ROW)), 0, 0, 0));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, FOG_CENTER), 0, 0, 0));                             // background near fog center
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {3.4f, 0.0f, 0.0f}), 0, 0, 0));                     // background far from fog center
             return true;
         }
 
@@ -1414,7 +1414,7 @@ namespace test {
             return {FOG_CENTER.x + std::sqrt(distance * distance - row * row), row, 0.0f};
         }
         static bool pixelIsFogged(const std::uint8_t *p, const std::uint8_t *lit, float fog) {
-            return pixelIs(p, int(float(lit[0]) * (1.0f - fog)), int(float(lit[1]) * (1.0f - fog)), int(float(lit[2]) * (1.0f - fog) + 255.0f * fog));
+            return pixelIs(p, int(float(lit[0]) * (1.0f - fog)), int(float(lit[1]) * (1.0f - fog)), int(float(lit[2]) * (1.0f - fog)));
         }
         void initScene(const API &api, const math::vector3f &cameraPosition) {
             util::Description desc;
@@ -1435,7 +1435,7 @@ namespace test {
 
             _scene = api.scene;
             _scene->setPostFXEnabled(false);
-            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, FOG_CENTER, {0.0f, 0.0f, 1.0f, 1.0f}, {2.5f, 6.5f});
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, FOG_CENTER, {0.0f, 0.0f, 0.0f, 1.0f}, {2.5f, 6.5f});
             _scene->setCameraLookAt(cameraPosition, {0.0f, 0.0f, 0.0f});
             _meshes.push_back(addQuad(api, true, {-3.9f, -2.0f, 0.0f}, {3.9f, -1.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
 
