@@ -436,50 +436,43 @@ namespace core {
 }
 
 namespace core {
-    class DistanceConstraintImpl : public SimulationInterface::Constraint {
+    class CircleCircleConstraintXZImpl : public SimulationInterface::Constraint {
     public:
         const std::weak_ptr<CircleXZImpl> a;
-        const std::weak_ptr<CollisionBodyBaseXZ> b;
+        const std::weak_ptr<CircleXZImpl> b;
         const float distance;
 
     public:
-        DistanceConstraintImpl(const core::SceneInterfacePtr &scene, const std::shared_ptr<CircleXZImpl> &a, const std::shared_ptr<CollisionBodyBaseXZ> &b, float distance) : a(a), b(b), distance(distance) {
+        CircleCircleConstraintXZImpl(const core::SceneInterfacePtr &scene, const std::shared_ptr<CircleXZImpl> &a, const std::shared_ptr<CircleXZImpl> &b, float distance) : a(a), b(b), distance(distance) {
             _visual = scene->addLineSet();
         }
-        ~DistanceConstraintImpl() override {}
+        ~CircleCircleConstraintXZImpl() override {}
 
         bool isExpired() const {
             return a.expired() || b.expired();
         }
         void resolve() {
-            const std::shared_ptr<CircleXZImpl> circle = a.lock();
-            const std::shared_ptr<CollisionBodyBaseXZ> other = b.lock();
+            const std::shared_ptr<CircleXZImpl> first = a.lock();
+            const std::shared_ptr<CircleXZImpl> second = b.lock();
 
-            if (circle->enabled && other->enabled) {
-                const math::vector3f d = other->getTransform().v3.xyz - circle->transform.v3.xyz;
+            if (first->enabled && second->enabled) {
+                const math::vector3f d = second->transform.v3.xyz - first->transform.v3.xyz;
                 const float current = d.xz.length();
 
                 if (current > std::numeric_limits<float>::epsilon()) {
                     CollisionInfo info;
                     info.normal = math::vector3f(d.x / current, 0.0f, d.z / current);
                     info.penetration = distance - current;
-
-                    if (other->getType() != SimulationInterface::ShapeType::ObstaclePolygonXZ) {
-                        DynamicBodyBaseXZ &body = static_cast<DynamicBodyBaseXZ &>(*other);
-                        resolveCollisionXZ(info, *circle, body, body.transform.v3.xyz);
-                    }
-                    else if (circle->movable) {
-                        circle->transform.v3.xyz -= info.normal * info.penetration;
-                    }
+                    resolveCollisionXZ(info, *first, *second, second->transform.v3.xyz);
                 }
             }
         }
         void updateVisual() {
-            const std::shared_ptr<CircleXZImpl> circle = a.lock();
-            const std::shared_ptr<CollisionBodyBaseXZ> other = b.lock();
+            const std::shared_ptr<CircleXZImpl> first = a.lock();
+            const std::shared_ptr<CircleXZImpl> second = b.lock();
 
-            _visual->setEnabled(circle->enabled && other->enabled);
-            _visual->setLine(0, circle->transform.v3.xyz, other->getTransform().v3.xyz, {0.0f, 0.5f, 1.0f, 0.7f});
+            _visual->setEnabled(first->enabled && second->enabled);
+            _visual->setLine(0, first->transform.v3.xyz, second->transform.v3.xyz, {0.0f, 0.5f, 1.0f, 0.7f});
         }
 
     private:
@@ -523,15 +516,12 @@ namespace core {
             return result;
         }
 
-        auto addConstraint(const BodyPtr &a, const BodyPtr &b, float distance) -> ConstraintPtr override {
-            if (a == nullptr || b == nullptr || a == b || (a->getType() != ShapeType::CircleXZ && b->getType() != ShapeType::CircleXZ)) {
-                _platform->logError("[SimulationInterfaceImpl::addConstraint] Invalid bodies");
+        auto addCircleCircleConstraintXZ(const BodyPtr &a, const BodyPtr &b, float distance) -> ConstraintPtr override {
+            if (a == nullptr || b == nullptr || a == b || a->getType() != ShapeType::CircleXZ || b->getType() != ShapeType::CircleXZ) {
+                _platform->logError("[SimulationInterfaceImpl::addCircleCircleConstraintXZ] Invalid bodies");
                 return nullptr;
             }
-            if (a->getType() != ShapeType::CircleXZ) {
-                return addConstraint(b, a, distance);
-            }
-            return _constraints.emplace_back(std::make_shared<DistanceConstraintImpl>(_scene, std::static_pointer_cast<CircleXZImpl>(a), std::static_pointer_cast<CollisionBodyBaseXZ>(b), distance));
+            return _constraintsCircleCircleXZ.emplace_back(std::make_shared<CircleCircleConstraintXZImpl>(_scene, std::static_pointer_cast<CircleXZImpl>(a), std::static_pointer_cast<CircleXZImpl>(b), distance));
         }
 
         void setGravity(const math::vector3f &gravity) override {
@@ -548,10 +538,12 @@ namespace core {
             });
             util::cleanupUnused(_convexesXZ);
             util::cleanupUnused(_obstaclesXZ);
-            util::cleanupUnused(_constraints);
-            std::erase_if(_constraints, [](const std::shared_ptr<DistanceConstraintImpl> &constraint) { return constraint->isExpired(); });
+            util::cleanupUnused(_constraintsCircleCircleXZ);
+            std::erase_if(_constraintsCircleCircleXZ, [](const std::shared_ptr<CircleCircleConstraintXZImpl> &constraint) {
+                return constraint->isExpired();
+            });
 
-            _statistics = StatInfo {_circlesXZ.size(), _convexesXZ.size(), _obstaclesXZ.size(), _constraints.size()};
+            _statistics = StatInfo {_circlesXZ.size(), _convexesXZ.size(), _obstaclesXZ.size(), _constraintsCircleCircleXZ.size()};
 
             for (std::shared_ptr<CircleXZImpl> &obj : _circlesXZ) {
                 if (obj->enabled && obj->movable) {
@@ -564,7 +556,7 @@ namespace core {
                 }
             }
 
-            for (std::shared_ptr<DistanceConstraintImpl> &constraint : _constraints) {
+            for (std::shared_ptr<CircleCircleConstraintXZImpl> &constraint : _constraintsCircleCircleXZ) {
                 constraint->resolve();
             }
 
@@ -638,7 +630,7 @@ namespace core {
                     obj->updateVisual();
                 }
             }
-            for (std::shared_ptr<DistanceConstraintImpl> &constraint : _constraints) {
+            for (std::shared_ptr<CircleCircleConstraintXZImpl> &constraint : _constraintsCircleCircleXZ) {
                 constraint->updateVisual();
             }
         }
@@ -657,7 +649,7 @@ namespace core {
         std::vector<std::shared_ptr<CircleXZImpl>> _circlesXZ;
         std::vector<std::shared_ptr<ConvexXZImpl>> _convexesXZ;
         std::vector<std::shared_ptr<ObstaclePolygonXZImpl>> _obstaclesXZ;
-        std::vector<std::shared_ptr<DistanceConstraintImpl>> _constraints;
+        std::vector<std::shared_ptr<CircleCircleConstraintXZImpl>> _constraintsCircleCircleXZ;
 
         SpaceMapXZ _circlesMap = SpaceMapXZ(1.0f);
         std::vector<CircleXZImpl *> _circlesBySpaceId;

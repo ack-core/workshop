@@ -276,9 +276,12 @@ namespace test {
         api.platform->setSuppressOutput(false, true);
         core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {0, 0, 0}, {1, 0, 0});
         core::SimulationInterface::BodyPtr follower = addTestCircle(api, {2, 0, 0}, {0, 0, 0});
-        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addConstraint(pushed, follower, 2.0f);
+        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addCircleCircleConstraintXZ(pushed, follower, 2.0f);
         EXPECT_TRUE(constraint != nullptr);
-        EXPECT_TRUE(api.simulation->addConstraint(pushed, pushed, 2.0f) == nullptr);
+        EXPECT_TRUE(api.simulation->addCircleCircleConstraintXZ(pushed, pushed, 2.0f) == nullptr);
+        EXPECT_TRUE(api.simulation->addCircleCircleConstraintXZ(pushed, addTestWall(api), 2.0f) == nullptr);
+        EXPECT_TRUE(api.simulation->addCircleCircleConstraintXZ(addTestConvex(api, {0, 0, 10}), follower, 2.0f) == nullptr);
+        EXPECT_TRUE(api.simulation->addCircleCircleConstraintXZ(pushed, nullptr, 2.0f) == nullptr);
 
         for (int i = 0; i < 10; i++) {
             api.simulation->update(0.1f);
@@ -287,24 +290,6 @@ namespace test {
         }
 
         EXPECT_TRUE(follower->getTransform().v3.x > 2.0f);
-        return true;
-    }
-
-    bool simulationCircleObstacleDistanceConstraint(const API &api) {
-        api.platform->setSuppressOutput(false, true);
-        core::SimulationInterface::BodyPtr wall = addTestWall(api);
-        core::SimulationInterface::BodyPtr circle = addTestCircle(api, {-2, 0, 0}, {0, 0, 1});
-        wall->setTransform(math::transform3f::identity());
-        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addConstraint(wall, circle, 2.0f);
-        EXPECT_TRUE(constraint != nullptr);
-        EXPECT_TRUE(api.simulation->addConstraint(wall, addTestWall(api), 2.0f) == nullptr);
-
-        for (int i = 0; i < 10; i++) {
-            api.simulation->update(0.1f);
-            EXPECT_LT(std::fabs(circle->getTransform().v3.xz.length() - 2.0f), 1.0e-4f);
-        }
-
-        EXPECT_TRUE(circle->getTransform().v3.z > 0.0f);
         return true;
     }
 
@@ -415,7 +400,7 @@ namespace test {
     bool simulationReleasedConstraintAndBody(const API &api) {
         core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {0, 0, 60}, {1, 0, 0});
         core::SimulationInterface::BodyPtr follower = addTestCircle(api, {-2, 0, 60}, {0, 0, 0});
-        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addConstraint(pushed, follower, 2.0f);
+        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addCircleCircleConstraintXZ(pushed, follower, 2.0f);
         core::SimulationInterface::BodyPtr staying = addTestCircle(api, {0, 0, 70}, {0, 0, 0});
         core::SimulationInterface::BodyPtr released = addTestCircle(api, {0.6f, 0, 70}, {0, 0, 0});
 
@@ -436,7 +421,7 @@ namespace test {
             core::SimulationInterface::BodyPtr wall = addTestWall(api);
             core::SimulationInterface::BodyPtr circle0 = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
             core::SimulationInterface::BodyPtr circle1 = addTestCircle(api, {-2, 0, 0}, {0, 0, 0});
-            core::SimulationInterface::ConstraintPtr constraint = api.simulation->addConstraint(circle0, circle1, 2.0f);
+            core::SimulationInterface::ConstraintPtr constraint = api.simulation->addCircleCircleConstraintXZ(circle0, circle1, 2.0f);
             api.simulation->update(0.0f);
 
             const core::SimulationInterface::StatInfo stats = api.simulation->getStatistics();
@@ -565,10 +550,10 @@ namespace test {
         anchor->setMovable(false);
         disabled->setEnabled(false);
 
-        core::SimulationInterface::ConstraintPtr anchored = api.simulation->addConstraint(anchor, swinging, 2.0f);
-        core::SimulationInterface::ConstraintPtr weighted = api.simulation->addConstraint(light, heavy, 2.0f);
-        core::SimulationInterface::ConstraintPtr infinite = api.simulation->addConstraint(infiniteA, infiniteB, 2.0f);
-        core::SimulationInterface::ConstraintPtr inactive = api.simulation->addConstraint(enabled, disabled, 2.0f);
+        core::SimulationInterface::ConstraintPtr anchored = api.simulation->addCircleCircleConstraintXZ(anchor, swinging, 2.0f);
+        core::SimulationInterface::ConstraintPtr weighted = api.simulation->addCircleCircleConstraintXZ(light, heavy, 2.0f);
+        core::SimulationInterface::ConstraintPtr infinite = api.simulation->addCircleCircleConstraintXZ(infiniteA, infiniteB, 2.0f);
+        core::SimulationInterface::ConstraintPtr inactive = api.simulation->addCircleCircleConstraintXZ(enabled, disabled, 2.0f);
 
         api.simulation->update(0.1f);
         EXPECT_EQ_F(light->getTransform().v3.x, 0.05f);
@@ -594,7 +579,7 @@ namespace test {
         const std::size_t constraintsBefore = api.simulation->getStatistics().constraintsCount;
         core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {0, 0, 0}, {1, 0, 0});
         core::SimulationInterface::BodyPtr follower = addTestCircle(api, {-2, 0, 0}, {0, 0, 0});
-        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addConstraint(pushed, follower, 2.0f);
+        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addCircleCircleConstraintXZ(pushed, follower, 2.0f);
 
         api.simulation->update(0.1f);
         EXPECT_EQ(api.simulation->getStatistics().constraintsCount, constraintsBefore + 1);
@@ -786,23 +771,6 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexPullsTiedCircle(const API &api) {
-        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 440});
-        core::SimulationInterface::BodyPtr circle = addTestCircle(api, {0, 0, 437}, {0, 0, 0});
-        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addConstraint(convex, circle, 3.0f);
-        EXPECT_TRUE(constraint != nullptr);
-
-        convex->setVelocity({0, 0, 1});
-        for (int i = 0; i < 10; i++) {
-            api.simulation->update(0.1f);
-            const math::vector3f d = convex->getTransform().v3.xyz - circle->getTransform().v3.xyz;
-            EXPECT_LT(std::fabs(d.xz.length() - 3.0f), 1.0e-4f);
-        }
-
-        EXPECT_TRUE(circle->getTransform().v3.z > 437.0f);
-        return true;
-    }
-
     bool simulationCircleInsideObstaclePushout(const API &api) {
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
         core::SimulationInterface::BodyPtr nearLeft = addTestCircle(api, {2.4f, 0, 0}, {0, 0, 0});
@@ -878,7 +846,6 @@ namespace test {
         REGISTER_UNIT_TEST(simulationCirclesCollision);
         REGISTER_UNIT_TEST(simulationCirclesMassResponse);
         REGISTER_UNIT_TEST(simulationCirclesDistanceConstraint);
-        REGISTER_UNIT_TEST(simulationCircleObstacleDistanceConstraint);
         REGISTER_UNIT_TEST(simulationBodyProperties);
         REGISTER_UNIT_TEST(simulationObstacleTransform);
         REGISTER_UNIT_TEST(simulationPolygonObstacleEdges);
@@ -902,7 +869,6 @@ namespace test {
         REGISTER_UNIT_TEST(simulationConvexGravity);
         REGISTER_UNIT_TEST(simulationConvexDampingAndImpulse);
         REGISTER_UNIT_TEST(simulationConvexSpinStopsOnTransform);
-        REGISTER_UNIT_TEST(simulationConvexPullsTiedCircle);
         REGISTER_UNIT_TEST(simulationCircleInsideObstaclePushout);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }

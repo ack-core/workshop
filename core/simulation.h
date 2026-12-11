@@ -94,9 +94,10 @@ namespace core {
         //
         virtual auto addBody(const util::Description &desc) -> BodyPtr = 0;
 
-        // Create rigid constraint keeping two bodies at fixed XZ distance. Constraint lives while user holds its pointer
+        // Create rigid constraint keeping two circles at fixed XZ distance. Constraint lives while user holds its pointer
+        // @return nullptr if bodies are not two different circles
         //
-        virtual auto addConstraint(const BodyPtr &a, const BodyPtr &b, float distance) -> ConstraintPtr = 0;
+        virtual auto addCircleCircleConstraintXZ(const BodyPtr &a, const BodyPtr &b, float distance) -> ConstraintPtr = 0;
 
         // Set global gravity applied to enabled movable bodies regardless of mass. Default is {0, 0, 0}
         // @gravity - direction of gravity, length is velocity gained per second. Y is ignored by XZ bodies

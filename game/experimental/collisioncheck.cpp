@@ -13,7 +13,7 @@ namespace game {
         smallDesc.setNumber("radius", 0.2);
         _tied = _api.simulation->addBody(smallDesc);
         _tied->setTransform(math::transform3f::identity().translated({1, 0, 0}));
-        _tie = _api.simulation->addConstraint(_player, _tied, 1.0f);
+        _tie = _api.simulation->addCircleCircleConstraintXZ(_player, _tied, 1.0f);
 
         _circles.emplace_back(_api.simulation->addBody(playerDesc));
         _circles.back()->setTransform(math::transform3f::identity().translated({-3, 0, -5}));
