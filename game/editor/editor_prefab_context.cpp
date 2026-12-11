@@ -8,9 +8,9 @@ namespace game {
     }
     
     void EditorNodePrefab::update(float dtSec) {
-        globalPosition = localPosition;
+        updateWorldTransform();
         if (worldObject) {
-            worldObject->setPosition(globalPosition);
+            worldObject->setTransform(worldTransform);
         }
     }
 
@@ -83,19 +83,20 @@ namespace game {
             }
             const std::map<std::string, const util::Description *> descs = prefabDesc->getDescriptions();
             for (auto &index : descs) {
-                math::vector3f position = index.second->getVector3f("position", {});
-                
+                const std::vector<math::vector4f> rows = index.second->getVector4fs("transform");
+                math::transform3f transform = rows.size() == 4 ? math::transform3f(rows[0], rows[1], rows[2], rows[3]) : math::transform3f::identity();
+
                 if (index.first.find('.') == std::string::npos) { // root node comes first
                     if (_nodeAccess.hasNodeWithName(index.first)) {
                         _api.platform->sendEditorMsg("engine.failmsg", "Attempt to edit a prefab with the root node '" + index.first + "'. But there is already a node with that name.");
                         break;
                     }
-                    position = node->localPosition; // place tree where the prefab is
+                    transform = node->localTransform; // place tree where the prefab is
                 }
 
                 const core::WorldInterface::NodeType type = static_cast<core::WorldInterface::NodeType>(index.second->getInteger("type", 0));
                 const std::string resourcePath = index.second->getString("resourcePath", EDITOR_EMPTY_RESOURCE_PATH);
-                _nodeAccess.createNode(type, index.first, position, resourcePath);
+                _nodeAccess.createNode(type, index.first, transform, resourcePath);
                 _api.platform->sendEditorMsg("engine.insertNode", index.first);
             }
             _api.platform->sendEditorMsg("engine.prefab.editing", "");
@@ -126,9 +127,12 @@ namespace game {
         struct fn {
             static void addNode(util::Description &out, EditorNode &node, bool isRoot) {
                 util::Description *sub = out.setDescription(node.name.data());
-                const math::vector3f position = isRoot ? math::vector3f(0, 0, 0) : node.localPosition;
+                const math::transform3f transform = isRoot ? math::transform3f::identity() : node.localTransform;
                 sub->setInteger("type", std::int64_t(node.type));
-                sub->setVector3f("position", position);
+                sub->setVector4f("transform", transform.v0, false);
+                sub->setVector4f("transform", transform.v1, false);
+                sub->setVector4f("transform", transform.v2, false);
+                sub->setVector4f("transform", transform.v3, false);
                 sub->setString("resourcePath", node.resourcePath);
                 
                 for (auto &item : node.children) {

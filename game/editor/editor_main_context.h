@@ -25,7 +25,7 @@ namespace game {
         const std::weak_ptr<EditorNode> &getSelectedNode() const override;
         bool hasNodeWithName(const std::string &name) const override;
         void forEachNode(util::callback<void(const std::shared_ptr<EditorNode> &)> &&handler) override;
-        void createNode(core::WorldInterface::NodeType type, const std::string &name, const math::vector3f &position, const std::string &resourcePath) override;
+        void createNode(core::WorldInterface::NodeType type, const std::string &name, const math::transform3f &transform, const std::string &resourcePath) override;
         
         void init() override {}
         void update(float dtSec) override;
@@ -45,7 +45,7 @@ namespace game {
         bool _isEditing = false;
                 
     private:
-        std::unique_ptr<MovingTool> _makeMovingTool(math::vector3f &target);
+        std::unique_ptr<MovingTool> _makeMovingTool(math::transform3f &target);
         
     private:
         bool _createNode(const std::string &data);

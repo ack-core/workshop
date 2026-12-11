@@ -9,9 +9,9 @@ namespace {
 }
 namespace game {
     void EditorNodeCollisionShape::update(float dtSec) {
-        globalPosition = localPosition + (parent ? parent->globalPosition : math::vector3f(0, 0, 0));
+        updateWorldTransform();
         if (visual) {
-            visual->setPosition(globalPosition);
+            visual->setTransform(worldTransform);
         }
     }
     void EditorNodeCollisionShape::setResourcePath(const API &api, const std::string &path) {
@@ -109,7 +109,7 @@ namespace game {
     void EditorCollisionShapeContext::update(float dtSec) {
         if (std::shared_ptr<EditorNodeCollisionShape> node = std::dynamic_pointer_cast<EditorNodeCollisionShape>(_nodeAccess.getSelectedNode().lock())) {
             if (_movePointTool) {
-                _movePointTool->setBase(node->globalPosition);
+                _movePointTool->setBase(node->worldTransform.v3.xyz);
                 node->updateVisual(_api);
             }
         }

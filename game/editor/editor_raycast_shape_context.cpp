@@ -9,7 +9,7 @@ namespace {
 }
 namespace game {
     void EditorNodeRaycastShape::update(float dtSec) {
-        globalPosition = localPosition + (parent ? parent->globalPosition : math::vector3f(0, 0, 0));
+        updateWorldTransform();
         updateVisual();
     }
     void EditorNodeRaycastShape::setResourcePath(const API &api, const std::string &path) {
@@ -61,7 +61,7 @@ namespace game {
     }
     void EditorNodeRaycastShape::updateVisual() {
         for (auto &item : points) {
-            const math::vector3f pos = globalPosition + item.second.position;
+            const math::vector3f pos = worldTransform.v3.xyz + item.second.position;
             if (item.second.box) {
                 const math::bound3f bbox {
                     -0.5f, -0.5f, -0.5f,
@@ -118,7 +118,7 @@ namespace game {
     void EditorRaycastShapeContext::update(float dtSec) {
         if (std::shared_ptr<EditorNodeRaycastShape> node = std::dynamic_pointer_cast<EditorNodeRaycastShape>(_nodeAccess.getSelectedNode().lock())) {
             if (_movePointTool) {
-                _movePointTool->setBase(node->globalPosition);
+                _movePointTool->setBase(node->worldTransform.v3.xyz);
                 node->updateVisual();
             }
         }

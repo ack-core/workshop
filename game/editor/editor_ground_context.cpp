@@ -4,9 +4,9 @@
 
 namespace game {
     void EditorNodeGround::update(float dtSec) {
-        globalPosition = localPosition + (parent ? parent->globalPosition : math::vector3f(0, 0, 0));
+        updateWorldTransform();
         if (mesh) {
-            mesh->setPosition(globalPosition);
+            mesh->setTransform(worldTransform);
         }
     }
     void EditorNodeGround::setResourcePath(const API &api, const std::string &path) {

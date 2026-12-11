@@ -4,9 +4,9 @@
 
 namespace game {
     void EditorNodeVoxelMesh::update(float dtSec) {
-        globalPosition = localPosition + (parent ? parent->globalPosition : math::vector3f(0, 0, 0));
+        updateWorldTransform();
         if (mesh) {
-            mesh->setPosition(globalPosition - editOffset);
+            mesh->setTransform(worldTransform.translated(-1.0f * editOffset));
         }
     }
     void EditorNodeVoxelMesh::setResourcePath(const API &api, const std::string &path) {
@@ -143,7 +143,7 @@ namespace game {
                     _api.resources->getOrLoadVoxelMesh(meshNode->resourcePath.data(), [meshNode, this](const foundation::RenderDataPtr &data, const std::vector<std::uint32_t> &frameOffsets, const util::Description& desc) {
                         meshNode->mesh = _api.scene->addVoxelMesh(data, frameOffsets, desc);
                         meshNode->editOffset = {0, 0, 0};
-                        meshNode->mesh->setPosition(meshNode->globalPosition);
+                        meshNode->mesh->setTransform(meshNode->worldTransform);
                         _api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
                     });
                 }

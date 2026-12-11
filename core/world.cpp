@@ -448,7 +448,8 @@ namespace core {
                 if (g_nodeConstructors[*type]) {
                     _nameToNodeIndex.emplace(nodeDesc.first, _nodes.size());
                     _nodes.emplace_back(g_nodeConstructors[*type]());
-                    _nodes.back()->localTransform = math::transform3f::identity().translated(nodeDesc.second->getVector3f("position", {}));
+                    const std::vector<math::vector4f> rows = nodeDesc.second->getVector4fs("transform");
+                    _nodes.back()->localTransform = rows.size() == 4 ? math::transform3f(rows[0], rows[1], rows[2], rows[3]) : math::transform3f::identity();
                     if (const std::string *resourcePath = nodeDesc.second->getString("resourcePath")) {
                         _nodes.back()->resourcePath = *resourcePath;
                     }
