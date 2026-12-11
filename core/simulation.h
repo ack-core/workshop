@@ -12,10 +12,9 @@ namespace core {
     class SimulationInterface {
     public:
         enum class ShapeType {
-            CircleXZ = 1,           // dynamic circle, collides with circles, quads and obstacles
-            ObstaclePolygonXZ,      // static closed convex polygon, pushes circles and quads out
-            QuadXZ,                 // dynamic rectangle, collides with circles, quads and obstacles. Faces its movement direction
-            ConvexXZ,               // dynamic convex polygon, collides with circles, quads, convexes and obstacles
+            CircleXZ = 1,           // dynamic circle, collides with circles, convexes and obstacles
+            ObstaclePolygonXZ,      // static closed convex polygon, pushes circles and convexes out
+            ConvexXZ,               // dynamic convex polygon, collides with circles, convexes and obstacles
         };
 
     public:
@@ -35,7 +34,7 @@ namespace core {
             virtual auto getRadius() const -> float = 0;
             virtual auto getTransform() const -> const math::transform3f = 0;
 
-            // Teleport body and reset its velocity. Obstacles, quads and convexes take translation and Y-rotation only
+            // Teleport body and reset its velocity. Obstacles and convexes take translation and Y-rotation only
             //
             virtual void setTransform(const math::transform3f &trfm) = 0;
 
@@ -65,7 +64,6 @@ namespace core {
 
         struct StatInfo {
             std::size_t circlesXZCount = 0;
-            std::size_t quadsXZCount = 0;
             std::size_t convexesXZCount = 0;
             std::size_t obstaclesXZCount = 0;
             std::size_t constraintsCount = 0;
@@ -81,11 +79,6 @@ namespace core {
         //           mass   : number, default 0.0. Defines share of collision response between circles.
         //                    Mass < 1.0 means infinite mass: the circle is not pushed by finite-mass circles.
         //                    Two infinite-mass circles push each other equally
-        //         QuadXZ:
-        //           halfWidth  : number, default 1.0, half size along local X
-        //           halfLength : number, default 1.0, half size along local Z (forward direction)
-        //           mass       : number, default 0.0, same as for CircleXZ
-        //           Quad turns instantly to its movement direction. Collisions rotate it while it is slow or stopped
         //         ConvexXZ:
         //           points : vector3f, repeated, convex polygon vertices in local space (Y is ignored), +X is the base direction
         //           center : vector3f, default {0, 0, 0}, center of mass in local space. Transform position is the center of mass
