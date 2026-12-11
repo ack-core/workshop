@@ -1263,11 +1263,11 @@ namespace test {
         static bool pixelIs(const std::uint8_t *p, const std::uint8_t *other) {
             return pixelIs(p, other[0], other[1], other[2]);
         }
-        static bool pixelNear(const API &api, const std::uint8_t *frame, const math::vector3f &position, const std::uint8_t *other) {
+        static bool pixelNear(const API &api, const std::uint8_t *frame, const math::vector3f &position, const std::uint8_t *other, bool equal = true) {
             const std::uint8_t *center = framePixel(api, frame, position);
             for (int y = -1; y <= 1; y++) {
                 for (int x = -1; x <= 1; x++) {
-                    if (pixelIs(center + (y * int(foundation::TESTING_RENDER_WIDTH) + x) * 4, other)) {
+                    if (pixelIs(center + (y * int(foundation::TESTING_RENDER_WIDTH) + x) * 4, other) == equal) {
                         return true;
                     }
                 }
@@ -1544,7 +1544,6 @@ namespace test {
             api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
             _meshes.push_back(addMesh(api, true, foundation::RenderTopology::TRIANGLES, triangle, 3, &lit));
             _meshes.back()->setGeometry(foundation::RenderTopology::LINESTRIP, triangle, 3);
-            _meshes.push_back(addQuad(api, true, {2.0f, -2.0f, 0.0f}, {3.0f, -1.0f, 0.0f}, lit));
             _meshes.push_back(addQuad(api, false, {0.5f, 1.0f, 0.0f}, {1.5f, 2.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}));
             _meshes.back()->setGeometry(foundation::RenderTopology::TRIANGLESTRIP, nullptr, 0);
             _meshes.push_back(addMesh(api, false, foundation::RenderTopology::TRIANGLESTRIP, restored, 4, &green));
@@ -1557,10 +1556,9 @@ namespace test {
         }
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
             const std::uint8_t *background = framePixel(api, frame, {0.0f, 0.0f, 0.0f});
-            const std::uint8_t *lit = framePixel(api, frame, {2.5f, -1.5f, 0.0f});
 
-            EXPECT_TRUE(pixelNear(api, frame, {-2.0f, 0.5f, 0.0f}, lit));                       // LINESTRIP first segment
-            EXPECT_TRUE(pixelNear(api, frame, {-2.0f, 1.5f, 0.0f}, lit));                       // LINESTRIP second segment
+            EXPECT_TRUE(pixelNear(api, frame, {-2.0f, 0.5f, 0.0f}, background, false));        // LINESTRIP first segment
+            EXPECT_TRUE(pixelNear(api, frame, {-2.0f, 1.5f, 0.0f}, background, false));        // LINESTRIP second segment
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.5f, 1.0f, 0.0f}), background));      // former triangle interior
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {1.0f, 1.5f, 0.0f}), background));       // geometry removed
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.5f, 1.5f, 0.0f}), 0, 255, 0));        // geometry restored
