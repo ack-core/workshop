@@ -1,6 +1,5 @@
 root {
-    position : vector3f = 0.0000 0.0000 0.0000
     resourcePath : string = "meshes/1x1x1"
+    transform : vector4f[4] = 1.0000 0.0000 0.0000 0.0000  0.0000 1.0000 0.0000 0.0000  0.0000 0.0000 1.0000 0.0000  0.0000 0.0000 0.0000 1.0000
     type : integer = 10
 }
-
