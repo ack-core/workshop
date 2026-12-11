@@ -414,7 +414,7 @@ namespace test {
 
     private:
         static constexpr const char *TEXT = "HxAngpy-.";
-        static constexpr std::uint8_t FONT_SIZE = 32;
+        static constexpr std::uint8_t FONT_SIZE = 40;
 
         std::vector<resource::FontCharInfo> _chars;
     };
