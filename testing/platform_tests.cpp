@@ -640,6 +640,76 @@ namespace test {
     };
 }
 
+namespace test {
+    class platform_async_task_order_and_nesting_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<platform_async_task_order_and_nesting_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            for (int i = 0; i < TASKS_COUNT; i++) {
+                api.platform->executeAsync(std::make_unique<foundation::CommonAsyncTask<Context>>([i](Context &ctx) {
+                    volatile int sink = 0;
+                    for (int k = 0; k < (TASKS_COUNT - i) * 200000; k++) {
+                        sink = k;
+                    }
+                    ctx.value = i * 10;
+                },
+                [this, i, platform = api.platform](Context &ctx) {
+                    _order.push_back(ctx.value);
+                    _submittedBeforeMain = _submittedBeforeMain && _submitted > i;
+                    _progressInMain = _progressInMain && platform->isAsyncWorkInProgress();
+                    if (i == 0) {
+                        platform->executeAsync(std::make_unique<foundation::CommonAsyncTask<Context>>([](Context &ctx) {
+                            ctx.value = NESTED_VALUE;
+                        },
+                        [this, platform](Context &ctx) {
+                            _order.push_back(ctx.value);
+                            _progressInNested = platform->isAsyncWorkInProgress();
+                        }));
+                    }
+                }));
+                _submitted++;
+                if (i == TASKS_COUNT / 2) {
+                    api.platform->loadFile("platform_tests/file_5.txt", [this, platform = api.platform](ByteDataPtr &&, std::size_t size) {
+                        _loadedSize = size;
+                        _progressInLoad = platform->isAsyncWorkInProgress();
+                    });
+                }
+            }
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_submittedBeforeMain);
+            EXPECT_TRUE(_progressInMain);
+            EXPECT_TRUE(_progressInNested);
+            EXPECT_TRUE(_progressInLoad);
+            EXPECT_EQ(_loadedSize, 5);
+            EXPECT_FALSE(api.platform->isAsyncWorkInProgress());
+            EXPECT_EQ(_order.size(), TASKS_COUNT + 1);
+            for (int i = 0; i < TASKS_COUNT; i++) {
+                EXPECT_EQ(_order[i], i * 10);
+            }
+            EXPECT_EQ(_order[TASKS_COUNT], NESTED_VALUE);
+            return true;
+        }
+
+    private:
+        struct Context {
+            int value = -1;
+        };
+        static constexpr int TASKS_COUNT = 8;
+        static constexpr int NESTED_VALUE = 1000;
+        int _submitted = 0;
+        bool _submittedBeforeMain = true;
+        bool _progressInMain = true;
+        bool _progressInNested = false;
+        bool _progressInLoad = false;
+        std::size_t _loadedSize = 0;
+        std::vector<int> _order;
+    };
+}
+
 
 namespace test {
     void registerPlatformTests(TestRunner& runner) {
@@ -662,5 +732,6 @@ namespace test {
         REGISTER_STEP_TEST(platform_file_binary_nested_save_test);
         REGISTER_STEP_TEST(platform_execute_async_test);
         REGISTER_STEP_TEST(platform_async_work_in_progress_test);
+        REGISTER_STEP_TEST(platform_async_task_order_and_nesting_test);
     }
 }
