@@ -23,7 +23,9 @@ namespace game {
         core::SceneInterface::ParticlesPtr particles;
         math::vector3f endShapeOffset = {0, 10, 0};
         float currentTime = 0.0f;
-        
+        float timeOffset = 0.0f;
+        bool paused = false;
+
         EditorNodeParticles(std::size_t typeIndex) : EditorNode(typeIndex) {}
         ~EditorNodeParticles() override {}
         
@@ -67,6 +69,8 @@ namespace game {
         bool _stopEditing(const std::string &data);
         bool _reload(const std::string &data);
         bool _save(const std::string &data);
+        bool _timeOffsetSet(const std::string &data);
+        bool _restart(const std::string &data);
         bool _emissionSet(const std::string &data);
         bool _visualSet(const std::string &data);
         bool _graphSet(const std::string &data, const std::string &name);
