@@ -909,6 +909,9 @@
                 utility.setElementValue("inspect_ptc_time_offset", 0);
 
                 let setGraphValue = (graph, data) => {
+                    if (data == null) {
+                        return;
+                    }
                     const numbers = data.trim().split(" ").map(Number);
                     const points = [];
                     for (let i = 0; i < numbers.length; i += 3) {
