@@ -448,6 +448,92 @@ namespace test {
         return true;
     }
 
+    bool stage_scaled_interactor_hit_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        const float u = 1.0f / api.platform->getScreenScale();
+        std::string calls;
+        math::vector2f point = {0.0f, 0.0f};
+
+        ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = math::vector2f(100.0f, 100.0f) * u, .texture = "stage_tests/stage_texture"});
+        image->setSize(math::vector2f(40.0f, 20.0f) * u);
+        image->setScale(2.0f);
+        image->setActionHandler([&](ui::Action action, float x, float y) {
+            calls += action == ui::Action::PRESS ? "P" : action == ui::Action::MOVE ? "M" : "R";
+            point = {x, y};
+        });
+        api.stage->updateAndDraw(0.0f);
+
+        const auto tap = [&](float x, float y) {
+            calls.clear();
+            stage_send_pointer(api, EventType::START, x * u, y * u);
+            stage_send_pointer(api, EventType::FINISH, x * u, y * u);
+            return calls;
+        };
+
+        const math::vector2f press = stage_send_pointer(api, EventType::START, 150.0f * u, 125.0f * u);
+        EXPECT_EQ(calls, "P");                  // scaled up rect, outside unscaled
+        EXPECT_EQ_F(point.x, press.x);          // x in screen points
+        EXPECT_EQ_F(point.y, press.y);          // y in screen points
+        stage_send_pointer(api, EventType::MOVE, 10.0f * u, 10.0f * u);
+        stage_send_pointer(api, EventType::FINISH, 10.0f * u, 10.0f * u);
+        EXPECT_EQ(calls, "PMR");                // move/release outside reach pressed element
+
+        image->setScale(0.5f);
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ(tap(105.0f, 102.0f), "");     // unscaled rect only
+        EXPECT_EQ(tap(120.0f, 110.0f), "PR");   // scaled down rect
+        return true;
+    }
+
+    bool stage_scaled_interactor_active_area_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        const float u = 1.0f / api.platform->getScreenScale();
+        std::string presses;
+
+        const auto setup = [&](const ui::InteractorPtr &element, const char *name) {
+            element->setScale(2.0f);
+            element->setActionHandler([&presses, name](ui::Action action, float x, float y) {
+                if (action == ui::Action::PRESS) {
+                    presses += name;
+                }
+            });
+        };
+        const auto addImage = [&](float y, float offset, float radius, const char *name) {
+            ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = math::vector2f(100.0f, y) * u, .texture = "stage_tests/stage_texture", .activeAreaOffset = offset * u, .activeAreaRadius = radius * u});
+            image->setSize(math::vector2f(40.0f, 20.0f) * u);
+            setup(image, name);
+            return image;
+        };
+        ui::ImagePtr radius = addImage(100.0f, 0.0f, 4.0f, "R");
+        ui::ImagePtr offset = addImage(200.0f, 5.0f, 0.0f, "O");
+        ui::Img9SlicePtr slice = api.stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = math::vector2f(300.0f, 100.0f) * u, .size = math::vector2f(40.0f, 20.0f) * u, .texture = "stage_tests/stage_texture"});
+        slice->setRotation(90.0f);
+        setup(slice, "S");
+        api.stage->updateAndDraw(0.0f);
+
+        const auto tap = [&](float x, float y) {
+            presses.clear();
+            stage_send_pointer(api, EventType::START, x * u, y * u);
+            stage_send_pointer(api, EventType::FINISH, x * u, y * u);
+            return presses;
+        };
+
+        EXPECT_EQ(tap(166.0f, 110.0f), "R");    // scaled radius covers 8 points
+        EXPECT_EQ(tap(170.0f, 110.0f), "");     // beyond scaled radius
+        EXPECT_EQ(tap(92.0f, 210.0f), "O");     // left edge inside scaled offset
+        EXPECT_EQ(tap(88.0f, 210.0f), "");      // left edge within 10 points of scaled offset
+        EXPECT_EQ(tap(120.0f, 202.0f), "O");    // top edge inside scaled offset
+        EXPECT_EQ(tap(120.0f, 198.0f), "");     // top edge within 10 points of scaled offset
+        EXPECT_EQ(tap(320.0f, 145.0f), "S");    // rotated and scaled rect
+        EXPECT_EQ(tap(338.0f, 75.0f), "S");     // rotated and scaled rect corner
+        EXPECT_EQ(tap(350.0f, 110.0f), "");     // scaled unrotated rect only
+        EXPECT_EQ(tap(320.0f, 155.0f), "");     // beyond rotated and scaled rect
+        return true;
+    }
+
     bool stage_joystick_extension_test(const API &api) {
         api.platform->setSuppressOutput(true, false);
         using EventType = foundation::PlatformPointerEventArgs::EventType;
@@ -1554,6 +1640,8 @@ namespace test {
 #endif
         REGISTER_UNIT_TEST(stage_crop_interaction_test);
         REGISTER_UNIT_TEST(stage_rotated_interactor_hit_test);
+        REGISTER_UNIT_TEST(stage_scaled_interactor_hit_test);
+        REGISTER_UNIT_TEST(stage_scaled_interactor_active_area_test);
         REGISTER_UNIT_TEST(stage_joystick_extension_test);
         REGISTER_STEP_TEST(stage_pivot_screen_world_position_test);
         REGISTER_STEP_TEST(stage_img_button_extension_test);
