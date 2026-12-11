@@ -28,7 +28,7 @@ namespace ui {
         ElementImpl(const StageFacility &facility, const std::shared_ptr<Element> &parent);
         ~ElementImpl() override;
         
-        void setAnchor(const std::shared_ptr<Element> &target, Anchor anchor, float hOffset, float vOffset);
+        void setAnchor(const std::shared_ptr<Element> &target, HorizontalAnchor h, VerticalAnchor v, float hOffset, float vOffset);
         void attachElement(const std::shared_ptr<ElementImpl> &element);
         
         const math::vector2f &getPosition() const override;
@@ -50,7 +50,8 @@ namespace ui {
 
     private:
         std::weak_ptr<ElementImpl> _anchorTarget;
-        Anchor _anchor;
+        HorizontalAnchor _hAnchor;
+        VerticalAnchor _vAnchor;
     };
     
     class InteractorImpl : public ElementImpl, public virtual StageInterface::Interactor {
