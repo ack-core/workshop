@@ -150,6 +150,58 @@ namespace test {
         return true;
     }
 
+    bool simulationCircleImpulseFadeRate(const API &api) {
+        core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr moving = addTestCircle(api, {0, 0, 10}, {1, 0, 0});
+        pushed->addImpulse({2, 0, 0}, 1.0f);
+        moving->addImpulse({2, 0, 0}, 1.0f);
+
+        const float pushedSteps[] = {1.0f, 0.1f, 0.01f};
+        const float movingSteps[] = {1.5f, 0.6f, 0.51f};
+        for (int i = 0; i < 3; i++) {
+            const float pushedX = pushed->getTransform().v3.x;
+            const float movingX = moving->getTransform().v3.x;
+            api.simulation->update(0.5f);
+            EXPECT_EQ_F(pushed->getTransform().v3.x - pushedX, pushedSteps[i]);
+            EXPECT_EQ_F(moving->getTransform().v3.x - movingX, movingSteps[i]);
+            EXPECT_EQ_F(pushed->getVelocity().x, 0.0f);
+            EXPECT_EQ_F(moving->getVelocity().x, 1.0f);
+        }
+        return true;
+    }
+
+    bool simulationCircleImpulseAccumulation(const API &api) {
+        core::SimulationInterface::BodyPtr summed = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr instant = addTestCircle(api, {0, 0, 10}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr disabled = addTestCircle(api, {0, 0, 20}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr fixed = addTestCircle(api, {0, 0, 30}, {0, 0, 0});
+        summed->addImpulse({1, 0, 0}, 1.0f);
+        summed->addImpulse({0, 0, 1}, 0.5f);
+        instant->addImpulse({1, 0, 0}, 0.0f);
+        disabled->addImpulse({1, 0, 0}, 1.0f);
+        disabled->setEnabled(false);
+        fixed->addImpulse({1, 0, 0}, 1.0f);
+        fixed->setMovable(false);
+
+        api.simulation->update(0.25f);
+        EXPECT_EQ_F(summed->getTransform().v3.x, 0.25f);
+        EXPECT_EQ_F(summed->getTransform().v3.z, 0.25f);
+        EXPECT_EQ_F(instant->getTransform().v3.x, 0.25f);
+
+        api.simulation->update(0.25f);
+        EXPECT_EQ_F(summed->getTransform().v3.x, 0.275f);
+        EXPECT_EQ_F(summed->getTransform().v3.z, 0.275f);
+        EXPECT_EQ_F(instant->getTransform().v3.x, 0.25f);
+        EXPECT_EQ_F(disabled->getTransform().v3.x, 0.0f);
+        EXPECT_EQ_F(fixed->getTransform().v3.x, 0.0f);
+
+        disabled->setEnabled(true);
+        api.simulation->update(0.25f);
+        EXPECT_EQ_F(disabled->getTransform().v3.x, 0.25f);
+        EXPECT_EQ_F(fixed->getTransform().v3.x, 0.0f);
+        return true;
+    }
+
     bool simulationCircleGravity(const API &api) {
         core::SimulationInterface::BodyPtr falling = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr disabled = addTestCircle(api, {5, 0, 0}, {0, 0, 0});
@@ -1137,6 +1189,8 @@ namespace test {
         REGISTER_UNIT_TEST(simulationCircleObstacleStopAndSlide);
         REGISTER_UNIT_TEST(simulationCircleObstacleInactiveBodies);
         REGISTER_UNIT_TEST(simulationCircleImpulseFades);
+        REGISTER_UNIT_TEST(simulationCircleImpulseFadeRate);
+        REGISTER_UNIT_TEST(simulationCircleImpulseAccumulation);
         REGISTER_UNIT_TEST(simulationCircleGravity);
         REGISTER_UNIT_TEST(simulationCircleGravityParabola);
         REGISTER_UNIT_TEST(simulationCircleDamping);
