@@ -775,12 +775,16 @@
                         <input type="number" id="inspect_ptc_count" style="width: 60px" step="1" min="1" max="1000" value="10" onchange="uiBindings.particlesEmission(this)">
                     </div>
                     <div class="editor_inspect_row">
-                        <button id="button_ptc_restart" class="editor_top_button" title="Restart">&#x25B6;</button>
+                        <button id="button_ptc_restart" class="editor_top_button" title="Restart" onclick="uiEditor.sendMsg('editor.particles.restart', '')">&#x25B6;</button>
                         <label>Looped:</label>
                         <input type="checkbox" id="inspect_ptc_looped" onchange="uiBindings.particlesEmission(this)">
                         <label>Seed:</label>
                         <input type="number" id="inspect_ptc_rnd_seed" style="width: 70px" step="1" min="0" max="99999999" value="100" onchange="uiBindings.particlesEmission(this)">
                         <button id="button_ptc_reroll" class="editor_top_button" title="Reroll">&#x1F3B2;</button>
+                    </div>
+                    <div class="editor_inspect_row">
+                        <label>Time offset:</label>
+                        <input type="range" id="inspect_ptc_time_offset" step="0.01" min="0" max="1" value="0" oninput="uiEditor.sendMsg('editor.particles.timeOffset', this.value)">
                     </div>`
             });
             utility.addInspectSection({
@@ -902,6 +906,7 @@
                 utility.setElementValue("inspect_ptc_shape_distr", desc.shapeDistributionType);
                 utility.setElementValue("inspect_ptc_orientation", desc.particleOrientation);
                 utility.setElementValue("inspect_ptc_texture", desc.texture);
+                utility.setElementValue("inspect_ptc_time_offset", 0);
 
                 let setGraphValue = (graph, data) => {
                     const numbers = data.trim().split(" ").map(Number);

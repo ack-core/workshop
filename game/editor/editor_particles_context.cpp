@@ -40,6 +40,10 @@ namespace game {
                 lineSet->setLine(11, math::vector3f(bbmin.x, bbmin.y, bbmax.z), math::vector3f(bbmin.x, bbmax.y, bbmax.z), {0.7f, 0.7f, 0.0f, alpha});
             }
         }
+        auto getOffsetTime(const EditorNodeParticles &node) -> float {
+            const util::Description &desc = node.currentDesc.value();
+            return node.timeOffset * float(desc.getInteger("emissionTimeMs", 0) + desc.getInteger("particleLifeTimeMs", 0)) / 1000.0f;
+        }
     }
 
     void EditorNodeParticles::update(float dtSec) {
@@ -47,7 +51,7 @@ namespace game {
         if (particles) {
             particles->setTransform(math::transform3f::identity().translated(globalPosition));
             particles->setTimings(currentTime, 0.0f, {});
-            currentTime += dtSec;
+            currentTime += paused ? 0.0f : dtSec;
         }
     }
     void EditorNodeParticles::setResourcePath(const API &api, const std::string &path) {
@@ -93,7 +97,9 @@ namespace game {
         _handlers["editor.startEditing"] = &EditorParticlesContext::_startEditing;
         _handlers["editor.stopEditing"] = &EditorParticlesContext::_stopEditing;
         _handlers["editor.reloadResources"] = &EditorParticlesContext::_reload;
-        _handlers["editor.particles.emission"] = &EditorParticlesContext::_emissionSet;
+        _handlers["editor.particles.timeOffset"] = &EditorParticlesContext::_timeOffsetSet;
+        _handlers["editor.particles.restart"] = &EditorParticlesContext::_restart;
+        _handlers["editor.particles.emission"] =&EditorParticlesContext::_emissionSet;
         _handlers["editor.particles.visual"] = &EditorParticlesContext::_visualSet;
         _handlers["editor.particles.emissionGraph"] = &EditorParticlesContext::_emissionGraphSet;
         _handlers["editor.particles.widthGraph"] = &EditorParticlesContext::_widthGraphSet;
@@ -198,6 +204,7 @@ namespace game {
         if (std::shared_ptr<EditorNodeParticles> node = std::dynamic_pointer_cast<EditorNodeParticles>(_nodeAccess.getSelectedNode().lock())) {
             if (node->originDesc.has_value()) {
                 node->currentDesc = node->originDesc;
+                node->timeOffset = 0.0f;
                 node->endShapeOffset = node->currentDesc->getVector3f("endShapeOffset", {});
                 
                 _endShapeTool = std::make_unique<MovingTool>(_api, _cameraAccess, node->endShapeOffset, 0.4f);
@@ -225,6 +232,7 @@ namespace game {
     
     bool EditorParticlesContext::_stopEditing(const std::string &data) {
         if (std::shared_ptr<EditorNodeParticles> node = std::dynamic_pointer_cast<EditorNodeParticles>(_nodeAccess.getSelectedNode().lock())) {
+            node->paused = false;
             if (node->currentDesc) {
                 node->currentDesc.reset();
                 
@@ -286,7 +294,28 @@ namespace game {
 
             _clearEditingTools();
             node->currentDesc.reset();
+            node->paused = false;
 
+            return true;
+        }
+        return false;
+    }
+
+    bool EditorParticlesContext::_timeOffsetSet(const std::string &data) {
+        if (std::shared_ptr<EditorNodeParticles> node = std::dynamic_pointer_cast<EditorNodeParticles>(_nodeAccess.getSelectedNode().lock())) {
+            util::strstream input(data.c_str(), data.length());
+            if (input >> node->timeOffset) {
+                node->currentTime = getOffsetTime(*node);
+                node->paused = true;
+            }
+            return true;
+        }
+        return false;
+    }
+    bool EditorParticlesContext::_restart(const std::string &data) {
+        if (std::shared_ptr<EditorNodeParticles> node = std::dynamic_pointer_cast<EditorNodeParticles>(_nodeAccess.getSelectedNode().lock())) {
+            node->currentTime = getOffsetTime(*node);
+            node->paused = false;
             return true;
         }
         return false;
