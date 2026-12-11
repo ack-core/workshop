@@ -50,7 +50,7 @@ namespace ui {
             _facility.statistics.totalElementsCount--;
         }
         
-        void setAnchor(const std::shared_ptr<Element> &target, HorizontalAnchor h, VerticalAnchor v, float hOffset, float vOffset) {
+        void setAnchor(const std::shared_ptr<Element> &target, Anchor anchor, float hOffset, float vOffset) {
             if (target) {
                 std::shared_ptr<ElementImpl> targetImpl = std::dynamic_pointer_cast<ElementImpl>(target);
                 if (targetImpl->_parent.lock() == _parent.lock()) {
@@ -67,8 +67,7 @@ namespace ui {
             }
             
             _anchorOffsets = math::vector2f(hOffset, vOffset);
-            _hAnchor = h;
-            _vAnchor = v;
+            _anchor = anchor;
         }
         void attachElement(const std::shared_ptr<ElementImpl> &element) {
             _attachedElements.emplace_back(element);
@@ -119,35 +118,38 @@ namespace ui {
                 }
             }
             
-            if (_hAnchor == HorizontalAnchor::LEFTSIDE) {
+            const int h = int(_anchor) % 5;
+            const int v = int(_anchor) / 5;
+
+            if (h == 0) {
                 _globalPosition.x = lt.x - _anchorOffsets.x - _size.x;
             }
-            else if (_hAnchor == HorizontalAnchor::LEFT) {
+            else if (h == 1) {
                 _globalPosition.x = lt.x + _anchorOffsets.x;
             }
-            else if (_hAnchor == HorizontalAnchor::CENTER) {
+            else if (h == 2) {
                 _globalPosition.x = lt.x + std::floor(0.5f * (rb.x - lt.x - _size.x)) + _anchorOffsets.x;
             }
-            else if (_hAnchor == HorizontalAnchor::RIGHT) {
+            else if (h == 3) {
                 _globalPosition.x = rb.x - _size.x - _anchorOffsets.x;
             }
-            else if (_hAnchor == HorizontalAnchor::RIGHTSIDE) {
+            else {
                 _globalPosition.x = rb.x + _anchorOffsets.x;
             }
-            
-            if (_vAnchor == VerticalAnchor::TOPSIDE) {
+
+            if (v == 0) {
                 _globalPosition.y = lt.y - _anchorOffsets.y - _size.y;
             }
-            else if (_vAnchor == VerticalAnchor::TOP) {
+            else if (v == 1) {
                 _globalPosition.y = lt.y + _anchorOffsets.y;
             }
-            else if (_vAnchor == VerticalAnchor::MIDDLE) {
+            else if (v == 2) {
                 _globalPosition.y = lt.y + std::floor(0.5f * (rb.y - lt.y - _size.y)) + _anchorOffsets.y;
             }
-            else if (_vAnchor == VerticalAnchor::BOTTOM) {
+            else if (v == 3) {
                 _globalPosition.y = rb.y - _size.y - _anchorOffsets.y;
             }
-            else if (_vAnchor == VerticalAnchor::BOTTOMSIDE) {
+            else {
                 _globalPosition.y = rb.y + _anchorOffsets.y;
             }
 
@@ -217,8 +219,7 @@ namespace ui {
 
     private:
         std::weak_ptr<ElementImpl> _anchorTarget;
-        HorizontalAnchor _hAnchor = HorizontalAnchor::LEFT;
-        VerticalAnchor _vAnchor = VerticalAnchor::TOP;
+        Anchor _anchor = Anchor::TOP_LEFT;
     };
 }
 
@@ -1068,7 +1069,7 @@ namespace ui {
     
     std::shared_ptr<StageInterface::Pivot> StageInterfaceImpl::addPivot(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, PivotParams &&params) {
         std::shared_ptr<PivotImpl> result = std::make_shared<PivotImpl>(*this, parent);
-        result->setAnchor(params.anchorTarget, params.anchorH, params.anchorV, params.anchorOffset.x, params.anchorOffset.y);
+        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
         
         if (parent == nullptr) {
             _topLevelElements.emplace_back(result);
@@ -1085,7 +1086,7 @@ namespace ui {
 
     std::shared_ptr<StageInterface::Crop> StageInterfaceImpl::addCrop(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, CropParams &&params) {
         std::shared_ptr<CropImpl> result = std::make_shared<CropImpl>(*this, parent, params.size);
-        result->setAnchor(params.anchorTarget, params.anchorH, params.anchorV, params.anchorOffset.x, params.anchorOffset.y);
+        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
 
         if (parent == nullptr) {
             _topLevelElements.emplace_back(result);
@@ -1105,7 +1106,7 @@ namespace ui {
         
         if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
             result = std::make_shared<ImageImpl>(*this, parent, math::vector2f(float(info->width), float(info->height)));
-            result->setAnchor(params.anchorTarget, params.anchorH, params.anchorV, params.anchorOffset.x, params.anchorOffset.y);
+            result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
             result->setActiveArea(params.activeAreaOffset, params.activeAreaRadius);
             result->setTexture(params.texture);
             
@@ -1132,7 +1133,7 @@ namespace ui {
         if (const foundation::RenderShaderPtr &shader = _rendering->createShader(params.shaderSource, params.layout)) {
             if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
                 result = std::make_shared<ImgCustomImpl>(*this, parent, math::vector2f(float(info->width), float(info->height)), shader);
-                result->setAnchor(params.anchorTarget, params.anchorH, params.anchorV, params.anchorOffset.x, params.anchorOffset.y);
+                result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
                 result->setTexture(params.texture);
                 
                 if (parent == nullptr) {
@@ -1159,7 +1160,7 @@ namespace ui {
         
         if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
             result = std::make_shared<Img9SliceImpl>(*this, parent, params.size, params.fill);
-            result->setAnchor(params.anchorTarget, params.anchorH, params.anchorV, params.anchorOffset.x, params.anchorOffset.y);
+            result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
             result->setActiveArea(params.activeAreaOffset, params.activeAreaRadius);
             result->setTexture(params.texture, params.sliceArgs);
             
@@ -1182,7 +1183,7 @@ namespace ui {
 
     std::shared_ptr<StageInterface::TextLine> StageInterfaceImpl::addTextLine(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) {
         std::shared_ptr<TextLineImpl> result = std::make_shared<TextLineImpl>(*this, parent);
-        result->setAnchor(params.anchorTarget, params.anchorH, params.anchorV, params.anchorOffset.x, params.anchorOffset.y);
+        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
         result->setFontParameters(params.fontColor, params.fontSize, params.shadowOffset, params.shadowColor, params.shadowBlur);
 
         if (parent == nullptr) {
@@ -1200,7 +1201,7 @@ namespace ui {
     
     std::shared_ptr<StageInterface::TextBlock> StageInterfaceImpl::addTextBlock(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) {
         std::shared_ptr<TextBlockImpl> result = std::make_shared<TextBlockImpl>(*this, parent);
-        result->setAnchor(params.anchorTarget, params.anchorH, params.anchorV, params.anchorOffset.x, params.anchorOffset.y);
+        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
         result->setFontParameters(params.fontColor, params.fontSize, params.shadowOffset, params.shadowColor, params.shadowBlur);
         result->setRectParameters(params.size, params.textAlign);
 

@@ -11,8 +11,7 @@ namespace ui {
     namespace extensions {
         struct JoystickParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
-            const HorizontalAnchor anchorH = HorizontalAnchor::LEFT;
-            const VerticalAnchor anchorV = VerticalAnchor::TOP;
+            const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector2f anchorOffset = math::vector2f(0, 0);
             const char *textureBackground = "";
             const char *textureThumb = "";
@@ -27,20 +26,17 @@ namespace ui {
                 if (const resource::TextureInfo *info = res->getTextureInfo(params.textureBackground)) {
                     bg = stage.addImage(name, parent, StageInterface::ImageParams {
                         .anchorTarget = params.anchorTarget,
-                        .anchorH = params.anchorH,
-                        .anchorV = params.anchorV,
+                        .anchor = params.anchor,
                         .anchorOffset = params.anchorOffset,
                         .texture = params.textureBackground,
                         .activeAreaOffset = 0.5f * info->width,
                         .activeAreaRadius = 0.75f * info->width
                     });
                     auto pivot = stage.addPivot(std::nullopt, bg, StageInterface::PivotParams {
-                        .anchorH = HorizontalAnchor::CENTER,
-                        .anchorV = VerticalAnchor::MIDDLE,
+                        .anchor = Anchor::MIDDLE_CENTER,
                     });
                     auto thumb = stage.addImage(std::nullopt, pivot, StageInterface::ImageParams {
-                        .anchorH = HorizontalAnchor::CENTER,
-                        .anchorV = VerticalAnchor::MIDDLE,
+                        .anchor = Anchor::MIDDLE_CENTER,
                         .texture = params.textureThumb,
                     });
                     
@@ -82,8 +78,7 @@ namespace ui {
         
         struct ImgButtonParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
-            const HorizontalAnchor anchorH = HorizontalAnchor::LEFT;
-            const VerticalAnchor anchorV = VerticalAnchor::TOP;
+            const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector2f anchorOffset = math::vector2f(0, 0);
             const math::vector2f size = math::vector2f(100.0f, 100.0f);
             const char *textureBase = "";
@@ -97,8 +92,7 @@ namespace ui {
             static auto make(StageInterface &stage, const std::optional<std::string> &name, const std::shared_ptr<StageInterface::Element> &parent, ImgButtonParams &&params) -> InteractorPtr {
                 const resource::ResourceProviderPtr res = stage.getResourceProvider();
                 std::shared_ptr<StageInterface::Image> base = stage.addImage(name, parent, ui::StageInterface::ImageParams {
-                    .anchorH = params.anchorH,
-                    .anchorV = params.anchorV,
+                    .anchor = params.anchor,
                     .anchorOffset = params.anchorOffset,
                     .texture = params.textureBase,
                 });
@@ -162,8 +156,7 @@ namespace ui {
 
         struct Button9SliceParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
-            const HorizontalAnchor anchorH = HorizontalAnchor::LEFT;
-            const VerticalAnchor anchorV = VerticalAnchor::TOP;
+            const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector2f anchorOffset = math::vector2f(0, 0);
             const math::vector2f size = math::vector2f(100.0f, 100.0f);
             const char *textureBase = "";
@@ -177,8 +170,7 @@ namespace ui {
             static auto make(StageInterface &stage, const std::optional<std::string> &name, const std::shared_ptr<StageInterface::Element> &parent, Button9SliceParams &&params) -> InteractorPtr {
                 const resource::ResourceProviderPtr res = stage.getResourceProvider();
                 std::shared_ptr<StageInterface::Img9Slice> base = stage.addImg9Slice(name, parent, ui::StageInterface::Img9SliceParams {
-                    .anchorH = params.anchorH,
-                    .anchorV = params.anchorV,
+                    .anchor = params.anchor,
                     .anchorOffset = params.anchorOffset,
                     .size = params.size,
                     .texture = params.textureBase,
@@ -253,8 +245,7 @@ namespace ui {
         };
         struct ImgSectorParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
-            const HorizontalAnchor anchorH = HorizontalAnchor::LEFT;
-            const VerticalAnchor anchorV = VerticalAnchor::TOP;
+            const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector2f anchorOffset = math::vector2f(0, 0);
             const char *texture = "";
 
@@ -281,8 +272,7 @@ namespace ui {
                 };
                 if (const resource::TextureInfo *info = res->getTextureInfo(params.texture)) {
                     std::shared_ptr<StageInterface::ImgCustom> img = stage.addImgCustom(std::nullopt, parent, ui::StageInterface::ImgCustomParams {
-                        .anchorH = params.anchorH,
-                        .anchorV = params.anchorV,
+                        .anchor = params.anchor,
                         .anchorOffset = params.anchorOffset,
                         .texture = params.texture,
                         .layout = layout,
