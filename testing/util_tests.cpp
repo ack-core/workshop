@@ -1294,6 +1294,30 @@ namespace test {
         return true;
     }
 
+    bool util_space_map_objects_in_radius_test(const API &api) {
+        core::SpaceMapXZ map (1.0f);
+        std::vector<core::SpaceMapXZ::ObjectId> found = {core::SpaceMapXZ::INVALID_ID};
+
+        map.getObjectsInRadius({0.0f, 0.0f, 0.0f}, 1.0f, found);
+        EXPECT_TRUE(found.empty());
+
+        const auto inside = map.addObject({0.25f, 0.0f, 0.0f}, 0.25f);
+        const auto touching = map.addObject({1.5f, 0.0f, 0.0f}, 0.5f);
+        const auto bigTouching = map.addObject({0.0f, 0.0f, 9.0f}, 8.0f);
+        const auto nearBorder = map.addObject({-0.75f, 0.0f, -0.75f}, 0.2f);
+        map.addObject({0.0f, 0.0f, -2.25f}, 0.25f);
+        map.addObject({1.0f, 0.0f, 1.0f}, 0.2f);
+        map.addObject({0.0f, 0.0f, 10.0f}, 8.5f);
+
+        for (const float y : {0.0f, 5.0f}) {
+            map.getObjectsInRadius({0.0f, y, 0.0f}, 1.0f, found);
+            std::sort(found.begin(), found.end());
+            EXPECT_TRUE(found == std::vector<core::SpaceMapXZ::ObjectId>({inside, touching, bigTouching, nearBorder}));
+        }
+
+        return true;
+    }
+
     bool util_space_map_cell_bookkeeping_test(const API &api) {
         core::SpaceMapXZ map (1.0f);
         std::vector<core::SpaceMapXZ::ObjectId> inCell, around;
@@ -1687,6 +1711,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_levels_test);
         REGISTER_UNIT_TEST(util_space_map_move_remove_test);
         REGISTER_UNIT_TEST(util_space_map_neighbor_cells_test);
+        REGISTER_UNIT_TEST(util_space_map_objects_in_radius_test);
         REGISTER_UNIT_TEST(util_space_map_cell_bookkeeping_test);
         REGISTER_UNIT_TEST(util_space_map_id_reuse_test);
         REGISTER_UNIT_TEST(util_space_map_huge_radius_test);
