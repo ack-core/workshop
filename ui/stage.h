@@ -139,8 +139,7 @@ namespace ui {
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *texture = "";
-            const float activeAreaOffset = 0.0f;    // padding of touchable rect inside element bounds
-            const float activeAreaRadius = 0.0f;    // extra touchable distance around touchable rect
+            const math::vector2f activeAreaOffsetAndRadius = math::vector2f(0.0f);    // x: padding of touchable rect inside element bounds, y: extra touchable distance around touchable rect
         };
         struct ImgCustomParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
@@ -156,8 +155,7 @@ namespace ui {
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *texture = "";
             const math::vector3f sliceArgs = math::vector3f(0, 0, 0);
-            const float activeAreaOffset = 0.0f;
-            const float activeAreaRadius = 0.0f;
+            const math::vector2f activeAreaOffsetAndRadius = math::vector2f(0.0f);
             const FillType fill = FillType::STRETCH; // how center part is drawn
         };
         struct TextLineParams {

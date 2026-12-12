@@ -29,8 +29,7 @@ namespace ui {
                         .anchor = params.anchor,
                         .offsetAndSize = params.offsetAndSize,
                         .texture = params.textureBackground,
-                        .activeAreaOffset = 0.5f * info->width,
-                        .activeAreaRadius = 0.75f * info->width
+                        .activeAreaOffsetAndRadius = math::vector2f(0.5f, 0.75f) * float(info->width)
                     });
                     auto pivot = stage.addPivot(std::nullopt, bg, StageInterface::PivotParams {
                         .anchor = Anchor::MIDDLE_CENTER,
@@ -84,8 +83,7 @@ namespace ui {
             const char *textureOver = "";
             const char *texturePress = "";
             const char *textureDisabled = "";
-            const float activeAreaOffset = 0.0f;
-            const float activeAreaRadius = 0.0f;
+            const math::vector2f activeAreaOffsetAndRadius = math::vector2f(0.0f);
             util::callback<void()> onPress;
             
             static auto make(StageInterface &stage, const std::optional<std::string> &name, const std::shared_ptr<StageInterface::Element> &parent, ImgButtonParams &&params) -> InteractorPtr {
@@ -161,8 +159,7 @@ namespace ui {
             const char *textureOver = "";
             const char *texturePress = "";
             const math::vector3f sliceArgs = 0.0f;
-            const float activeAreaOffset = 0.0f;
-            const float activeAreaRadius = 0.0f;
+            const math::vector2f activeAreaOffsetAndRadius = math::vector2f(0.0f);
             util::callback<void()> onPress;
             
             static auto make(StageInterface &stage, const std::optional<std::string> &name, const std::shared_ptr<StageInterface::Element> &parent, Button9SliceParams &&params) -> InteractorPtr {

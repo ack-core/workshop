@@ -248,7 +248,7 @@ namespace test {
         std::string calls;
 
         ui::Img9SlicePtr slice = api.stage->addImg9Slice(std::nullopt, nullptr, {
-            .offsetAndSize = math::vector4f(math::vector2f{10.0f * u, 20.0f * u}, math::vector2f{40.0f * u, 20.0f * u}), .texture = "stage_tests/stage_texture", .activeAreaOffset = 5.0f * u, .activeAreaRadius = 3.0f * u
+            .offsetAndSize = math::vector4f(math::vector2f{10.0f * u, 20.0f * u}, math::vector2f{40.0f * u, 20.0f * u}), .texture = "stage_tests/stage_texture", .activeAreaOffsetAndRadius = math::vector2f(5.0f * u, 3.0f * u)
         });
         slice->setActionHandler([&](ui::Action action, float x, float y) {
             calls += action == ui::Action::PRESS ? "P" : "R";
@@ -403,7 +403,7 @@ namespace test {
         math::vector2f point = {0.0f, 0.0f};
 
         const auto addImage = [&](const ui::ElementPtr &parent, const math::vector2f &offset, const math::vector2f &size, float radius, const char *name) {
-            ui::ImagePtr image = api.stage->addImage(std::nullopt, parent, {.offsetAndSize = math::vector4f(offset * u, 0.0f, 0.0f), .texture = "stage_tests/stage_texture", .activeAreaRadius = radius * u});
+            ui::ImagePtr image = api.stage->addImage(std::nullopt, parent, {.offsetAndSize = math::vector4f(offset * u, 0.0f, 0.0f), .texture = "stage_tests/stage_texture", .activeAreaOffsetAndRadius = math::vector2f(0.0f, radius * u)});
             image->setSize(size * u);
             image->setRotation(90.0f);
             image->setActionHandler([&presses, &point, name](ui::Action action, float x, float y) {
@@ -500,7 +500,7 @@ namespace test {
             });
         };
         const auto addImage = [&](float y, float offset, float radius, const char *name) {
-            ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.offsetAndSize = math::vector4f(math::vector2f(100.0f, y) * u, 0.0f, 0.0f), .texture = "stage_tests/stage_texture", .activeAreaOffset = offset * u, .activeAreaRadius = radius * u});
+            ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.offsetAndSize = math::vector4f(math::vector2f(100.0f, y) * u, 0.0f, 0.0f), .texture = "stage_tests/stage_texture", .activeAreaOffsetAndRadius = math::vector2f(offset * u, radius * u)});
             image->setSize(math::vector2f(40.0f, 20.0f) * u);
             setup(image, name);
             return image;

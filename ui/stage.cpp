@@ -1111,7 +1111,7 @@ namespace ui {
         if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
             result = std::make_shared<ImageImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(float(info->width), float(info->height))));
             result->setAnchor(params.anchorTarget, params.anchor, params.offsetAndSize.x, params.offsetAndSize.y);
-            result->setActiveArea(params.activeAreaOffset, params.activeAreaRadius);
+            result->setActiveArea(params.activeAreaOffsetAndRadius.x, params.activeAreaOffsetAndRadius.y);
             result->setTexture(params.texture);
             
             if (parent == nullptr) {
@@ -1165,7 +1165,7 @@ namespace ui {
         if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
             result = std::make_shared<Img9SliceImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(float(info->width), float(info->height))), params.fill);
             result->setAnchor(params.anchorTarget, params.anchor, params.offsetAndSize.x, params.offsetAndSize.y);
-            result->setActiveArea(params.activeAreaOffset, params.activeAreaRadius);
+            result->setActiveArea(params.activeAreaOffsetAndRadius.x, params.activeAreaOffsetAndRadius.y);
             result->setTexture(params.texture, params.sliceArgs);
             
             if (parent == nullptr) {
