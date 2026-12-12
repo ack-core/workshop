@@ -216,20 +216,30 @@ namespace ui {
     
         //---
     
-        struct ImgSector {
+        struct ImgSector : public virtual StageInterface::Element {
             friend struct ImgSectorParams;
-            
+
         public:
-            std::shared_ptr<StageInterface::ImgCustom> img;
-            ImgSector(const std::shared_ptr<StageInterface::ImgCustom> &m) : img(m) {}
-            
+            ImgSector(const std::shared_ptr<StageInterface::ImgCustom> &img) : _img(img) {}
+
+            auto get() -> std::shared_ptr<Element> override { return _img; }
+            auto getPosition() const -> const math::vector2f & override { return _img->getPosition(); }
+            auto getSize() const -> const math::vector2f & override { return _img->getSize(); }
+            void setAnchor(const std::shared_ptr<Element> &target, Anchor anchor) override { _img->setAnchor(target, anchor); }
+            void setAnchorOffset(const math::vector2f &offset) override { _img->setAnchorOffset(offset); }
+            void setRotation(float angleDegrees) override { _img->setRotation(angleDegrees); }
+            auto getRotation() const -> float override { return _img->getRotation(); }
+            void setScale(float scale) override { _img->setScale(scale); }
+            auto getScale() const -> float override { return _img->getScale(); }
+
             void setSector(float sectorStartDeg, float sectorEndDeg) {
                 _sectorStartDeg = sectorStartDeg;
                 _sectorEndDeg = sectorEndDeg;
                 _dirty = true;
             }
-            
+
         private:
+            std::shared_ptr<StageInterface::ImgCustom> _img;
             float _sectorStartDeg = 0;
             float _sectorEndDeg = 360;
             bool _dirty = true;

@@ -45,17 +45,24 @@ namespace ui {
 //---
 
 namespace ui {
-    class ElementImpl : public virtual StageInterface::Element {
+    class ElementImpl : public virtual StageInterface::Element, public std::enable_shared_from_this<ElementImpl> {
     public:
-        ElementImpl(StageFacility &facility, const std::shared_ptr<Element> &parent) : _facility(facility), _parent(std::dynamic_pointer_cast<ElementImpl>(parent)) {
+        ElementImpl(StageFacility &facility, const std::shared_ptr<Element> &parent) : _facility(facility), _parent(impl(parent)) {
             _facility.statistics.totalElementsCount++;
         }
         ~ElementImpl() override {
             _facility.statistics.totalElementsCount--;
         }
+
+        static auto impl(const std::shared_ptr<Element> &element) -> std::shared_ptr<ElementImpl> {
+            return element ? std::dynamic_pointer_cast<ElementImpl>(element->get()) : nullptr;
+        }
+        auto get() -> std::shared_ptr<Element> override {
+            return shared_from_this();
+        }
         
         void setAnchor(const std::shared_ptr<Element> &target, Anchor anchor) override {
-            std::shared_ptr<ElementImpl> targetImpl = std::dynamic_pointer_cast<ElementImpl>(target);
+            std::shared_ptr<ElementImpl> targetImpl = impl(target);
 
             if (targetImpl && targetImpl->_parent.lock() != _parent.lock()) {
                 _facility.getPlatform()->logError("[ElementImpl::setAnchor] Target must be in same hierarchy level\n");
@@ -441,7 +448,7 @@ namespace ui {
 //---
 
 namespace ui {
-    class ImageImpl : public InteractorImpl, public std::enable_shared_from_this<ImageImpl>, public StageInterface::Image {
+    class ImageImpl : public InteractorImpl, public StageInterface::Image {
     public:
         ImageImpl(StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size) : InteractorImpl(facility, parent) {
             _facility.statistics.imagesCount++;
@@ -455,7 +462,7 @@ namespace ui {
         void setTexture(const char *texturePath) override {
             std::string path = texturePath;
             _facility.getResourceProvider()->getOrLoadTexture(texturePath, [weak = weak_from_this(), path](const foundation::RenderTexturePtr &texture) {
-                if (std::shared_ptr<ImageImpl> self = weak.lock()) {
+                if (auto self = std::static_pointer_cast<ImageImpl>(weak.lock())) {
                     self->_size.x = float(texture->getWidth());
                     self->_size.y = float(texture->getHeight());
                     self->_texture = texture;
@@ -499,7 +506,7 @@ namespace ui {
 //---
 
 namespace ui {
-    class ImgCustomImpl : public ElementImpl, public std::enable_shared_from_this<ImgCustomImpl>, public StageInterface::ImgCustom {
+    class ImgCustomImpl : public ElementImpl, public StageInterface::ImgCustom {
     public:
         ImgCustomImpl(StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size, const foundation::RenderShaderPtr &shader) : ElementImpl(facility, parent), _shader(shader) {
             _facility.statistics.imgCustomsCount++;
@@ -513,7 +520,7 @@ namespace ui {
         void setTexture(const char *texturePath) override {
             std::string path = texturePath;
             _facility.getResourceProvider()->getOrLoadTexture(texturePath, [weak = weak_from_this(), path](const foundation::RenderTexturePtr &texture) {
-                if (std::shared_ptr<ImgCustomImpl> self = weak.lock()) {
+                if (auto self = std::static_pointer_cast<ImgCustomImpl>(weak.lock())) {
                     self->_size.x = float(texture->getWidth());
                     self->_size.y = float(texture->getHeight());
                     self->_texture = texture;
@@ -573,7 +580,7 @@ namespace ui {
 //---
 
 namespace ui {
-    class Img9SliceImpl : public InteractorImpl, public std::enable_shared_from_this<Img9SliceImpl>, public StageInterface::Img9Slice {
+    class Img9SliceImpl : public InteractorImpl, public StageInterface::Img9Slice {
     public:
         Img9SliceImpl(StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size, FillType fill) : InteractorImpl(facility, parent), _fill(fill) {
             _facility.statistics.img9SlicesCount++;
@@ -587,7 +594,7 @@ namespace ui {
         void setTexture(const char *texturePath, const math::vector3f &sliceArgs) override {
             std::string path = texturePath;
             _facility.getResourceProvider()->getOrLoadTexture(texturePath, [weak = weak_from_this(), path, sliceArgs](const foundation::RenderTexturePtr &texture) {
-                if (std::shared_ptr<Img9SliceImpl> self = weak.lock()) {
+                if (auto self = std::static_pointer_cast<Img9SliceImpl>(weak.lock())) {
                     self->_texture = texture;
                     self->_sliceArgs = sliceArgs;
                 }
@@ -689,7 +696,7 @@ namespace ui {
 //---
 
 namespace ui {
-    class TextLineImpl : public InteractorImpl, public std::enable_shared_from_this<TextLineImpl>, public StageInterface::TextLine {
+    class TextLineImpl : public InteractorImpl, public StageInterface::TextLine {
     public:
         TextLineImpl(StageFacility &facility, const std::shared_ptr<Element> &parent) : InteractorImpl(facility, parent) {
             _facility.statistics.textLinesCount++;
@@ -1065,7 +1072,7 @@ namespace ui {
             _topLevelElements.emplace_back(result);
         }
         else {
-            std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
+            ElementImpl::impl(parent)->attachElement(result);
         }
         
         return result;
@@ -1080,7 +1087,7 @@ namespace ui {
             _topLevelElements.emplace_back(result);
         }
         else {
-            std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
+            ElementImpl::impl(parent)->attachElement(result);
         }
 
         return result;
@@ -1100,7 +1107,7 @@ namespace ui {
                 _topLevelElements.emplace_back(result);
             }
             else {
-                std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
+                ElementImpl::impl(parent)->attachElement(result);
             }
         }
         else {
@@ -1124,7 +1131,7 @@ namespace ui {
                     _topLevelElements.emplace_back(result);
                 }
                 else {
-                    std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
+                    ElementImpl::impl(parent)->attachElement(result);
                 }
             }
             else {
@@ -1150,7 +1157,7 @@ namespace ui {
                 _topLevelElements.emplace_back(result);
             }
             else {
-                std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
+                ElementImpl::impl(parent)->attachElement(result);
             }
         }
         else {
@@ -1170,7 +1177,7 @@ namespace ui {
             _topLevelElements.emplace_back(result);
         }
         else {
-            std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
+            ElementImpl::impl(parent)->attachElement(result);
         }
 
         return result;
@@ -1187,7 +1194,7 @@ namespace ui {
             _topLevelElements.emplace_back(result);
         }
         else {
-            std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
+            ElementImpl::impl(parent)->attachElement(result);
         }
 
         return result;

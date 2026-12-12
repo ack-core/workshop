@@ -73,6 +73,7 @@ namespace ui {
             virtual auto getRotation() const -> float = 0;
             virtual void setScale(float scale) = 0;
             virtual auto getScale() const -> float = 0;
+            virtual auto get() -> std::shared_ptr<Element> = 0;
             virtual ~Element() = default;
         };
         struct Interactor : public virtual Element {
