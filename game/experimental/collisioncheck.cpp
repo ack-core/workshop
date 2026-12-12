@@ -13,7 +13,7 @@ namespace game {
         smallDesc.setNumber("radius", 0.2);
         _tied = _api.simulation->addBody(smallDesc);
         _tied->setTransform(math::transform3f::identity().translated({1, 0, 0}));
-        _tie = _api.simulation->addConstraint(_player, _tied, 1.0f);
+        _tie = _api.simulation->addCircleCircleConstraintXZ(_player, _tied, 1.0f);
 
         _circles.emplace_back(_api.simulation->addBody(playerDesc));
         _circles.back()->setTransform(math::transform3f::identity().translated({-3, 0, -5}));
@@ -24,13 +24,15 @@ namespace game {
         _circles.emplace_back(_api.simulation->addBody(bigDesc));
         _circles.back()->setTransform(math::transform3f::identity().translated({1, 0, -3}));
 
-        util::Description quadDesc;
-        quadDesc.setInteger("type", int(core::SimulationInterface::ShapeType::QuadXZ));
-        quadDesc.setNumber("mass", 4.0);
-        quadDesc.setNumber("halfWidth", 0.8);
-        quadDesc.setNumber("halfLength", 0.4);
-        _quad = _api.simulation->addBody(quadDesc);
-        _quad->setTransform(math::transform3f::identity().translated({-2, 0, 1}));
+        util::Description pentagonDesc;
+        pentagonDesc.setInteger("type", int(core::SimulationInterface::ShapeType::ConvexXZ));
+        pentagonDesc.setNumber("mass", 4.0);
+        for (int i = 0; i < 5; i++) {
+            const float angle = float(i) * 2.0f * MATH_PI / 5.0f;
+            pentagonDesc.setVector3f("points", math::vector3f(0.8f * std::cos(angle), 0.0f, 0.8f * std::sin(angle)), false);
+        }
+        _pentagon = _api.simulation->addBody(pentagonDesc);
+        _pentagon->setTransform(math::transform3f::identity().translated({-2, 0, 1}));
 
         const std::vector<std::vector<math::vector3f>> obstacles = {
             {{3, 0, -2}, {3, 0, 2}, {4, 0, 2}, {4, 0, -2}},

@@ -4,72 +4,28 @@
 #include <span>
 #include <vector>
 
-namespace {
-    void projectXZ(std::span<const math::vector3f> points, const math::vector3f& axis, float& min, float& max) {
-        min = std::numeric_limits<float>::max();
-        max = -std::numeric_limits<float>::max();
-        for (const math::vector3f& point : points) {
-            const float projection = point.x * axis.x + point.z * axis.z;
-            min = std::min(min, projection);
-            max = std::max(max, projection);
-        }
-    }
-    math::vector3f deepestXZ(std::span<const math::vector3f> points, const math::vector3f& direction) {
-        float min, max;
-        projectXZ(points, direction, min, max);
-        math::vector3f summ = { 0.0f, 0.0f, 0.0f };
-        float count = 0.0f;
-        for (const math::vector3f& point : points) {
-            if (point.x * direction.x + point.z * direction.z > max - 1.0e-4f) {
-                summ = summ + point;
-                count += 1.0f;
-            }
-        }
-        return summ / count;
-    }
-    std::vector<math::vector3f> relativeXZ(const std::vector<math::vector3f> &points, const math::vector3f &center) {
-        std::vector<math::vector3f> result;
-        for (const math::vector3f &point : points) {
-            result.emplace_back(point.x - center.x, 0.0f, point.z - center.z);
-        }
-        return result;
-    }
-    float inertiaPerMassXZ(const std::vector<math::vector3f> &points) {
-        float area = 0.0f;
-        float moment = 0.0f;
-        for (std::size_t i = 0; i < points.size(); i++) {
-            const math::vector3f &a = points[i];
-            const math::vector3f &b = points[(i + 1) % points.size()];
-            const float cross = a.x * b.z - b.x * a.z;
-            area += cross;
-            moment += cross * (a.x * a.x + a.x * b.x + b.x * b.x + a.z * a.z + a.z * b.z + b.z * b.z);
-        }
-        return std::fabs(area) > std::numeric_limits<float>::epsilon() ? moment / (6.0f * area) : 0.0f;
-    }
-}
-
 namespace core {
-    class CollisionBodyBase : public SimulationInterface::Body {
+    class CollisionBodyBaseXZ : public SimulationInterface::Body {
     public:
         bool enabled = true;
         bool movable = false;
 
     public:
-        ~CollisionBodyBase() override {}
+        ~CollisionBodyBaseXZ() override {}
     };
 }
 
 namespace core {
-    class DynamicBodyBase : public CollisionBodyBase {
+    class DynamicBodyBaseXZ : public CollisionBodyBaseXZ {
     public:
         const float invMass;
         math::transform3f transform;
 
     public:
-        DynamicBodyBase(float m) : invMass(m >= 1.0f ? 1.0f / m : 0.0f), transform(math::transform3f::identity()) {
+        DynamicBodyBaseXZ(float m) : invMass(m >= 1.0f ? 1.0f / m : 0.0f), transform(math::transform3f::identity()) {
             movable = true;
         }
-        ~DynamicBodyBase() override {}
+        ~DynamicBodyBaseXZ() override {}
 
         void setEnabled(bool value) override {
             enabled = value;
@@ -99,6 +55,7 @@ namespace core {
         void update(float dtSec, const math::vector3f &gravity, float damping) {
             const math::vector3f v = (getVelocity() + gravity * dtSec) * std::exp(damping * dtSec);
             const math::vector3f impulseOffset = _impulse * dtSec;
+
             _prevpos = transform.v3.xyz + impulseOffset;
             _lastDt = std::max(dtSec, std::numeric_limits<float>::epsilon());
             transform.v3.xyz = transform.v3.xyz + math::vector3f(v.x, 0.0f, v.z) * dtSec + impulseOffset;
@@ -122,13 +79,14 @@ namespace core {
 }
 
 namespace core {
-    class CircleXZImpl : public DynamicBodyBase {
+    class CircleXZImpl : public DynamicBodyBaseXZ {
     public:
         const float radius;
         SpaceMapXZ::ObjectId spaceId = SpaceMapXZ::INVALID_ID;
+        std::uint32_t group = 0;
 
     public:
-        CircleXZImpl(const core::SceneInterfacePtr &scene, float m, float r) : DynamicBodyBase(m), radius(r) {
+        CircleXZImpl(const core::SceneInterfacePtr &scene, float m, float r) : DynamicBodyBaseXZ(m), radius(r) {
             _visual = scene->addLineSet();
             _visual->fillAsCircle(24, radius, {0.0f, 1.0f, 1.0f, 0.7f});
         }
@@ -150,24 +108,24 @@ namespace core {
 }
 
 namespace core {
-    class RotatingBodyBase : public DynamicBodyBase {
+    class RotatingBodyBaseXZ : public DynamicBodyBaseXZ {
     public:
-        const float invInertia;
+        float invInertia = 0.0f;
 
     public:
-        RotatingBodyBase(float m, float inertiaPerMass) : DynamicBodyBase(m), invInertia(invMass / std::max(inertiaPerMass, std::numeric_limits<float>::epsilon())) {}
-        ~RotatingBodyBase() override {}
+        RotatingBodyBaseXZ(float m) : DynamicBodyBaseXZ(m) {}
+        ~RotatingBodyBaseXZ() override {}
 
         float getRadius() const override {
             return 0.0f;
         }
         void setTransform(const math::transform3f &trfm) override {
             _angle = _prevAngle = std::atan2(trfm.m31, trfm.m33);
-            DynamicBodyBase::setTransform(math::transform3f({0, 1, 0}, -_angle).translated(trfm.v3.xyz));
+            DynamicBodyBaseXZ::setTransform(math::transform3f({0, 1, 0}, -_angle).translated(trfm.v3.xyz));
         }
         void update(float dtSec, const math::vector3f &gravity, float damping) {
             const float angularVelocity = (_angle - _prevAngle) / _lastDt * std::exp(damping * dtSec);
-            DynamicBodyBase::update(dtSec, gravity, damping);
+            DynamicBodyBaseXZ::update(dtSec, gravity, damping);
             _prevAngle = _angle;
             _angle += angularVelocity * dtSec;
             _applyAngle();
@@ -179,13 +137,14 @@ namespace core {
         }
         void push(const math::vector3f &offset, const math::vector3f &contact) override {
             const float w = invMassAt(offset, contact);
+
             if (w > std::numeric_limits<float>::epsilon()) {
                 _angle += _cross(contact, offset) * invInertia / w;
-                DynamicBodyBase::push(offset * (invMass / w), contact);
+                DynamicBodyBaseXZ::push(offset * (invMass / w), contact);
                 _applyAngle();
             }
             else {
-                DynamicBodyBase::push(offset, contact);
+                DynamicBodyBaseXZ::push(offset, contact);
             }
         }
 
@@ -205,48 +164,32 @@ namespace core {
 }
 
 namespace core {
-    struct QuadXZCorners {
-        math::vector3f points[4];
-    };
-
-    class QuadXZImpl : public RotatingBodyBase {
+    class ConvexXZImpl : public RotatingBodyBaseXZ {
     public:
-        const float halfWidth;
-        const float halfLength;
-
-    public:
-        QuadXZImpl(const core::SceneInterfacePtr &scene, float m, float hw, float hl) : RotatingBodyBase(m, (hw * hw + hl * hl) / 3.0f), halfWidth(hw), halfLength(hl) {
-            _visual = scene->addLineSet();
-            _visual->fillAsClosedPolygon({{-hw, 0.0f, -hl}, {hw, 0.0f, -hl}, {hw, 0.0f, hl}, {-hw, 0.0f, hl}}, {0.0f, 1.0f, 1.0f, 0.7f});
-        }
-        ~QuadXZImpl() override {}
-
-        SimulationInterface::ShapeType getType() const override {
-            return SimulationInterface::ShapeType::QuadXZ;
-        }
-        auto corners() const -> QuadXZCorners {
-            const math::vector3f &p = transform.v3.xyz;
-            const math::vector3f x = transform.v0.xyz * halfWidth;
-            const math::vector3f z = transform.v2.xyz * halfLength;
-            return {{p - x - z, p + x - z, p + x + z, p - x + z}};
-        }
-        void updateVisual() {
-            _visual->setTransform(transform);
-        }
-
-    private:
-        core::SceneInterface::LineSetPtr _visual;
-    };
-}
-
-namespace core {
-    class ConvexXZImpl : public RotatingBodyBase {
-    public:
-        const std::vector<math::vector3f> localPoints;
+        std::vector<math::vector3f> localPoints;
         std::vector<math::vector3f> points;
 
     public:
-        ConvexXZImpl(const core::SceneInterfacePtr &scene, float m, const std::vector<math::vector3f> &src, const math::vector3f &center) : RotatingBodyBase(m, inertiaPerMassXZ(relativeXZ(src, center))), localPoints(relativeXZ(src, center)), points(localPoints) {
+        ConvexXZImpl(const core::SceneInterfacePtr &scene, float m, const std::vector<math::vector3f> &src, const math::vector3f &center) : RotatingBodyBaseXZ(m) {
+            for (const math::vector3f &point : src) {
+                localPoints.emplace_back(point.x - center.x, 0.0f, point.z - center.z);
+            }
+
+            float area = 0.0f;
+            float moment = 0.0f;
+
+            for (std::size_t i = 0; i < localPoints.size(); i++) {
+                const math::vector3f &a = localPoints[i];
+                const math::vector3f &b = localPoints[(i + 1) % localPoints.size()];
+                const float cross = a.x * b.z - b.x * a.z;
+                area += cross;
+                moment += cross * (a.x * a.x + a.x * b.x + b.x * b.x + a.z * a.z + a.z * b.z + b.z * b.z);
+            }
+
+            const float inertiaPerMass = std::fabs(area) > std::numeric_limits<float>::epsilon() ? moment / (6.0f * area) : 0.0f;
+            invInertia = invMass / std::max(inertiaPerMass, std::numeric_limits<float>::epsilon());
+            points = localPoints;
+
             _visual = scene->addLineSet();
             _visual->fillAsClosedPolygon(localPoints, {0.0f, 1.0f, 1.0f, 0.7f});
         }
@@ -256,15 +199,15 @@ namespace core {
             return SimulationInterface::ShapeType::ConvexXZ;
         }
         void setTransform(const math::transform3f &trfm) override {
-            RotatingBodyBase::setTransform(trfm);
+            RotatingBodyBaseXZ::setTransform(trfm);
             _updatePoints();
         }
         void update(float dtSec, const math::vector3f &gravity, float damping) {
-            RotatingBodyBase::update(dtSec, gravity, damping);
+            RotatingBodyBaseXZ::update(dtSec, gravity, damping);
             _updatePoints();
         }
         void push(const math::vector3f &offset, const math::vector3f &contact) override {
-            RotatingBodyBase::push(offset, contact);
+            RotatingBodyBaseXZ::push(offset, contact);
             _updatePoints();
         }
         void updateVisual() {
@@ -284,7 +227,7 @@ namespace core {
 }
 
 namespace core {
-    class ObstaclePolygonXZImpl : public CollisionBodyBase {
+    class ObstaclePolygonXZImpl : public CollisionBodyBaseXZ {
     public:
         std::vector<math::vector3f> points;
         
@@ -311,6 +254,7 @@ namespace core {
         void setTransform(const math::transform3f &trfm) override {
             const math::vector3f translation = math::vector3f(trfm.m41, trfm.m42, trfm.m43);
             const float yaw = std::atan2(trfm.m31, trfm.m33);
+
             math::transform3f ctransform = math::transform3f({0, 1, 0}, -yaw).translated(translation);
             points.clear();
             for (math::vector3f &point : _src) {
@@ -353,55 +297,54 @@ namespace core {
         }
         return false;
     }
-    bool checkCollisionQuadCircleXZ(const QuadXZImpl &a, const CircleXZImpl &b, CollisionInfo &info, math::vector3f &contact) {
-        const math::vector3f &axisX = a.transform.v0.xyz;
-        const math::vector3f &axisZ = a.transform.v2.xyz;
-        const math::vector3f d = b.transform.v3.xyz - a.transform.v3.xyz;
-        const float lx = d.x * axisX.x + d.z * axisX.z;
-        const float lz = d.x * axisZ.x + d.z * axisZ.z;
-        const float cx = std::max(-a.halfWidth, std::min(a.halfWidth, lx));
-        const float cz = std::max(-a.halfLength, std::min(a.halfLength, lz));
-        const math::vector3f offset = axisX * (lx - cx) + axisZ * (lz - cz);
-        const float distance = offset.xz.length();
-
-        if (distance > std::numeric_limits<float>::epsilon()) {
-            if (distance < b.radius) {
-                info.penetration = b.radius - distance;
-                info.normal = math::vector3f(offset.x / distance, 0.0f, offset.z / distance);
-                contact = b.transform.v3.xyz - offset;
-                return true;
-            }
-            return false;
-        }
-
-        const float overlapX = a.halfWidth - std::fabs(lx);
-        const float overlapZ = a.halfLength - std::fabs(lz);
-        const bool alongX = overlapX < overlapZ;
-        info.penetration = (alongX ? overlapX : overlapZ) + b.radius;
-        info.normal = alongX ? axisX * std::copysign(1.0f, lx) : axisZ * std::copysign(1.0f, lz);
-        contact = b.transform.v3.xyz + info.normal * (alongX ? overlapX : overlapZ);
-        return true;
-    }
 
     // Separating axis test for convex polygons. Normal points from a to b
     //
-    bool checkCollisionPolygonsXZ(std::span<const math::vector3f> a, std::span<const math::vector3f> b, CollisionInfo &info, math::vector3f &contact) {
+    bool checkCollisionPolygonPolygonXZ(std::span<const math::vector3f> a, std::span<const math::vector3f> b, CollisionInfo &info, math::vector3f &contact) {
         float penetration = std::numeric_limits<float>::max();
         math::vector3f normal = {0.0f, 0.0f, 0.0f};
         bool isAxisOfA = true;
+
+        const auto projectXZ = [](std::span<const math::vector3f> points, const math::vector3f &axis, float &min, float &max) {
+            min = std::numeric_limits<float>::max();
+            max = -std::numeric_limits<float>::max();
+            for (const math::vector3f &point : points) {
+                const float projection = point.x * axis.x + point.z * axis.z;
+                min = std::min(min, projection);
+                max = std::max(max, projection);
+            }
+        };
+        const auto deepestXZ = [](std::span<const math::vector3f> points, const math::vector3f &direction) {
+            float max = -std::numeric_limits<float>::max();
+            for (const math::vector3f &point : points) {
+                max = std::max(max, point.x * direction.x + point.z * direction.z);
+            }
+            math::vector3f summ = {0.0f, 0.0f, 0.0f};
+            float count = 0.0f;
+            for (const math::vector3f &point : points) {
+                if (point.x * direction.x + point.z * direction.z > max - 1.0e-4f) {
+                    summ = summ + point;
+                    count += 1.0f;
+                }
+            }
+            return summ / count;
+        };
 
         for (const std::span<const math::vector3f> &polygon : {a, b}) {
             for (std::size_t i = 0; i < polygon.size(); i++) {
                 const math::vector3f edge = polygon[(i + 1) % polygon.size()] - polygon[i];
                 const float length = edge.xz.length();
+
                 if (length > std::numeric_limits<float>::epsilon()) {
                     const math::vector3f axis = math::vector3f(edge.z / length, 0.0f, -edge.x / length);
                     float amin, amax, bmin, bmax;
+
                     projectXZ(a, axis, amin, amax);
                     projectXZ(b, axis, bmin, bmax);
 
                     const float forward = amax - bmin;
                     const float backward = bmax - amin;
+
                     if (forward <= 0.0f || backward <= 0.0f) {
                         return false;
                     }
@@ -424,51 +367,6 @@ namespace core {
         return true;
     }
 
-    // Separating axis test with quad projected by its extents. Normal points from obstacle to quad
-    //
-    bool checkCollisionQuadObstacleXZ(const QuadXZImpl &quad, const ObstaclePolygonXZImpl &obstacle, CollisionInfo &info, math::vector3f &contact) {
-        const math::vector3f &p = quad.transform.v3.xyz;
-        const math::vector3f &axisX = quad.transform.v0.xyz;
-        const math::vector3f &axisZ = quad.transform.v2.xyz;
-        float penetration = std::numeric_limits<float>::max();
-        math::vector3f normal = {0.0f, 0.0f, 0.0f};
-        bool isObstacleAxis = true;
-
-        const auto separated = [&](const math::vector3f &axis, bool obstacleAxis) {
-            float omin, omax;
-            projectXZ(obstacle.points, axis, omin, omax);
-            const float center = p.x * axis.x + p.z * axis.z;
-            const float extent = quad.halfWidth * std::fabs(axisX.x * axis.x + axisX.z * axis.z) + quad.halfLength * std::fabs(axisZ.x * axis.x + axisZ.z * axis.z);
-            const float forward = omax - center + extent;
-            const float backward = center + extent - omin;
-            if (forward <= 0.0f || backward <= 0.0f) {
-                return true;
-            }
-            if (std::min(forward, backward) < penetration) {
-                penetration = std::min(forward, backward);
-                normal = forward < backward ? axis : axis * -1.0f;
-                isObstacleAxis = obstacleAxis;
-            }
-            return false;
-        };
-
-        for (std::size_t i = 0; i < obstacle.points.size(); i++) {
-            const math::vector3f edge = obstacle.points[(i + 1) % obstacle.points.size()] - obstacle.points[i];
-            const float length = edge.xz.length();
-            if (length > std::numeric_limits<float>::epsilon() && separated(math::vector3f(edge.z / length, 0.0f, -edge.x / length), true)) {
-                return false;
-            }
-        }
-        if (separated(axisX, false) || separated(axisZ, false) || penetration == std::numeric_limits<float>::max()) {
-            return false;
-        }
-
-        info.penetration = penetration;
-        info.normal = normal;
-        contact = isObstacleAxis ? deepestXZ(quad.corners().points, normal * -1.0f) : deepestXZ(obstacle.points, normal);
-        return true;
-    }
-
     // Normal points from polygon to circle
     //
     bool checkCollisionCirclePolygonXZ(const CircleXZImpl &obj, std::span<const math::vector3f> points, CollisionInfo &info, math::vector3f &contact) {
@@ -485,6 +383,7 @@ namespace core {
             const float t = std::max(0.0f, std::min(1.0f, (toObj.x * edge.x + toObj.z * edge.z) / edge.xz.lengthSq()));
             const math::vector3f pointOnEdge = math::vector3f(a.x + t * edge.x, 0.0f, a.z + t * edge.z);
             const float distSq = (objpos.xz - pointOnEdge.xz).lengthSq();
+
             if (minDistSq > distSq) {
                 minDistSq = distSq;
                 closestPoint = pointOnEdge;
@@ -496,6 +395,7 @@ namespace core {
         
         if (minDistSq < std::numeric_limits<float>::max()) {
             const float distance = std::sqrtf(minDistSq);
+
             if (isInside || distance < obj.radius) {
                 const float sign = isInside ? -1.0f : 1.0f;
                 info.penetration = isInside ? distance + obj.radius : obj.radius - distance;
@@ -508,13 +408,17 @@ namespace core {
         
         return false;
     }
+}
 
-    void resolveCollisionXZ(const CollisionInfo &info, DynamicBodyBase &a, DynamicBodyBase &b, const math::vector3f &contact) {
+namespace core {
+    void resolveCollisionXZ(const CollisionInfo &info, DynamicBodyBaseXZ &a, DynamicBodyBaseXZ &b, const math::vector3f &contact) {
         const math::vector3f push = info.normal * info.penetration;
+
         if (a.movable && b.movable) {
             const float aw = a.invMassAt(info.normal, contact);
             const float invMassSumm = aw + b.invMassAt(info.normal, contact);
             const float aShare = invMassSumm > 0.0f ? aw / invMassSumm : 0.5f;
+
             a.push(push * -aShare, contact);
             b.push(push * (1.0f - aShare), contact);
         }
@@ -534,50 +438,43 @@ namespace core {
 }
 
 namespace core {
-    class DistanceConstraintImpl : public SimulationInterface::Constraint {
+    class CircleCircleConstraintXZImpl : public SimulationInterface::Constraint {
     public:
         const std::weak_ptr<CircleXZImpl> a;
-        const std::weak_ptr<CollisionBodyBase> b;
+        const std::weak_ptr<CircleXZImpl> b;
         const float distance;
 
     public:
-        DistanceConstraintImpl(const core::SceneInterfacePtr &scene, const std::shared_ptr<CircleXZImpl> &a, const std::shared_ptr<CollisionBodyBase> &b, float distance) : a(a), b(b), distance(distance) {
+        CircleCircleConstraintXZImpl(const core::SceneInterfacePtr &scene, const std::shared_ptr<CircleXZImpl> &a, const std::shared_ptr<CircleXZImpl> &b, float distance) : a(a), b(b), distance(distance) {
             _visual = scene->addLineSet();
         }
-        ~DistanceConstraintImpl() override {}
+        ~CircleCircleConstraintXZImpl() override {}
 
         bool isExpired() const {
             return a.expired() || b.expired();
         }
         void resolve() {
-            const std::shared_ptr<CircleXZImpl> circle = a.lock();
-            const std::shared_ptr<CollisionBodyBase> other = b.lock();
+            const std::shared_ptr<CircleXZImpl> first = a.lock();
+            const std::shared_ptr<CircleXZImpl> second = b.lock();
 
-            if (circle->enabled && other->enabled) {
-                const math::vector3f d = other->getTransform().v3.xyz - circle->transform.v3.xyz;
+            if (first->enabled && second->enabled) {
+                const math::vector3f d = second->transform.v3.xyz - first->transform.v3.xyz;
                 const float current = d.xz.length();
 
                 if (current > std::numeric_limits<float>::epsilon()) {
                     CollisionInfo info;
                     info.normal = math::vector3f(d.x / current, 0.0f, d.z / current);
                     info.penetration = distance - current;
-
-                    if (other->getType() != SimulationInterface::ShapeType::ObstaclePolygonXZ) {
-                        DynamicBodyBase &body = static_cast<DynamicBodyBase &>(*other);
-                        resolveCollisionXZ(info, *circle, body, body.transform.v3.xyz);
-                    }
-                    else if (circle->movable) {
-                        circle->transform.v3.xyz -= info.normal * info.penetration;
-                    }
+                    resolveCollisionXZ(info, *first, *second, second->transform.v3.xyz);
                 }
             }
         }
         void updateVisual() {
-            const std::shared_ptr<CircleXZImpl> circle = a.lock();
-            const std::shared_ptr<CollisionBodyBase> other = b.lock();
+            const std::shared_ptr<CircleXZImpl> first = a.lock();
+            const std::shared_ptr<CircleXZImpl> second = b.lock();
 
-            _visual->setEnabled(circle->enabled && other->enabled);
-            _visual->setLine(0, circle->transform.v3.xyz, other->getTransform().v3.xyz, {0.0f, 0.5f, 1.0f, 0.7f});
+            _visual->setEnabled(first->enabled && second->enabled);
+            _visual->setLine(0, first->transform.v3.xyz, second->transform.v3.xyz, {0.0f, 0.5f, 1.0f, 0.7f});
         }
 
     private:
@@ -599,17 +496,12 @@ namespace core {
             if (shapeType == core::SimulationInterface::ShapeType::CircleXZ) {
                 const float mass = float(desc.getNumber("mass", 0.0));
                 const float radius = float(desc.getNumber("radius", 1.0));
+
                 CircleXZImpl &circle = *_circlesXZ.emplace_back(std::make_shared<CircleXZImpl>(_scene, mass, radius));
                 circle.spaceId = _circlesMap.addObject(circle.transform.v3.xyz, radius);
                 _circlesBySpaceId.resize(std::max(_circlesBySpaceId.size(), std::size_t(circle.spaceId) + 1));
                 _circlesBySpaceId[circle.spaceId] = &circle;
                 result = _circlesXZ.back();
-            }
-            else if (shapeType == core::SimulationInterface::ShapeType::QuadXZ) {
-                const float mass = float(desc.getNumber("mass", 0.0));
-                const float halfWidth = float(desc.getNumber("halfWidth", 1.0));
-                const float halfLength = float(desc.getNumber("halfLength", 1.0));
-                result = _quadsXZ.emplace_back(std::make_shared<QuadXZImpl>(_scene, mass, halfWidth, halfLength));
             }
             else if (shapeType == core::SimulationInterface::ShapeType::ConvexXZ) {
                 const float mass = float(desc.getNumber("mass", 0.0));
@@ -625,41 +517,45 @@ namespace core {
             }
             return result;
         }
-        auto addConstraint(const BodyPtr &a, const BodyPtr &b, float distance) -> ConstraintPtr override {
-            if (a == nullptr || b == nullptr || a == b || (a->getType() != ShapeType::CircleXZ && b->getType() != ShapeType::CircleXZ)) {
-                _platform->logError("[SimulationInterfaceImpl::addConstraint] Invalid bodies");
+
+        auto addCircleCircleConstraintXZ(const BodyPtr &a, const BodyPtr &b, float distance) -> ConstraintPtr override {
+            if (a == nullptr || b == nullptr || a == b || a->getType() != ShapeType::CircleXZ || b->getType() != ShapeType::CircleXZ) {
+                _platform->logError("[SimulationInterfaceImpl::addCircleCircleConstraintXZ] Invalid bodies");
                 return nullptr;
             }
-            if (a->getType() != ShapeType::CircleXZ) {
-                return addConstraint(b, a, distance);
+            const std::shared_ptr<CircleXZImpl> first = std::static_pointer_cast<CircleXZImpl>(a);
+            const std::shared_ptr<CircleXZImpl> second = std::static_pointer_cast<CircleXZImpl>(b);
+
+            if (first->group && second->group && first->group != second->group) {
+                _platform->logError("[SimulationInterfaceImpl::addCircleCircleConstraintXZ] Bodies belong to different constraint groups");
+                return nullptr;
             }
-            return _constraints.emplace_back(std::make_shared<DistanceConstraintImpl>(_scene, std::static_pointer_cast<CircleXZImpl>(a), std::static_pointer_cast<CollisionBodyBase>(b), distance));
+            first->group = second->group = first->group ? first->group : second->group ? second->group : ++_lastGroup;
+            return _constraintsCircleCircleXZ.emplace_back(std::make_shared<CircleCircleConstraintXZImpl>(_scene, first, second, distance));
         }
+
         void setGravity(const math::vector3f &gravity) override {
             _gravity = gravity;
         }
         void setDamping(float percent) override {
             _damping = std::log(std::max(percent, std::numeric_limits<float>::min()) / 100.0f);
         }
+
         void update(float dtSec) override {
             util::cleanupUnused(_circlesXZ, [this](std::shared_ptr<CircleXZImpl> &circle) {
                 _circlesMap.removeObject(circle->spaceId);
                 _circlesBySpaceId[circle->spaceId] = nullptr;
             });
-            util::cleanupUnused(_quadsXZ);
             util::cleanupUnused(_convexesXZ);
             util::cleanupUnused(_obstaclesXZ);
-            util::cleanupUnused(_constraints);
-            std::erase_if(_constraints, [](const std::shared_ptr<DistanceConstraintImpl> &constraint) { return constraint->isExpired(); });
+            util::cleanupUnused(_constraintsCircleCircleXZ);
+            std::erase_if(_constraintsCircleCircleXZ, [](const std::shared_ptr<CircleCircleConstraintXZImpl> &constraint) {
+                return constraint->isExpired();
+            });
 
-            _statistics = StatInfo {_circlesXZ.size(), _quadsXZ.size(), _convexesXZ.size(), _obstaclesXZ.size(), _constraints.size()};
+            _statistics = StatInfo {_circlesXZ.size(), _convexesXZ.size(), _obstaclesXZ.size(), _constraintsCircleCircleXZ.size()};
 
             for (std::shared_ptr<CircleXZImpl> &obj : _circlesXZ) {
-                if (obj->enabled && obj->movable) {
-                    obj->update(dtSec, _gravity, _damping);
-                }
-            }
-            for (std::shared_ptr<QuadXZImpl> &obj : _quadsXZ) {
                 if (obj->enabled && obj->movable) {
                     obj->update(dtSec, _gravity, _damping);
                 }
@@ -670,7 +566,7 @@ namespace core {
                 }
             }
 
-            for (std::shared_ptr<DistanceConstraintImpl> &constraint : _constraints) {
+            for (std::shared_ptr<CircleCircleConstraintXZImpl> &constraint : _constraintsCircleCircleXZ) {
                 constraint->resolve();
             }
 
@@ -687,7 +583,7 @@ namespace core {
                 _circlesMap.getPairingObjectsAround(_circlesXZ[i]->spaceId, _circlesAround);
                 for (SpaceMapXZ::ObjectId otherId : _circlesAround) {
                     CircleXZImpl &other = *_circlesBySpaceId[otherId];
-                    if (other.enabled) {
+                    if (other.enabled && (other.group == 0 || other.group != _circlesXZ[i]->group)) {
                         _statistics.collisionChecksCount++;
                         if (checkCollisionCircleCircleXZ(*_circlesXZ[i], other, info)) {
                             resolveCollisionXZ(info, *_circlesXZ[i], other, contact);
@@ -699,36 +595,6 @@ namespace core {
                         _statistics.collisionChecksCount++;
                         if (checkCollisionCirclePolygonXZ(*_circlesXZ[i], _obstaclesXZ[c]->points, info, contact)) {
                             resolveCollisionCircleObstacleXZ(info, *_circlesXZ[i], *_obstaclesXZ[c]);
-                        }
-                    }
-                }
-            }
-            for (std::size_t i = 0; i < _quadsXZ.size(); i++) {
-                QuadXZImpl &quad = *_quadsXZ[i];
-                if (quad.enabled == false) {
-                    continue;
-                }
-                for (std::size_t c = 0; c < _circlesXZ.size(); c++) {
-                    if (_circlesXZ[c]->enabled) {
-                        _statistics.collisionChecksCount++;
-                        if (checkCollisionQuadCircleXZ(quad, *_circlesXZ[c], info, contact)) {
-                            resolveCollisionXZ(info, quad, *_circlesXZ[c], contact);
-                        }
-                    }
-                }
-                for (std::size_t c = i + 1; c < _quadsXZ.size(); c++) {
-                    if (_quadsXZ[c]->enabled) {
-                        _statistics.collisionChecksCount++;
-                        if (checkCollisionPolygonsXZ(quad.corners().points, _quadsXZ[c]->corners().points, info, contact)) {
-                            resolveCollisionXZ(info, quad, *_quadsXZ[c], contact);
-                        }
-                    }
-                }
-                for (std::size_t c = 0; c < _obstaclesXZ.size(); c++) {
-                    if (_obstaclesXZ[c]->enabled && quad.movable) {
-                        _statistics.collisionChecksCount++;
-                        if (checkCollisionQuadObstacleXZ(quad, *_obstaclesXZ[c], info, contact)) {
-                            quad.push(info.normal * info.penetration, contact);
                         }
                     }
                 }
@@ -746,18 +612,10 @@ namespace core {
                         }
                     }
                 }
-                for (std::size_t c = 0; c < _quadsXZ.size(); c++) {
-                    if (_quadsXZ[c]->enabled) {
-                        _statistics.collisionChecksCount++;
-                        if (checkCollisionPolygonsXZ(convex.points, _quadsXZ[c]->corners().points, info, contact)) {
-                            resolveCollisionXZ(info, convex, *_quadsXZ[c], contact);
-                        }
-                    }
-                }
                 for (std::size_t c = i + 1; c < _convexesXZ.size(); c++) {
                     if (_convexesXZ[c]->enabled) {
                         _statistics.collisionChecksCount++;
-                        if (checkCollisionPolygonsXZ(convex.points, _convexesXZ[c]->points, info, contact)) {
+                        if (checkCollisionPolygonPolygonXZ(convex.points, _convexesXZ[c]->points, info, contact)) {
                             resolveCollisionXZ(info, convex, *_convexesXZ[c], contact);
                         }
                     }
@@ -765,7 +623,7 @@ namespace core {
                 for (std::size_t c = 0; c < _obstaclesXZ.size(); c++) {
                     if (_obstaclesXZ[c]->enabled && convex.movable) {
                         _statistics.collisionChecksCount++;
-                        if (checkCollisionPolygonsXZ(_obstaclesXZ[c]->points, convex.points, info, contact)) {
+                        if (checkCollisionPolygonPolygonXZ(_obstaclesXZ[c]->points, convex.points, info, contact)) {
                             convex.push(info.normal * info.penetration, contact);
                         }
                     }
@@ -777,20 +635,16 @@ namespace core {
                     obj->updateVisual();
                 }
             }
-            for (std::shared_ptr<QuadXZImpl> &obj : _quadsXZ) {
-                if (obj->enabled) {
-                    obj->updateVisual();
-                }
-            }
             for (std::shared_ptr<ConvexXZImpl> &obj : _convexesXZ) {
                 if (obj->enabled) {
                     obj->updateVisual();
                 }
             }
-            for (std::shared_ptr<DistanceConstraintImpl> &constraint : _constraints) {
+            for (std::shared_ptr<CircleCircleConstraintXZImpl> &constraint : _constraintsCircleCircleXZ) {
                 constraint->updateVisual();
             }
         }
+
         auto getStatistics() const -> const StatInfo & override {
             return _statistics;
         }
@@ -800,13 +654,13 @@ namespace core {
         const core::SceneInterfacePtr _scene;
 
         float _damping = 0.0f;
+        std::uint32_t _lastGroup = 0x1000;
         math::vector3f _gravity = {0.0f, 0.0f, 0.0f};
 
         std::vector<std::shared_ptr<CircleXZImpl>> _circlesXZ;
-        std::vector<std::shared_ptr<QuadXZImpl>> _quadsXZ;
         std::vector<std::shared_ptr<ConvexXZImpl>> _convexesXZ;
         std::vector<std::shared_ptr<ObstaclePolygonXZImpl>> _obstaclesXZ;
-        std::vector<std::shared_ptr<DistanceConstraintImpl>> _constraints;
+        std::vector<std::shared_ptr<CircleCircleConstraintXZImpl>> _constraintsCircleCircleXZ;
 
         SpaceMapXZ _circlesMap = SpaceMapXZ(1.0f);
         std::vector<CircleXZImpl *> _circlesBySpaceId;
