@@ -208,11 +208,15 @@ namespace ui {
                 item->draw();
             }
         }
+        void setName(const std::string &name) {
+            _name = name;
+        }
 
     protected:
         StageFacility &_facility;
         const std::weak_ptr<ElementImpl> _parent;
-        
+        std::string _name;
+
         math::vector2f _size = math::vector2f(0, 0);
         math::vector2f _globalPosition = math::vector2f(0, 0);
         math::vector2f _anchorOffsets = math::vector2f(0, 0);
@@ -962,6 +966,8 @@ namespace ui {
         auto addImg9Slice(const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) -> std::shared_ptr<Img9Slice> override;
         auto addTextLine(const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) -> std::shared_ptr<TextLine> override;
         auto addTextBlock(const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) -> std::shared_ptr<TextBlock> override;
+        auto addTemplate(const char *path) -> std::shared_ptr<Element> override;
+        auto getElementByName(const char *name) -> std::shared_ptr<Element> override;
 
         void clear() override;
         void updateAndDraw(float dtSec) override;
@@ -1016,6 +1022,27 @@ namespace {
             output_color[0] = input_color * _lerp(texcolor, float4(1.0, 1.0, 1.0, texcolor.r), input_args.x);
         }
     )";
+
+    const char *g_anchorNames[] = {
+        "TOPSIDE_LEFTSIDE", "TOPSIDE_LEFT", "TOPSIDE_CENTER", "TOPSIDE_RIGHT", "TOPSIDE_RIGHTSIDE",
+        "TOP_LEFTSIDE", "TOP_LEFT", "TOP_CENTER", "TOP_RIGHT", "TOP_RIGHTSIDE",
+        "MIDDLE_LEFTSIDE", "MIDDLE_LEFT", "MIDDLE_CENTER", "MIDDLE_RIGHT", "MIDDLE_RIGHTSIDE",
+        "BOTTOM_LEFTSIDE", "BOTTOM_LEFT", "BOTTOM_CENTER", "BOTTOM_RIGHT", "BOTTOM_RIGHTSIDE",
+        "BOTTOMSIDE_LEFTSIDE", "BOTTOMSIDE_LEFT", "BOTTOMSIDE_CENTER", "BOTTOMSIDE_RIGHT", "BOTTOMSIDE_RIGHTSIDE"
+    };
+    const char *g_textAlignNames[] = { "LEFT", "CENTER", "RIGHT" };
+    const char *g_fillTypeNames[] = { "NONE", "STRETCH", "REPEAT" };
+
+    template<typename T, std::size_t N> auto getEnum(const util::Description &desc, const char *name, const char *(&names)[N], T def) -> T {
+        if (const std::string *value = desc.getString(name)) {
+            for (std::size_t i = 0; i < N; i++) {
+                if (*value == names[i]) {
+                    return T(i);
+                }
+            }
+        }
+        return def;
+    }
 }
 
 namespace ui {
@@ -1056,8 +1083,60 @@ namespace ui {
             
             return false;
         });
+
+        uiElementMakers["pivot"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addPivot(parent, PivotParams {
+                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+            });
+        };
+        uiElementMakers["crop"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addCrop(parent, CropParams {
+                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+            });
+        };
+        uiElementMakers["image"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addImage(parent, ImageParams {
+                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+                .texture = desc.getString("texture", "").c_str(),
+                .activeAreaOffsetAndRadius = desc.getVector2f("activeAreaOffsetAndRadius", math::vector2f(0.0f)),
+            });
+        };
+        uiElementMakers["img9slice"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addImg9Slice(parent, Img9SliceParams {
+                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+                .texture = desc.getString("texture", "").c_str(),
+                .activeAreaOffsetAndRadius = desc.getVector2f("activeAreaOffsetAndRadius", math::vector2f(0.0f)),
+                .sliceArgs = desc.getVector3f("sliceArgs", math::vector3f(0.0f)),
+                .fill = getEnum(desc, "fill", g_fillTypeNames, FillType::STRETCH),
+            });
+        };
+        uiElementMakers["textline"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addTextLine(parent, TextLineParams {
+                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+                .fontSize = std::uint8_t(desc.getInteger("fontSize", 10)),
+                .fontColor = desc.getVector4f("fontColor", math::vector4f(1.0f)),
+                .shadowColor = desc.getVector4f("shadowColor", math::vector4f(0.0f)),
+                .shadowOffsetAndBlur = desc.getVector3f("shadowOffsetAndBlur", math::vector3f(0.0f)),
+            });
+        };
+        uiElementMakers["textblock"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addTextBlock(parent, TextBlockParams {
+                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+                .textAlign = getEnum(desc, "textAlign", g_textAlignNames, TextAlign::LEFT),
+                .fontSize = std::uint8_t(desc.getInteger("fontSize", 10)),
+                .fontColor = desc.getVector4f("fontColor", math::vector4f(1.0f)),
+                .shadowColor = desc.getVector4f("shadowColor", math::vector4f(0.0f)),
+                .shadowOffsetAndBlur = desc.getVector3f("shadowOffsetAndBlur", math::vector3f(0.0f)),
+            });
+        };
     }
-    
+
     StageInterfaceImpl::~StageInterfaceImpl() {
         _platform->removeEventHandler(_touchEventsToken);
         _platform->removeEventHandler(_resizeToken);
@@ -1200,8 +1279,54 @@ namespace ui {
         return result;
     }
     
+    std::shared_ptr<StageInterface::Element> StageInterfaceImpl::getElementByName(const char *name) {
+        auto index = _namedElements.find(name);
+        return index != _namedElements.end() ? index->second.lock() : nullptr;
+    }
+
+    std::shared_ptr<StageInterface::Element> StageInterfaceImpl::addTemplate(const char *path) {
+        const std::unique_ptr<util::Description> &desc = _resourceProvider->getPrefab(path);
+        if (desc == nullptr) {
+            return nullptr;
+        }
+
+        const std::map<std::string, const util::Description *> descs = desc->getDescriptions();
+        ElementPtr root;
+
+        for (const auto &elementDesc : descs) {
+            if (const std::string *type = elementDesc.second->getString("type")) {
+                const std::size_t dot = elementDesc.first.rfind('.');
+                if (dot == std::string::npos && getElementByName(elementDesc.first.data())) {
+                    _platform->logError("[StageInterfaceImpl::addTemplate] Top level element '%s' already exists", elementDesc.first.data());
+                    return nullptr;
+                }
+                const ElementPtr parent = dot == std::string::npos ? nullptr : getElementByName(elementDesc.first.substr(0, dot).data());
+                const auto maker = uiElementMakers.find(*type);
+                ElementPtr element;
+
+                if (maker != uiElementMakers.end()) {
+                    element = maker->second(*this, parent, *elementDesc.second);
+                }
+                if (std::shared_ptr<ElementImpl> impl = ElementImpl::impl(element)) {
+                    impl->setName(elementDesc.first.substr(dot + 1));
+                    _namedElements[elementDesc.first] = impl;
+                    if (dot == std::string::npos) {
+                        root = element;
+                    }
+                }
+                else {
+                    _platform->logError("[StageInterfaceImpl::addTemplate] Unable to make '%s' of type = %s", elementDesc.first.data(), type->data());
+                    break;
+                }
+            }
+        }
+
+        return root;
+    }
+
     void StageInterfaceImpl::clear() {
         _topLevelElements.clear();
+        _namedElements.clear();
     }
 
     void StageInterfaceImpl::updateAndDraw(float dtSec) {

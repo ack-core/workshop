@@ -174,6 +174,11 @@ namespace ui {
         };
 
     public:
+        // Element makers by description 'type' (pivot, crop, image, img9slice, textline, textblock). Can be extended by user
+        //
+        std::unordered_map<std::string, std::shared_ptr<Element>(*)(StageInterface &stage, const std::shared_ptr<Element> &parent, const util::Description &desc)> uiElementMakers;
+
+    public:
         virtual auto getPlatform() const -> const foundation::PlatformInterfacePtr & = 0;
         virtual auto getResourceProvider() const -> const resource::ResourceProviderPtr & = 0;
         virtual auto getStatistics() const -> const StatInfo & = 0;
@@ -216,6 +221,17 @@ namespace ui {
         template<typename T> auto addExtensionElement(const std::shared_ptr<Element> &parent, T &&params) {
             return T::make(*this, parent, std::move(params));
         }
+
+        // Top level element tree from ui template. Each description name 'root.child.subchild' defines hierarchy, 'type' selects maker in uiElementMakers
+        // @path          - template path without extension
+        // @return        - root element or nullptr if template is invalid or top level element with root name exists
+        //
+        virtual auto addTemplate(const char *path) -> std::shared_ptr<Element> = 0;
+
+        // Get element added from template by its full name 'root.child.subchild'
+        // @return        - element or nullptr if there is no such element
+        //
+        virtual auto getElementByName(const char *name) -> std::shared_ptr<Element> = 0;
 
         // Remove all elements
         //
