@@ -12,7 +12,7 @@ namespace ui {
         struct JoystickParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
-            const math::vector2f anchorOffset = math::vector2f(0, 0);
+            const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *textureBackground = "";
             const char *textureThumb = "";
             const float maxThumbOffset = 50.0f;
@@ -27,7 +27,7 @@ namespace ui {
                     bg = stage.addImage(name, parent, StageInterface::ImageParams {
                         .anchorTarget = params.anchorTarget,
                         .anchor = params.anchor,
-                        .anchorOffset = params.anchorOffset,
+                        .offsetAndSize = params.offsetAndSize,
                         .texture = params.textureBackground,
                         .activeAreaOffset = 0.5f * info->width,
                         .activeAreaRadius = 0.75f * info->width
@@ -79,8 +79,7 @@ namespace ui {
         struct ImgButtonParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
-            const math::vector2f anchorOffset = math::vector2f(0, 0);
-            const math::vector2f size = math::vector2f(100.0f, 100.0f);
+            const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *textureBase = "";
             const char *textureOver = "";
             const char *texturePress = "";
@@ -93,7 +92,7 @@ namespace ui {
                 const resource::ResourceProviderPtr res = stage.getResourceProvider();
                 std::shared_ptr<StageInterface::Image> base = stage.addImage(name, parent, ui::StageInterface::ImageParams {
                     .anchor = params.anchor,
-                    .anchorOffset = params.anchorOffset,
+                    .offsetAndSize = params.offsetAndSize,
                     .texture = params.textureBase,
                 });
                 
@@ -157,8 +156,7 @@ namespace ui {
         struct Button9SliceParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
-            const math::vector2f anchorOffset = math::vector2f(0, 0);
-            const math::vector2f size = math::vector2f(100.0f, 100.0f);
+            const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *textureBase = "";
             const char *textureOver = "";
             const char *texturePress = "";
@@ -171,8 +169,7 @@ namespace ui {
                 const resource::ResourceProviderPtr res = stage.getResourceProvider();
                 std::shared_ptr<StageInterface::Img9Slice> base = stage.addImg9Slice(name, parent, ui::StageInterface::Img9SliceParams {
                     .anchor = params.anchor,
-                    .anchorOffset = params.anchorOffset,
-                    .size = params.size,
+                    .offsetAndSize = params.offsetAndSize,
                     .texture = params.textureBase,
                     .sliceArgs = params.sliceArgs,
                     .fill = ui::FillType::REPEAT
@@ -246,7 +243,7 @@ namespace ui {
         struct ImgSectorParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
-            const math::vector2f anchorOffset = math::vector2f(0, 0);
+            const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *texture = "";
 
             static auto make(StageInterface &stage, const std::optional<std::string> &name, const std::shared_ptr<StageInterface::Element> &parent, ImgSectorParams &&params) -> std::shared_ptr<ImgSector> {
@@ -273,13 +270,12 @@ namespace ui {
                 if (const resource::TextureInfo *info = res->getTextureInfo(params.texture)) {
                     std::shared_ptr<StageInterface::ImgCustom> img = stage.addImgCustom(std::nullopt, parent, ui::StageInterface::ImgCustomParams {
                         .anchor = params.anchor,
-                        .anchorOffset = params.anchorOffset,
+                        .offsetAndSize = params.offsetAndSize,
                         .texture = params.texture,
                         .layout = layout,
                         .shaderSource = shaderSrc
                     });
                     std::shared_ptr<ImgSector> result = std::make_shared<ImgSector>(img);
-                    img->setSize(math::vector2f(math::scalar(info->width), math::scalar(info->height)));
                     img->setDrawHandler([weak = std::weak_ptr<ImgSector>(result), platform = stage.getPlatform()](StageInterface::ImgCustom &img) {
                         if (auto owner = weak.lock()) {
                             if (owner->_dirty) {

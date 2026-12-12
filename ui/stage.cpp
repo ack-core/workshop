@@ -14,6 +14,10 @@ namespace ui {
         math::vector4f transform; //[angle, tx, ty, scale]
     };
 
+    math::vector2f sizeOrDefault(const math::vector4f &offsetAndSize, const math::vector2f &defaultSize) {
+        return math::vector2f(offsetAndSize.z > 0.0f ? offsetAndSize.z : defaultSize.x, offsetAndSize.w > 0.0f ? offsetAndSize.w : defaultSize.y);
+    }
+
     class StageFacility {
     public:
         virtual const foundation::PlatformInterfacePtr &getPlatform() const = 0;
@@ -1069,7 +1073,7 @@ namespace ui {
     
     std::shared_ptr<StageInterface::Pivot> StageInterfaceImpl::addPivot(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, PivotParams &&params) {
         std::shared_ptr<PivotImpl> result = std::make_shared<PivotImpl>(*this, parent);
-        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
+        result->setAnchor(params.anchorTarget, params.anchor, params.offsetAndSize.x, params.offsetAndSize.y);
         
         if (parent == nullptr) {
             _topLevelElements.emplace_back(result);
@@ -1085,8 +1089,8 @@ namespace ui {
     }
 
     std::shared_ptr<StageInterface::Crop> StageInterfaceImpl::addCrop(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, CropParams &&params) {
-        std::shared_ptr<CropImpl> result = std::make_shared<CropImpl>(*this, parent, params.size);
-        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
+        std::shared_ptr<CropImpl> result = std::make_shared<CropImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(100.0f, 100.0f)));
+        result->setAnchor(params.anchorTarget, params.anchor, params.offsetAndSize.x, params.offsetAndSize.y);
 
         if (parent == nullptr) {
             _topLevelElements.emplace_back(result);
@@ -1105,8 +1109,8 @@ namespace ui {
         std::shared_ptr<ImageImpl> result;
         
         if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
-            result = std::make_shared<ImageImpl>(*this, parent, math::vector2f(float(info->width), float(info->height)));
-            result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
+            result = std::make_shared<ImageImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(float(info->width), float(info->height))));
+            result->setAnchor(params.anchorTarget, params.anchor, params.offsetAndSize.x, params.offsetAndSize.y);
             result->setActiveArea(params.activeAreaOffset, params.activeAreaRadius);
             result->setTexture(params.texture);
             
@@ -1132,8 +1136,8 @@ namespace ui {
         
         if (const foundation::RenderShaderPtr &shader = _rendering->createShader(params.shaderSource, params.layout)) {
             if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
-                result = std::make_shared<ImgCustomImpl>(*this, parent, math::vector2f(float(info->width), float(info->height)), shader);
-                result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
+                result = std::make_shared<ImgCustomImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(float(info->width), float(info->height))), shader);
+                result->setAnchor(params.anchorTarget, params.anchor, params.offsetAndSize.x, params.offsetAndSize.y);
                 result->setTexture(params.texture);
                 
                 if (parent == nullptr) {
@@ -1159,8 +1163,8 @@ namespace ui {
         std::shared_ptr<Img9SliceImpl> result;
         
         if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
-            result = std::make_shared<Img9SliceImpl>(*this, parent, params.size, params.fill);
-            result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
+            result = std::make_shared<Img9SliceImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(float(info->width), float(info->height))), params.fill);
+            result->setAnchor(params.anchorTarget, params.anchor, params.offsetAndSize.x, params.offsetAndSize.y);
             result->setActiveArea(params.activeAreaOffset, params.activeAreaRadius);
             result->setTexture(params.texture, params.sliceArgs);
             
@@ -1183,7 +1187,7 @@ namespace ui {
 
     std::shared_ptr<StageInterface::TextLine> StageInterfaceImpl::addTextLine(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) {
         std::shared_ptr<TextLineImpl> result = std::make_shared<TextLineImpl>(*this, parent);
-        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
+        result->setAnchor(params.anchorTarget, params.anchor, params.offsetAndSize.x, params.offsetAndSize.y);
         result->setFontParameters(params.fontColor, params.fontSize, params.shadowOffset, params.shadowColor, params.shadowBlur);
 
         if (parent == nullptr) {
@@ -1201,9 +1205,9 @@ namespace ui {
     
     std::shared_ptr<StageInterface::TextBlock> StageInterfaceImpl::addTextBlock(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) {
         std::shared_ptr<TextBlockImpl> result = std::make_shared<TextBlockImpl>(*this, parent);
-        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
+        result->setAnchor(params.anchorTarget, params.anchor, params.offsetAndSize.x, params.offsetAndSize.y);
         result->setFontParameters(params.fontColor, params.fontSize, params.shadowOffset, params.shadowColor, params.shadowBlur);
-        result->setRectParameters(params.size, params.textAlign);
+        result->setRectParameters(sizeOrDefault(params.offsetAndSize, math::vector2f(100.0f, 100.0f)), params.textAlign);
 
         if (parent == nullptr) {
             _topLevelElements.emplace_back(result);

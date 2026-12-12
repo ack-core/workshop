@@ -122,23 +122,22 @@ namespace ui {
         // Anchors
         // Element is aligned to @anchorTarget (sibling) or to parent if target is nullptr (screen for top level)
         // @anchor is VERTICAL_HORIZONTAL. LEFT/CENTER/RIGHT, TOP/MIDDLE/BOTTOM - inside the target. *SIDE - outside, next to the target edge
-        // @anchorOffset moves element away from the aligned edge
+        // @offsetAndSize .xy moves element away from the aligned edge, .zw is size (zero is default: texture size for images)
         //
         struct PivotParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
-            const math::vector2f anchorOffset = math::vector2f(0, 0);
+            const math::vector4f offsetAndSize = math::vector4f(0.0f);
         };
         struct CropParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
-            const math::vector2f anchorOffset = math::vector2f(0, 0);
-            const math::vector2f size = math::vector2f(100.0f, 100.0f);
+            const math::vector4f offsetAndSize = math::vector4f(0.0f);
         };
         struct ImageParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
-            const math::vector2f anchorOffset = math::vector2f(0, 0);
+            const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *texture = "";
             const float activeAreaOffset = 0.0f;    // padding of touchable rect inside element bounds
             const float activeAreaRadius = 0.0f;    // extra touchable distance around touchable rect
@@ -146,8 +145,7 @@ namespace ui {
         struct ImgCustomParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
-            const math::vector2f anchorOffset = math::vector2f(0, 0);
-            const math::vector2f size = math::vector2f(100.0f, 100.0f);
+            const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char* texture = "";
             const foundation::InputLayout &layout;  // vertex layout of custom geometry
             const char *shaderSource = "";          // see RenderingInterface::createShader
@@ -155,8 +153,7 @@ namespace ui {
         struct Img9SliceParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
-            const math::vector2f anchorOffset = math::vector2f(0, 0);
-            const math::vector2f size = math::vector2f(100.0f, 100.0f);
+            const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *texture = "";
             const math::vector3f sliceArgs = math::vector3f(0, 0, 0);
             const float activeAreaOffset = 0.0f;
@@ -166,7 +163,7 @@ namespace ui {
         struct TextLineParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
-            const math::vector2f anchorOffset = math::vector2f(0, 0);
+            const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const std::uint8_t fontSize = 10;
             const math::color fontColor = math::color(1.0f, 1.0f, 1.0f, 1.0f);
             const math::color shadowColor = math::color(0.0f, 0.0f, 0.0f, 0.0f);
@@ -176,8 +173,7 @@ namespace ui {
         struct TextBlockParams {
             const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
-            const math::vector2f anchorOffset = math::vector2f(0, 0);
-            const math::vector2f size = math::vector2f(100.0f, 100.0f);
+            const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const TextAlign textAlign = TextAlign::LEFT;
             const std::uint8_t fontSize = 10;
             const math::color fontColor = math::color(1.0f, 1.0f, 1.0f, 1.0f);
