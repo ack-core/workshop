@@ -216,8 +216,8 @@ module.exports = {
             const text = await fetch('/fs/resources/prefabs/prefab.txt').then(r => r.text());
             const nodes = [...text.matchAll(/([\w.]+) \{\s*([^}]*?)\s*\}/g)].map(([, name, body]) => name + ': ' + body.split(/\s*\n\s*/).join(', '));
             return nodes.join('\n') == [
-                'new0: position : vector3f = 0.0000 0.0000 0.0000, resourcePath : string = "meshes/1x1x1", type : integer = 10',
-                'new0.new1: parentIndex : integer = 0, position : vector3f = 20.0000 0.0000 0.0000, resourcePath : string = "meshes/ruins", type : integer = 10',
+                'new0: resourcePath : string = "meshes/1x1x1", transform : vector4f[4] = 1.0000 0.0000 0.0000 0.0000  0.0000 1.0000 0.0000 0.0000  0.0000 0.0000 1.0000 0.0000  0.0000 0.0000 0.0000 1.0000, type : integer = 10',
+                'new0.new1: parentIndex : integer = 0, resourcePath : string = "meshes/ruins", transform : vector4f[4] = 1.0000 0.0000 0.0000 0.0000  0.0000 1.0000 0.0000 0.0000  0.0000 0.0000 1.0000 0.0000  20.0000 0.0000 0.0000 1.0000, type : integer = 10',
             ].join('\n');
         });
         await EXPECT_TRUE(page, async () => (await fetch('/data/prefabs.bin').then(r => r.text())).includes('prefabs/prefab\0'));

@@ -47,9 +47,9 @@ namespace game {
     }
 
     void EditorNodeParticles::update(float dtSec) {
-        globalPosition = localPosition + (parent ? parent->globalPosition : math::vector3f(0, 0, 0));
+        updateWorldTransform();
         if (particles) {
-            particles->setTransform(math::transform3f::identity().translated(globalPosition));
+            particles->setTransform(worldTransform);
             particles->setTimings(currentTime, 0.0f, {});
             currentTime += paused ? 0.0f : dtSec;
         }
@@ -129,7 +129,7 @@ namespace game {
     void EditorParticlesContext::update(float dtSec) {
         if (std::shared_ptr<EditorNodeParticles> node = std::dynamic_pointer_cast<EditorNodeParticles>(_nodeAccess.getSelectedNode().lock())) {
             if (node->particles) {
-                math::vector3f position = node->globalPosition;
+                math::vector3f position = node->worldTransform.v3.xyz;
                 
                 if (_endShapeTool && node->currentDesc.has_value()) {
                     _endShapeTool->setBase(position);

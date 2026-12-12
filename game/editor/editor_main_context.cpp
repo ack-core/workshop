@@ -85,7 +85,7 @@ namespace game {
         }
     }
     
-    void EditorMainContext::createNode(core::WorldInterface::NodeType type, const std::string &name, const math::vector3f &position, const std::string &resourcePath) {
+    void EditorMainContext::createNode(core::WorldInterface::NodeType type, const std::string &name, const math::transform3f &transform, const std::string &resourcePath) {
         const std::size_t typeIndex = std::size_t(type);
         const auto &value = _nodes.emplace(name, EditorNode::makeByType[typeIndex](typeIndex)).first;
         const std::string parentName = editor::getParentName(name);
@@ -100,7 +100,7 @@ namespace game {
             }
         }
         value->second->name = name;
-        value->second->localPosition = position;
+        value->second->localTransform = transform;
         value->second->setResourcePath(_api, resourcePath);
     }
     
@@ -157,8 +157,8 @@ namespace game {
         }
     }
     
-    std::unique_ptr<MovingTool> EditorMainContext::_makeMovingTool(math::vector3f &target) {
-        auto result = std::make_unique<MovingTool>(_api, _cameraAccess, target, 1.0f);
+    std::unique_ptr<MovingTool> EditorMainContext::_makeMovingTool(math::transform3f &target) {
+        auto result = std::make_unique<MovingTool>(_api, _cameraAccess, reinterpret_cast<math::vector3f &>(target.v3), 1.0f);
         result->setEditorMsg("engine.nodeCoordinates");
         result->setUseGrid(true);
         return result;
@@ -176,8 +176,8 @@ namespace game {
                 
                 const auto &value = _nodes.emplace(name, EditorNode::makeByType[typeIndex](typeIndex)).first;
                 value->second->name = name;
-                value->second->localPosition = _cameraAccess.getTarget();
-                _movingTool = _makeMovingTool(value->second->localPosition);
+                value->second->localTransform = math::transform3f::identity().translated(_cameraAccess.getTarget());
+                _movingTool = _makeMovingTool(value->second->localTransform);
                 const char *isPrefab = value->second->type == core::WorldInterface::NodeType::PREFAB ? " 1" : " 0";
                 _api.platform->sendEditorMsg("engine.nodeCreated", value->first + isPrefab);
             }
@@ -222,8 +222,8 @@ namespace game {
         const auto &index = _nodes.find(data);
         if (index != _nodes.end()) {
             _currentNode = index->second;
-            _movingTool = _makeMovingTool(index->second->localPosition);
-            _movingTool->setBase(index->second->parent ? index->second->parent->globalPosition : math::vector3f(0, 0, 0));
+            _movingTool = _makeMovingTool(index->second->localTransform);
+            _movingTool->setBase(index->second->parent ? math::vector3f(index->second->parent->worldTransform.v3.xyz) : math::vector3f(0, 0, 0));
             return false; // A typed context must handle this
         }
         else {
@@ -266,7 +266,7 @@ namespace game {
                                 tmp->parent->children.erase(tmp->name);
                             }
                             tmp->parent = newParentIndex->second;
-                            tmp->localPosition = {0, 0, 0};
+                            tmp->localTransform = math::transform3f::identity();
                         }
                     }
 
@@ -334,7 +334,7 @@ namespace game {
     
     bool EditorMainContext::_centerOnObject(const std::string &data) {
         if (std::shared_ptr<EditorNode> node = _currentNode.lock()) {
-            _cameraAccess.setTarget(node->globalPosition);
+            _cameraAccess.setTarget(node->worldTransform.v3.xyz);
         }
         return true;
     }
