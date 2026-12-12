@@ -10,7 +10,6 @@
 namespace ui {
     namespace extensions {
         struct JoystickParams {
-            const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *textureBackground = "";
@@ -25,7 +24,6 @@ namespace ui {
                 
                 if (const resource::TextureInfo *info = res->getTextureInfo(params.textureBackground)) {
                     bg = stage.addImage(name, parent, StageInterface::ImageParams {
-                        .anchorTarget = params.anchorTarget,
                         .anchor = params.anchor,
                         .offsetAndSize = params.offsetAndSize,
                         .texture = params.textureBackground,
@@ -76,7 +74,6 @@ namespace ui {
         //---
         
         struct ImgButtonParams {
-            const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *textureBase = "";
@@ -152,14 +149,13 @@ namespace ui {
         //---
 
         struct Button9SliceParams {
-            const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *textureBase = "";
             const char *textureOver = "";
             const char *texturePress = "";
-            const math::vector3f sliceArgs = 0.0f;
             const math::vector2f activeAreaOffsetAndRadius = math::vector2f(0.0f);
+            const math::vector3f sliceArgs = 0.0f;
             util::callback<void()> onPress;
             
             static auto make(StageInterface &stage, const std::optional<std::string> &name, const std::shared_ptr<StageInterface::Element> &parent, Button9SliceParams &&params) -> InteractorPtr {
@@ -168,6 +164,7 @@ namespace ui {
                     .anchor = params.anchor,
                     .offsetAndSize = params.offsetAndSize,
                     .texture = params.textureBase,
+                    .activeAreaOffsetAndRadius = params.activeAreaOffsetAndRadius,
                     .sliceArgs = params.sliceArgs,
                     .fill = ui::FillType::REPEAT
                 });
@@ -238,7 +235,6 @@ namespace ui {
             bool _dirty = true;
         };
         struct ImgSectorParams {
-            const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *texture = "";

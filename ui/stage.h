@@ -67,6 +67,7 @@ namespace ui {
         struct Element {
             virtual auto getPosition() const -> const math::vector2f & = 0;
             virtual auto getSize() const -> const math::vector2f & = 0;
+            virtual void setAnchor(const std::shared_ptr<Element> &target, Anchor anchor) = 0;
             virtual void setAnchorOffset(const math::vector2f &offset) = 0;
             virtual void setRotation(float angleDegrees) = 0;
             virtual auto getRotation() const -> float = 0;
@@ -120,29 +121,25 @@ namespace ui {
         
     public:
         // Anchors
-        // Element is aligned to @anchorTarget (sibling) or to parent if target is nullptr (screen for top level)
+        // Element is aligned to parent (screen for top level), or to a sibling via Element::setAnchor
         // @anchor is VERTICAL_HORIZONTAL. LEFT/CENTER/RIGHT, TOP/MIDDLE/BOTTOM - inside the target. *SIDE - outside, next to the target edge
         // @offsetAndSize .xy moves element away from the aligned edge, .zw is size (zero is default: texture size for images)
         //
         struct PivotParams {
-            const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
         };
         struct CropParams {
-            const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
         };
         struct ImageParams {
-            const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *texture = "";
             const math::vector2f activeAreaOffsetAndRadius = math::vector2f(0.0f);    // x: padding of touchable rect inside element bounds, y: extra touchable distance around touchable rect
         };
         struct ImgCustomParams {
-            const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char* texture = "";
@@ -150,36 +147,31 @@ namespace ui {
             const char *shaderSource = "";          // see RenderingInterface::createShader
         };
         struct Img9SliceParams {
-            const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *texture = "";
-            const math::vector3f sliceArgs = math::vector3f(0, 0, 0);
             const math::vector2f activeAreaOffsetAndRadius = math::vector2f(0.0f);
+            const math::vector3f sliceArgs = math::vector3f(0, 0, 0);
             const FillType fill = FillType::STRETCH; // how center part is drawn
         };
         struct TextLineParams {
-            const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const std::uint8_t fontSize = 10;
             const math::color fontColor = math::color(1.0f, 1.0f, 1.0f, 1.0f);
             const math::color shadowColor = math::color(0.0f, 0.0f, 0.0f, 0.0f);
-            const math::vector2f shadowOffset = {0, 0};
-            const std::uint8_t shadowBlur = 0;
+            const math::vector3f shadowOffsetAndBlur = math::vector3f(0.0f);
         };
         struct TextBlockParams {
-            const std::shared_ptr<StageInterface::Element> anchorTarget;
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const TextAlign textAlign = TextAlign::LEFT;
             const std::uint8_t fontSize = 10;
             const math::color fontColor = math::color(1.0f, 1.0f, 1.0f, 1.0f);
             const math::color shadowColor = math::color(0.0f, 0.0f, 0.0f, 0.0f);
-            const math::vector2f shadowOffset = {0, 0};
-            const std::uint8_t shadowBlur = 0;
+            const math::vector3f shadowOffsetAndBlur = math::vector3f(0.0f);
         };
-        
+
     public:
         virtual auto getPlatform() const -> const foundation::PlatformInterfacePtr & = 0;
         virtual auto getResourceProvider() const -> const resource::ResourceProviderPtr & = 0;

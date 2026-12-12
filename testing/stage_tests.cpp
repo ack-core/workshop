@@ -98,11 +98,13 @@ namespace test {
             .anchor = ui::Anchor::BOTTOM_RIGHT, .offsetAndSize = math::vector4f(math::vector2f{3.0f, 4.0f}, size)
         });
         ui::TextBlockPtr outsideRB = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchorTarget = lt, .anchor = ui::Anchor::BOTTOMSIDE_RIGHTSIDE, .offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)
+            .offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)
         });
         ui::TextBlockPtr outsideLT = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchorTarget = lt, .anchor = ui::Anchor::TOPSIDE_LEFTSIDE, .offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)
+            .offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)
         });
+        outsideRB->setAnchor(lt, ui::Anchor::BOTTOMSIDE_RIGHTSIDE);
+        outsideLT->setAnchor(lt, ui::Anchor::TOPSIDE_LEFTSIDE);
         api.stage->updateAndDraw(0.0f);
 
         EXPECT_EQ_F(lt->getPosition().x, 3.0f);                                     // left: offset from left
@@ -135,7 +137,8 @@ namespace test {
         ui::TextBlockPtr sliceCenter = api.stage->addTextBlock(std::nullopt, slice, {.anchor = ui::Anchor::MIDDLE_CENTER, .offsetAndSize = math::vector4f(0.0f, 0.0f, size)});
         ui::TextBlockPtr sliceRB = api.stage->addTextBlock(std::nullopt, slice, {.anchor = ui::Anchor::BOTTOM_RIGHT, .offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)});
         ui::TextBlockPtr sliceLT = api.stage->addTextBlock(std::nullopt, slice, {.offsetAndSize = math::vector4f(math::vector2f{3.0f, 4.0f}, size)});
-        ui::TextBlockPtr sibling = api.stage->addTextBlock(std::nullopt, nullptr, {.anchorTarget = slice, .anchor = ui::Anchor::BOTTOMSIDE_RIGHTSIDE, .offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)});
+        ui::TextBlockPtr sibling = api.stage->addTextBlock(std::nullopt, nullptr, {.offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)});
+        sibling->setAnchor(slice, ui::Anchor::BOTTOMSIDE_RIGHTSIDE);
         ui::TextBlockPtr cropRB = api.stage->addTextBlock(std::nullopt, crop, {.anchor = ui::Anchor::BOTTOM_RIGHT, .offsetAndSize = math::vector4f(0.0f, 0.0f, size)});
         ui::TextBlockPtr grandchild = api.stage->addTextBlock(std::nullopt, cropRB, {.offsetAndSize = math::vector4f(math::vector2f{1.0f, 1.0f}, size)});
         ui::TextBlockPtr imageCenter = api.stage->addTextBlock(std::nullopt, image, {.anchor = ui::Anchor::MIDDLE_CENTER, .offsetAndSize = math::vector4f(0.0f, 0.0f, size)});
@@ -675,7 +678,8 @@ namespace test {
         }
         void init(const API &api) override {
             _line = api.stage->addTextLine(std::nullopt, nullptr, {.offsetAndSize = {3.0f, 4.0f, 0.0f, 0.0f}, .fontSize = FONT_SIZE});
-            _next = api.stage->addTextBlock(std::nullopt, nullptr, {.anchorTarget = _line, .anchor = ui::Anchor::TOP_RIGHTSIDE});
+            _next = api.stage->addTextBlock(std::nullopt, nullptr, {});
+            _next->setAnchor(_line, ui::Anchor::TOP_RIGHTSIDE);
             api.fontAtlasProvider->prepareFontAtlas(TEXT, FONT_SIZE, 0, [this]() {
                 _line->setText(TEXT);
             });
@@ -1147,7 +1151,7 @@ namespace test {
                 _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 4.0f}, size), .fontSize = FONT_SIZE, .fontColor = RED}));
                 _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 56.0f}, size), .textAlign = ui::TextAlign::CENTER, .fontSize = FONT_SIZE, .fontColor = GREEN}));
                 _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 108.0f}, size), .textAlign = ui::TextAlign::RIGHT, .fontSize = FONT_SIZE, .fontColor = BLUE}));
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.offsetAndSize = math::vector4f(math::vector2f{88.0f, 4.0f}, size), .fontSize = FONT_SIZE, .shadowColor = RED, .shadowOffset = {3.0f, 3.0f}}));
+                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.offsetAndSize = math::vector4f(math::vector2f{88.0f, 4.0f}, size), .fontSize = FONT_SIZE, .shadowColor = RED, .shadowOffsetAndBlur = {3.0f, 3.0f, 0.0f}}));
                 _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.offsetAndSize = math::vector4f(math::vector2f{88.0f, 56.0f}, size), .fontSize = FONT_SIZE, .fontColor = GREEN}));
 
                 for (const ui::TextBlockPtr &block : _blocks) {
@@ -1388,7 +1392,7 @@ namespace test {
                 const math::color RED = {1.0f, 0.0f, 0.0f, 1.0f}, GREEN = {0.0f, 1.0f, 0.0f, 1.0f}, BLUE = {0.0f, 0.0f, 1.0f, 1.0f};
 
                 _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.offsetAndSize = {8.0f, 8.0f, 0.0f, 0.0f}, .fontSize = FONT_SIZE, .fontColor = RED}));
-                _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.offsetAndSize = {88.0f, 8.0f, 0.0f, 0.0f}, .fontSize = FONT_SIZE, .shadowColor = RED, .shadowOffset = {3.0f, 3.0f}}));
+                _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.offsetAndSize = {88.0f, 8.0f, 0.0f, 0.0f}, .fontSize = FONT_SIZE, .shadowColor = RED, .shadowOffsetAndBlur = {3.0f, 3.0f, 0.0f}}));
                 _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.offsetAndSize = {8.0f, 56.0f, 0.0f, 0.0f}, .fontSize = FONT_SIZE, .fontColor = GREEN}));
                 _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.offsetAndSize = {88.0f, 56.0f, 0.0f, 0.0f}, .fontSize = FONT_SIZE, .fontColor = BLUE}));
 
