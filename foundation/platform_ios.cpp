@@ -500,7 +500,9 @@ namespace foundation {
     }
 
     void IOSPlatform::sendKeyboardEvent(const PlatformKeyboardEventArgs &args) {
-        dispatchHandlers(g_keyboardHandlers, args);
+        if (args.key < Key::_count) {
+            dispatchHandlers(g_keyboardHandlers, args);
+        }
     }
 
     void IOSPlatform::setLoop(util::callback<void(float)> &&updateAndDraw) {

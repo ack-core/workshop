@@ -524,7 +524,9 @@ namespace foundation {
     }
 
     void MacPlatform::sendKeyboardEvent(const PlatformKeyboardEventArgs &args) {
-        dispatchHandlers(g_keyboardHandlers, args);
+        if (args.key < Key::_count) {
+            dispatchHandlers(g_keyboardHandlers, args);
+        }
     }
 
     void MacPlatform::setLoop(util::callback<void(float)> &&updateAndDraw) {
