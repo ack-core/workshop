@@ -428,6 +428,58 @@ namespace test {
 }
 
 namespace test {
+    class fontatlas_provider_glyph_vertical_metrics_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<fontatlas_provider_glyph_vertical_metrics_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            api.fontAtlasProvider->prepareFontAtlas(TEXT, FONT_SIZE, 0, [this, fonts = api.fontAtlasProvider]() {
+                fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _chars);
+            });
+        }
+        bool testResult(const API &api) override {
+            EXPECT_EQ(_chars.size(), 9);
+            const resource::FontCharInfo &H = _chars[0], &x = _chars[1], &A = _chars[2], &n = _chars[3];
+            const resource::FontCharInfo &g = _chars[4], &p = _chars[5], &y = _chars[6], &dash = _chars[7], &dot = _chars[8];
+            const auto bottom = [](const resource::FontCharInfo &ch) {
+                return ch.voffset + ch.pxSize.y;
+            };
+
+            EXPECT_LT(std::abs(bottom(x) - bottom(H)), 1.01f);
+            EXPECT_LT(std::abs(bottom(A) - bottom(H)), 1.01f);
+            EXPECT_LT(std::abs(bottom(n) - bottom(H)), 1.01f);
+            EXPECT_LT(std::abs(bottom(dot) - bottom(H)), 1.01f);
+            EXPECT_LT(bottom(H) + 1.0f, bottom(g));
+            EXPECT_LT(bottom(H) + 1.0f, bottom(p));
+            EXPECT_LT(bottom(H) + 1.0f, bottom(y));
+
+            EXPECT_LT(H.voffset, x.voffset);
+            EXPECT_LT(H.voffset, n.voffset);
+            EXPECT_LT(x.voffset, dash.voffset);
+            EXPECT_LT(bottom(dash), bottom(H));
+            EXPECT_LT(dash.pxSize.y, H.pxSize.y * 0.25f);
+            EXPECT_LT(dash.pxSize.y, dash.pxSize.x);
+            EXPECT_LT(dot.pxSize.x, x.pxSize.x);
+            EXPECT_LT(dot.pxSize.y, x.pxSize.y);
+            EXPECT_LT(dot.advance, H.advance);
+
+            for (const resource::FontCharInfo &ch : _chars) {
+                EXPECT_FALSE(ch.lsb + ch.pxSize.x > ch.advance + 1.0f);
+            }
+            return true;
+        }
+
+    private:
+        static constexpr const char *TEXT = "HxAngpy-.";
+        static constexpr std::uint8_t FONT_SIZE = 40;
+
+        std::vector<resource::FontCharInfo> _chars;
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
@@ -435,6 +487,7 @@ namespace test {
         REGISTER_STEP_TEST(fontatlas_provider_atlas_rows_test);
         REGISTER_STEP_TEST(fontatlas_provider_atlas_overflow_test);
         REGISTER_STEP_TEST(fontatlas_provider_utf8_multibyte_and_repeats_test);
+        REGISTER_STEP_TEST(fontatlas_provider_glyph_vertical_metrics_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_levels_atlas_test);
