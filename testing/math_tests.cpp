@@ -1070,6 +1070,34 @@ namespace test {
 
         return true;
     }
+
+    bool segmentBBoxCases(const API &api, const math::vector3f &o) {
+        const math::bound3f bb = {o.x, o.y, o.z, o.x + 1.0f, o.y + 1.0f, o.z + 1.0f};
+        const auto hit = [&](const math::vector3f &start, const math::vector3f &dir) {
+            return math::intersectSegmentBBox(o + start, dir, bb);
+        };
+
+        EXPECT_TRUE(hit({-1.0f, 0.5f, 0.5f}, {2.0f, 0.0f, 0.0f}));
+        EXPECT_FALSE(hit({-1.0f, 0.5f, 0.5f}, {0.5f, 0.0f, 0.0f}));
+        EXPECT_TRUE(hit({-1.0f, 0.5f, 0.5f}, {1.0f, 0.0f, 0.0f}));
+        EXPECT_TRUE(hit({0.5f, 0.5f, 0.5f}, {5.0f, -3.0f, 2.0f}));
+        EXPECT_TRUE(hit({0.5f, 0.5f, 0.5f}, {0.0f, 0.0f, 0.0f}));
+        EXPECT_FALSE(hit({1.5f, 0.5f, 0.5f}, {0.0f, 0.0f, 0.0f}));
+        EXPECT_FALSE(hit({2.0f, 0.5f, 0.5f}, {1.0f, 0.0f, 0.0f}));
+        EXPECT_TRUE(hit({2.0f, 0.5f, 0.5f}, {-3.0f, 0.0f, 0.0f}));
+        EXPECT_FALSE(hit({-1.0f, 2.0f, 0.5f}, {2.0f, 0.0f, 0.0f}));
+        EXPECT_TRUE(hit({-1.0f, 1.0f, 0.5f}, {2.0f, 0.0f, 0.0f}));
+        EXPECT_TRUE(hit({-1.0f, 0.0f, 0.5f}, {2.0f, 0.0f, 0.0f}));
+        EXPECT_FALSE(hit({-0.5f, 2.6f, 0.5f}, {3.0f, -3.0f, 0.0f}));
+        EXPECT_TRUE(hit({-0.5f, 2.4f, 0.5f}, {3.0f, -3.0f, 0.0f}));
+        return true;
+    }
+
+    bool math_intersect_segment_bbox_test(const API &api) {
+        EXPECT_TRUE(segmentBBoxCases(api, {0.0f, 0.0f, 0.0f}));
+        EXPECT_TRUE(segmentBBoxCases(api, {-2.0f, -1.0f, 3.0f}));
+        return true;
+    }
 }
 
 
@@ -1103,5 +1131,6 @@ namespace test {
         REGISTER_UNIT_TEST(math_swizzle_self_assignment_test);
         REGISTER_UNIT_TEST(math_vector_int_ctors_test);
         REGISTER_UNIT_TEST(math_vector_comparison_test);
+        REGISTER_UNIT_TEST(math_intersect_segment_bbox_test);
     }
 }
