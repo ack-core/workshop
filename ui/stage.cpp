@@ -948,14 +948,13 @@ namespace ui {
 
     public:
         auto getStatistics() const -> const StatInfo & override { return _statistics; }
-        auto getNamedElement(const std::string &name) -> std::shared_ptr<Element> override;
-        auto addPivot(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, PivotParams &&params) -> std::shared_ptr<Pivot> override;
-        auto addCrop(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, CropParams &&params) -> std::shared_ptr<Crop> override;
-        auto addImage(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ImageParams &&params) -> std::shared_ptr<Image> override;
-        auto addImgCustom(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) -> std::shared_ptr<ImgCustom> override;
-        auto addImg9Slice(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) -> std::shared_ptr<Img9Slice> override;
-        auto addTextLine(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) -> std::shared_ptr<TextLine> override;
-        auto addTextBlock(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) -> std::shared_ptr<TextBlock> override;
+        auto addPivot(const std::shared_ptr<Element> &parent, PivotParams &&params) -> std::shared_ptr<Pivot> override;
+        auto addCrop(const std::shared_ptr<Element> &parent, CropParams &&params) -> std::shared_ptr<Crop> override;
+        auto addImage(const std::shared_ptr<Element> &parent, ImageParams &&params) -> std::shared_ptr<Image> override;
+        auto addImgCustom(const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) -> std::shared_ptr<ImgCustom> override;
+        auto addImg9Slice(const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) -> std::shared_ptr<Img9Slice> override;
+        auto addTextLine(const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) -> std::shared_ptr<TextLine> override;
+        auto addTextBlock(const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) -> std::shared_ptr<TextBlock> override;
 
         void clear() override;
         void updateAndDraw(float dtSec) override;
@@ -1057,18 +1056,7 @@ namespace ui {
         _platform->removeEventHandler(_resizeToken);
     }
     
-    std::shared_ptr<StageInterface::Element> StageInterfaceImpl::getNamedElement(const std::string &name) {
-        auto index = _namedElements.find(name);
-        if (index != _namedElements.end()) {
-            if (auto ptr = index->second.lock()) {
-                return ptr;
-            }
-        }
-        
-        return {};
-    }
-    
-    std::shared_ptr<StageInterface::Pivot> StageInterfaceImpl::addPivot(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, PivotParams &&params) {
+    std::shared_ptr<StageInterface::Pivot> StageInterfaceImpl::addPivot(const std::shared_ptr<Element> &parent, PivotParams &&params) {
         std::shared_ptr<PivotImpl> result = std::make_shared<PivotImpl>(*this, parent);
         result->setAnchor(nullptr, params.anchor);
         result->setAnchorOffset(params.offsetAndSize.xy);
@@ -1079,14 +1067,11 @@ namespace ui {
         else {
             std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
         }
-        if (name.has_value()) {
-            _namedElements.emplace(*name, result);
-        }
         
         return result;
     }
 
-    std::shared_ptr<StageInterface::Crop> StageInterfaceImpl::addCrop(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, CropParams &&params) {
+    std::shared_ptr<StageInterface::Crop> StageInterfaceImpl::addCrop(const std::shared_ptr<Element> &parent, CropParams &&params) {
         std::shared_ptr<CropImpl> result = std::make_shared<CropImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(100.0f, 100.0f)));
         result->setAnchor(nullptr, params.anchor);
         result->setAnchorOffset(params.offsetAndSize.xy);
@@ -1097,14 +1082,11 @@ namespace ui {
         else {
             std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
         }
-        if (name.has_value()) {
-            _namedElements.emplace(*name, result);
-        }
 
         return result;
     }
 
-    std::shared_ptr<StageInterface::Image> StageInterfaceImpl::addImage(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ImageParams &&params) {
+    std::shared_ptr<StageInterface::Image> StageInterfaceImpl::addImage(const std::shared_ptr<Element> &parent, ImageParams &&params) {
         std::shared_ptr<ImageImpl> result;
         
         if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
@@ -1120,9 +1102,6 @@ namespace ui {
             else {
                 std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
             }
-            if (name.has_value()) {
-                _namedElements.emplace(*name, result);
-            }
         }
         else {
             _platform->logError("[StageInterfaceImpl::addImage] '%s' is not existing texture\n", params.texture);
@@ -1131,7 +1110,7 @@ namespace ui {
         return result;
     }
     
-    std::shared_ptr<StageInterface::ImgCustom> StageInterfaceImpl::addImgCustom(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) {
+    std::shared_ptr<StageInterface::ImgCustom> StageInterfaceImpl::addImgCustom(const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) {
         std::shared_ptr<ImgCustomImpl> result;
         
         if (const foundation::RenderShaderPtr &shader = _rendering->createShader(params.shaderSource, params.layout)) {
@@ -1147,9 +1126,6 @@ namespace ui {
                 else {
                     std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
                 }
-                if (name.has_value()) {
-                    _namedElements.emplace(*name, result);
-                }
             }
             else {
                 _platform->logError("[StageInterfaceImpl::addImgCustom] '%s' is not existing texture\n", params.texture);
@@ -1160,7 +1136,7 @@ namespace ui {
 
     }
     
-    std::shared_ptr<StageInterface::Img9Slice> StageInterfaceImpl::addImg9Slice(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) {
+    std::shared_ptr<StageInterface::Img9Slice> StageInterfaceImpl::addImg9Slice(const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) {
         std::shared_ptr<Img9SliceImpl> result;
         
         if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
@@ -1176,9 +1152,6 @@ namespace ui {
             else {
                 std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
             }
-            if (name.has_value()) {
-                _namedElements.emplace(*name, result);
-            }
         }
         else {
             _platform->logError("[StageInterfaceImpl::addImg9Slice] '%s' is not existing texture\n", params.texture);
@@ -1187,7 +1160,7 @@ namespace ui {
         return result;
     }
 
-    std::shared_ptr<StageInterface::TextLine> StageInterfaceImpl::addTextLine(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) {
+    std::shared_ptr<StageInterface::TextLine> StageInterfaceImpl::addTextLine(const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) {
         std::shared_ptr<TextLineImpl> result = std::make_shared<TextLineImpl>(*this, parent);
         result->setAnchor(nullptr, params.anchor);
         result->setAnchorOffset(params.offsetAndSize.xy);
@@ -1199,14 +1172,11 @@ namespace ui {
         else {
             std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
         }
-        if (name.has_value()) {
-            _namedElements.emplace(*name, result);
-        }
 
         return result;
     }
     
-    std::shared_ptr<StageInterface::TextBlock> StageInterfaceImpl::addTextBlock(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) {
+    std::shared_ptr<StageInterface::TextBlock> StageInterfaceImpl::addTextBlock(const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) {
         std::shared_ptr<TextBlockImpl> result = std::make_shared<TextBlockImpl>(*this, parent);
         result->setAnchor(nullptr, params.anchor);
         result->setAnchorOffset(params.offsetAndSize.xy);
@@ -1219,16 +1189,12 @@ namespace ui {
         else {
             std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
         }
-        if (name.has_value()) {
-            _namedElements.emplace(*name, result);
-        }
 
         return result;
     }
     
     void StageInterfaceImpl::clear() {
         _topLevelElements.clear();
-        _namedElements.clear();
     }
 
     void StageInterfaceImpl::updateAndDraw(float dtSec) {
@@ -1237,15 +1203,6 @@ namespace ui {
 
         if (_uiShader == nullptr) {
             _uiShader = _rendering->createShader(g_uiShaderSrc, layouts::VTXUIUV);
-        }
-        
-        for (auto index = _namedElements.begin(); index != _namedElements.end(); ) {
-            if (index->second.expired()) {
-                index = _namedElements.erase(index);
-            }
-            else {
-                ++index;
-            }
         }
         
         _rendering->forTarget(nullptr, nullptr, std::nullopt, [&](foundation::RenderingInterface &rendering) {

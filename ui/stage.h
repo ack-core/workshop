@@ -177,49 +177,43 @@ namespace ui {
         virtual auto getResourceProvider() const -> const resource::ResourceProviderPtr & = 0;
         virtual auto getStatistics() const -> const StatInfo & = 0;
 
-        // Get element added with name
-        // @return - element or nullptr if there is no such element
-        //
-        virtual auto getNamedElement(const std::string &name) -> std::shared_ptr<Element> = 0;
-
         // Invisible element to group others. Can be positioned by anchor, in screen or in world
-        // @name          - optional name to find element with getNamedElement
         // @parent        - parent element or nullptr. Top level element exists while returned pointer is held, child exists while parent exists
         // @params        - parameters (individual for each type)
         //
-        virtual auto addPivot(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::PivotParams &&params) -> std::shared_ptr<Pivot> = 0;
+        virtual auto addPivot(const std::shared_ptr<Element> &parent, ui::StageInterface::PivotParams &&params) -> std::shared_ptr<Pivot> = 0;
 
         // Invisible element of @size. Children are drawn and touched only inside its rectangle
         //
-        virtual auto addCrop(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::CropParams &&params) -> std::shared_ptr<Crop> = 0;
+        virtual auto addCrop(const std::shared_ptr<Element> &parent, ui::StageInterface::CropParams &&params) -> std::shared_ptr<Crop> = 0;
 
         // Image with texture size
         // @return        - element or nullptr if texture doesn't exist
         //
-        virtual auto addImage(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::ImageParams &&params) -> std::shared_ptr<Image> = 0;
+        virtual auto addImage(const std::shared_ptr<Element> &parent, ui::StageInterface::ImageParams &&params) -> std::shared_ptr<Image> = 0;
 
         // Image drawn with custom shader and geometry
         // @return        - element or nullptr if shader or texture is invalid
         //
-        virtual auto addImgCustom(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) -> std::shared_ptr<ImgCustom> = 0;
+        virtual auto addImgCustom(const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) -> std::shared_ptr<ImgCustom> = 0;
 
         // Resizable image from 9-slice texture
         // @return        - element or nullptr if texture doesn't exist
         //
-        virtual auto addImg9Slice(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) -> std::shared_ptr<Img9Slice> = 0;
+        virtual auto addImg9Slice(const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) -> std::shared_ptr<Img9Slice> = 0;
 
         // Single line text sized by its content
         //
-        virtual auto addTextLine(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) -> std::shared_ptr<TextLine> = 0;
+        virtual auto addTextLine(const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) -> std::shared_ptr<TextLine> = 0;
 
         // Multiline text wrapped into @size and aligned by @textAlign
         //
-        virtual auto addTextBlock(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) -> std::shared_ptr<TextBlock> = 0;
+        virtual auto addTextBlock(const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) -> std::shared_ptr<TextBlock> = 0;
 
-        // Add user-defined element. T must provide static T::make(stage, name, parent, params)
+        // Add user-defined element. T must provide static T::make(stage, parent, params)
         //
-        template<typename T> auto addExtensionElement(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, T &&params) {
-            return T::make(*this, name, parent, std::move(params));
+        template<typename T> auto addExtensionElement(const std::shared_ptr<Element> &parent, T &&params) {
+            return T::make(*this, parent, std::move(params));
         }
 
         // Remove all elements

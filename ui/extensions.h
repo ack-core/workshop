@@ -17,22 +17,22 @@ namespace ui {
             const float maxThumbOffset = 50.0f;
             util::callback<void(const math::vector2f &direction)> onChange;
 
-            static auto make(StageInterface &stage, const std::optional<std::string> &name, const std::shared_ptr<StageInterface::Element> &parent, JoystickParams &&params) -> InteractorPtr {
+            static auto make(StageInterface &stage, const std::shared_ptr<StageInterface::Element> &parent, JoystickParams &&params) -> InteractorPtr {
                 std::shared_ptr<StageInterface::Image> bg = nullptr;
                 const resource::ResourceProviderPtr res = stage.getResourceProvider();
                 float maxOffset = params.maxThumbOffset;
                 
                 if (const resource::TextureInfo *info = res->getTextureInfo(params.textureBackground)) {
-                    bg = stage.addImage(name, parent, StageInterface::ImageParams {
+                    bg = stage.addImage(parent, StageInterface::ImageParams {
                         .anchor = params.anchor,
                         .offsetAndSize = params.offsetAndSize,
                         .texture = params.textureBackground,
                         .activeAreaOffsetAndRadius = math::vector2f(0.5f, 0.75f) * float(info->width)
                     });
-                    auto pivot = stage.addPivot(std::nullopt, bg, StageInterface::PivotParams {
+                    auto pivot = stage.addPivot(bg, StageInterface::PivotParams {
                         .anchor = Anchor::MIDDLE_CENTER,
                     });
-                    auto thumb = stage.addImage(std::nullopt, pivot, StageInterface::ImageParams {
+                    auto thumb = stage.addImage(pivot, StageInterface::ImageParams {
                         .anchor = Anchor::MIDDLE_CENTER,
                         .texture = params.textureThumb,
                     });
@@ -83,9 +83,9 @@ namespace ui {
             const math::vector2f activeAreaOffsetAndRadius = math::vector2f(0.0f);
             util::callback<void()> onPress;
             
-            static auto make(StageInterface &stage, const std::optional<std::string> &name, const std::shared_ptr<StageInterface::Element> &parent, ImgButtonParams &&params) -> InteractorPtr {
+            static auto make(StageInterface &stage, const std::shared_ptr<StageInterface::Element> &parent, ImgButtonParams &&params) -> InteractorPtr {
                 const resource::ResourceProviderPtr res = stage.getResourceProvider();
-                std::shared_ptr<StageInterface::Image> base = stage.addImage(name, parent, ui::StageInterface::ImageParams {
+                std::shared_ptr<StageInterface::Image> base = stage.addImage(parent, ui::StageInterface::ImageParams {
                     .anchor = params.anchor,
                     .offsetAndSize = params.offsetAndSize,
                     .texture = params.textureBase,
@@ -158,9 +158,9 @@ namespace ui {
             const math::vector3f sliceArgs = 0.0f;
             util::callback<void()> onPress;
             
-            static auto make(StageInterface &stage, const std::optional<std::string> &name, const std::shared_ptr<StageInterface::Element> &parent, Button9SliceParams &&params) -> InteractorPtr {
+            static auto make(StageInterface &stage, const std::shared_ptr<StageInterface::Element> &parent, Button9SliceParams &&params) -> InteractorPtr {
                 const resource::ResourceProviderPtr res = stage.getResourceProvider();
-                std::shared_ptr<StageInterface::Img9Slice> base = stage.addImg9Slice(name, parent, ui::StageInterface::Img9SliceParams {
+                std::shared_ptr<StageInterface::Img9Slice> base = stage.addImg9Slice(parent, ui::StageInterface::Img9SliceParams {
                     .anchor = params.anchor,
                     .offsetAndSize = params.offsetAndSize,
                     .texture = params.textureBase,
@@ -239,7 +239,7 @@ namespace ui {
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char *texture = "";
 
-            static auto make(StageInterface &stage, const std::optional<std::string> &name, const std::shared_ptr<StageInterface::Element> &parent, ImgSectorParams &&params) -> std::shared_ptr<ImgSector> {
+            static auto make(StageInterface &stage, const std::shared_ptr<StageInterface::Element> &parent, ImgSectorParams &&params) -> std::shared_ptr<ImgSector> {
                 const resource::ResourceProviderPtr res = stage.getResourceProvider();
                 const char *shaderSrc = R"(
                     inout {
@@ -261,7 +261,7 @@ namespace ui {
                     }
                 };
                 if (const resource::TextureInfo *info = res->getTextureInfo(params.texture)) {
-                    std::shared_ptr<StageInterface::ImgCustom> img = stage.addImgCustom(std::nullopt, parent, ui::StageInterface::ImgCustomParams {
+                    std::shared_ptr<StageInterface::ImgCustom> img = stage.addImgCustom(parent, ui::StageInterface::ImgCustomParams {
                         .anchor = params.anchor,
                         .offsetAndSize = params.offsetAndSize,
                         .texture = params.texture,
