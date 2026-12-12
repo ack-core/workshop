@@ -1022,27 +1022,6 @@ namespace {
             output_color[0] = input_color * _lerp(texcolor, float4(1.0, 1.0, 1.0, texcolor.r), input_args.x);
         }
     )";
-
-    const char *g_anchorNames[] = {
-        "TOPSIDE_LEFTSIDE", "TOPSIDE_LEFT", "TOPSIDE_CENTER", "TOPSIDE_RIGHT", "TOPSIDE_RIGHTSIDE",
-        "TOP_LEFTSIDE", "TOP_LEFT", "TOP_CENTER", "TOP_RIGHT", "TOP_RIGHTSIDE",
-        "MIDDLE_LEFTSIDE", "MIDDLE_LEFT", "MIDDLE_CENTER", "MIDDLE_RIGHT", "MIDDLE_RIGHTSIDE",
-        "BOTTOM_LEFTSIDE", "BOTTOM_LEFT", "BOTTOM_CENTER", "BOTTOM_RIGHT", "BOTTOM_RIGHTSIDE",
-        "BOTTOMSIDE_LEFTSIDE", "BOTTOMSIDE_LEFT", "BOTTOMSIDE_CENTER", "BOTTOMSIDE_RIGHT", "BOTTOMSIDE_RIGHTSIDE"
-    };
-    const char *g_textAlignNames[] = { "LEFT", "CENTER", "RIGHT" };
-    const char *g_fillTypeNames[] = { "NONE", "STRETCH", "REPEAT" };
-
-    template<typename T, std::size_t N> auto getEnum(const util::Description &desc, const char *name, const char *(&names)[N], T def) -> T {
-        if (const std::string *value = desc.getString(name)) {
-            for (std::size_t i = 0; i < N; i++) {
-                if (*value == names[i]) {
-                    return T(i);
-                }
-            }
-        }
-        return def;
-    }
 }
 
 namespace ui {
@@ -1086,19 +1065,19 @@ namespace ui {
 
         uiElementMakers["pivot"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
             return stage.addPivot(parent, PivotParams {
-                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
                 .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
             });
         };
         uiElementMakers["crop"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
             return stage.addCrop(parent, CropParams {
-                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
                 .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
             });
         };
         uiElementMakers["image"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
             return stage.addImage(parent, ImageParams {
-                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
                 .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
                 .texture = desc.getString("texture", "").c_str(),
                 .activeAreaOffsetAndRadius = desc.getVector2f("activeAreaOffsetAndRadius", math::vector2f(0.0f)),
@@ -1106,17 +1085,17 @@ namespace ui {
         };
         uiElementMakers["img9slice"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
             return stage.addImg9Slice(parent, Img9SliceParams {
-                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
                 .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
                 .texture = desc.getString("texture", "").c_str(),
                 .activeAreaOffsetAndRadius = desc.getVector2f("activeAreaOffsetAndRadius", math::vector2f(0.0f)),
                 .sliceArgs = desc.getVector3f("sliceArgs", math::vector3f(0.0f)),
-                .fill = getEnum(desc, "fill", g_fillTypeNames, FillType::STRETCH),
+                .fill = getEnum(desc, "fill", FILL_TYPE_NAMES, FillType::STRETCH),
             });
         };
         uiElementMakers["textline"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
             return stage.addTextLine(parent, TextLineParams {
-                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
                 .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
                 .fontSize = std::uint8_t(desc.getInteger("fontSize", 10)),
                 .fontColor = desc.getVector4f("fontColor", math::vector4f(1.0f)),
@@ -1126,9 +1105,9 @@ namespace ui {
         };
         uiElementMakers["textblock"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
             return stage.addTextBlock(parent, TextBlockParams {
-                .anchor = getEnum(desc, "anchor", g_anchorNames, Anchor::TOP_LEFT),
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
                 .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
-                .textAlign = getEnum(desc, "textAlign", g_textAlignNames, TextAlign::LEFT),
+                .textAlign = getEnum(desc, "textAlign", TEXT_ALIGN_NAMES, TextAlign::LEFT),
                 .fontSize = std::uint8_t(desc.getInteger("fontSize", 10)),
                 .fontColor = desc.getVector4f("fontColor", math::vector4f(1.0f)),
                 .shadowColor = desc.getVector4f("shadowColor", math::vector4f(0.0f)),

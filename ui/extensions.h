@@ -345,7 +345,41 @@ namespace ui {
         };
         using ImgSectorPtr = std::shared_ptr<ImgSector>;
 
-        
+        //---
+
+        // Add extension makers to stage.uiElementMakers
+        //
+        inline void registerExtensions(StageInterface &stage) {
+            stage.uiElementMakers["imgbutton"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+                return ImgButtonParams::make(stage, parent, ImgButtonParams {
+                    .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
+                    .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+                    .textureBase = desc.getString("textureBase", "").c_str(),
+                    .textureOver = desc.getString("textureOver", "").c_str(),
+                    .texturePress = desc.getString("texturePress", "").c_str(),
+                    .textureDisabled = desc.getString("textureDisabled", "").c_str(),
+                    .activeAreaOffsetAndRadius = desc.getVector2f("activeAreaOffsetAndRadius", math::vector2f(0.0f)),
+                });
+            };
+            stage.uiElementMakers["button9slice"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+                return Button9SliceParams::make(stage, parent, Button9SliceParams {
+                    .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
+                    .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+                    .textureBase = desc.getString("textureBase", "").c_str(),
+                    .textureOver = desc.getString("textureOver", "").c_str(),
+                    .texturePress = desc.getString("texturePress", "").c_str(),
+                    .activeAreaOffsetAndRadius = desc.getVector2f("activeAreaOffsetAndRadius", math::vector2f(0.0f)),
+                    .sliceArgs = desc.getVector3f("sliceArgs", math::vector3f(0.0f)),
+                });
+            };
+            stage.uiElementMakers["imgsector"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+                return ImgSectorParams::make(stage, parent, ImgSectorParams {
+                    .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
+                    .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+                    .texture = desc.getString("texture", "").c_str(),
+                });
+            };
+        }
     }
 }
 

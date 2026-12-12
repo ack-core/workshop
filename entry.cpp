@@ -8,6 +8,7 @@
 #include "core/raycast.h"
 #include "core/simulation.h"
 #include "ui/stage.h"
+#include "ui/extensions.h"
 
 #if defined(IS_GAME) || defined(IS_EDITOR)
 #include "game/state_manager.h"
@@ -40,6 +41,7 @@ extern "C" void initialize() {
         simulation = core::SimulationInterface::instance(platform, scene);
         world = core::WorldInterface::instance(platform, resourceProvider, scene, raycast, simulation);
         stage = ui::StageInterface::instance(platform, rendering, resourceProvider, fontAtlasProvider);
+        ui::extensions::registerExtensions(*stage);
 
         stateManager = game::StateManager::instance(platform, resourceProvider, fontAtlasProvider, scene, world, raycast, simulation, stage);
         stateManager->switchToState("default");
@@ -86,6 +88,7 @@ extern "C" void initialize() {
     simulation = core::SimulationInterface::instance(platform, scene);
     fontAtlasProvider = resource::FontAtlasProvider::instance(platform, rendering);
     stage = ui::StageInterface::instance(platform, rendering, resourceProvider, fontAtlasProvider);
+    ui::extensions::registerExtensions(*stage);
 
     testRunner = std::make_unique<test::TestRunner>(platform, rendering, resourceProvider, fontAtlasProvider, scene, raycast, simulation, stage);
     test::registerMathTests(*testRunner);

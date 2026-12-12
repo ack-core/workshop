@@ -39,6 +39,29 @@ namespace ui {
         REPEAT
     };
 
+    inline const char *ANCHOR_NAMES[] = {
+        "TOPSIDE_LEFTSIDE", "TOPSIDE_LEFT", "TOPSIDE_CENTER", "TOPSIDE_RIGHT", "TOPSIDE_RIGHTSIDE",
+        "TOP_LEFTSIDE", "TOP_LEFT", "TOP_CENTER", "TOP_RIGHT", "TOP_RIGHTSIDE",
+        "MIDDLE_LEFTSIDE", "MIDDLE_LEFT", "MIDDLE_CENTER", "MIDDLE_RIGHT", "MIDDLE_RIGHTSIDE",
+        "BOTTOM_LEFTSIDE", "BOTTOM_LEFT", "BOTTOM_CENTER", "BOTTOM_RIGHT", "BOTTOM_RIGHTSIDE",
+        "BOTTOMSIDE_LEFTSIDE", "BOTTOMSIDE_LEFT", "BOTTOMSIDE_CENTER", "BOTTOMSIDE_RIGHT", "BOTTOMSIDE_RIGHTSIDE"
+    };
+    inline const char *TEXT_ALIGN_NAMES[] = { "LEFT", "CENTER", "RIGHT" };
+    inline const char *FILL_TYPE_NAMES[] = { "NONE", "STRETCH", "REPEAT" };
+
+    // Enum value from description string named as in @names
+    //
+    template<typename T, std::size_t N> auto getEnum(const util::Description &desc, const char *name, const char *(&names)[N], T def) -> T {
+        if (const std::string *value = desc.getString(name)) {
+            for (std::size_t i = 0; i < N; i++) {
+                if (*value == names[i]) {
+                    return T(i);
+                }
+            }
+        }
+        return def;
+    }
+
     // Interface provides 2D-ui as a tree of elements. Coordinates are in points (pixels / screen scale)
     //
     class StageInterface {
@@ -222,7 +245,7 @@ namespace ui {
             return T::make(*this, parent, std::move(params));
         }
 
-        // Top level element tree from ui template. Each description name 'root.child.subchild' defines hierarchy, 'type' selects maker in uiElementMakers
+        // Top level element tree from ui template. 
         // @path          - template path without extension
         // @return        - root element or nullptr if template is invalid or top level element with root name exists
         //
