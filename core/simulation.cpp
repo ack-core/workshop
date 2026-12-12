@@ -83,6 +83,7 @@ namespace core {
     public:
         const float radius;
         SpaceMapXZ::ObjectId spaceId = SpaceMapXZ::INVALID_ID;
+        std::uint32_t group = 0;
 
     public:
         CircleXZImpl(const core::SceneInterfacePtr &scene, float m, float r) : DynamicBodyBaseXZ(m), radius(r) {
@@ -296,6 +297,7 @@ namespace core {
         }
         return false;
     }
+
     // Separating axis test for convex polygons. Normal points from a to b
     //
     bool checkCollisionPolygonPolygonXZ(std::span<const math::vector3f> a, std::span<const math::vector3f> b, CollisionInfo &info, math::vector3f &contact) {
@@ -521,7 +523,15 @@ namespace core {
                 _platform->logError("[SimulationInterfaceImpl::addCircleCircleConstraintXZ] Invalid bodies");
                 return nullptr;
             }
-            return _constraintsCircleCircleXZ.emplace_back(std::make_shared<CircleCircleConstraintXZImpl>(_scene, std::static_pointer_cast<CircleXZImpl>(a), std::static_pointer_cast<CircleXZImpl>(b), distance));
+            const std::shared_ptr<CircleXZImpl> first = std::static_pointer_cast<CircleXZImpl>(a);
+            const std::shared_ptr<CircleXZImpl> second = std::static_pointer_cast<CircleXZImpl>(b);
+
+            if (first->group && second->group && first->group != second->group) {
+                _platform->logError("[SimulationInterfaceImpl::addCircleCircleConstraintXZ] Bodies belong to different constraint groups");
+                return nullptr;
+            }
+            first->group = second->group = first->group ? first->group : second->group ? second->group : ++_lastGroup;
+            return _constraintsCircleCircleXZ.emplace_back(std::make_shared<CircleCircleConstraintXZImpl>(_scene, first, second, distance));
         }
 
         void setGravity(const math::vector3f &gravity) override {
@@ -573,7 +583,7 @@ namespace core {
                 _circlesMap.getPairingObjectsAround(_circlesXZ[i]->spaceId, _circlesAround);
                 for (SpaceMapXZ::ObjectId otherId : _circlesAround) {
                     CircleXZImpl &other = *_circlesBySpaceId[otherId];
-                    if (other.enabled) {
+                    if (other.enabled && (other.group == 0 || other.group != _circlesXZ[i]->group)) {
                         _statistics.collisionChecksCount++;
                         if (checkCollisionCircleCircleXZ(*_circlesXZ[i], other, info)) {
                             resolveCollisionXZ(info, *_circlesXZ[i], other, contact);
@@ -644,6 +654,7 @@ namespace core {
         const core::SceneInterfacePtr _scene;
 
         float _damping = 0.0f;
+        std::uint32_t _lastGroup = 0x1000;
         math::vector3f _gravity = {0.0f, 0.0f, 0.0f};
 
         std::vector<std::shared_ptr<CircleXZImpl>> _circlesXZ;
