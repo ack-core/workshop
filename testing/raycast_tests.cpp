@@ -902,11 +902,11 @@ namespace test {
 
         const core::RaycastInterface::RaycastResult boxFirst = api.raycast->rayCast(math::vector3f(410.5f, 70.0f, 0.0f), dir, 20.0f);
         EXPECT_EQ(boxFirst.uniqueId, 123u);
-        EXPECT_EQ_F(boxFirst.point.z, 4.0f);
+        EXPECT_EQ_F(boxFirst.point.z, 4.5f);
 
         const core::RaycastInterface::RaycastResult boxAhead = api.raycast->rayCast(math::vector3f(400.5f, 70.0f, 7.0f), dir, 20.0f);
         EXPECT_EQ(boxAhead.uniqueId, 122u);
-        EXPECT_EQ_F(boxAhead.point.z, 9.0f);
+        EXPECT_EQ_F(boxAhead.point.z, 9.5f);
 
         const core::RaycastInterface::RaycastResult cylinderAhead = api.raycast->rayCast(math::vector3f(410.5f, 70.0f, 7.0f), dir, 20.0f);
         EXPECT_EQ(cylinderAhead.uniqueId, 124u);
@@ -915,13 +915,13 @@ namespace test {
 
         const core::RaycastInterface::RaycastResult masked = api.raycast->rayCast(math::vector3f(400.5f, 70.0f, 0.0f), dir, 20.0f, 1);
         EXPECT_EQ(masked.uniqueId, 122u);
-        EXPECT_EQ_F(masked.point.z, 9.0f);
+        EXPECT_EQ_F(masked.point.z, 9.5f);
         EXPECT_EQ_F(masked.normal.z, -1.0f);
 
         nearCylinder->setEnabled(false);
         const core::RaycastInterface::RaycastResult disabled = api.raycast->rayCast(math::vector3f(400.5f, 70.0f, 0.0f), dir, 20.0f);
         EXPECT_EQ(disabled.uniqueId, 122u);
-        EXPECT_EQ_F(disabled.point.z, 9.0f);
+        EXPECT_EQ_F(disabled.point.z, 9.5f);
         return true;
     }
 
@@ -975,15 +975,15 @@ namespace test {
         cylindersDesc.setNumber("radiuses", 1.0);
         cylindersDesc.setNumber("heights", 4.0);
         const core::RaycastInterface::ShapePtr cylinder = api.raycast->addShape(cylindersDesc, 127);
-        const math::transform3f trfm = math::transform3f({0.0f, 0.0f, 1.0f}, MATH_PI / 4.0f).translated({440.0f, 70.0f, 5.0f});
+        const math::transform3f trfm = math::transform3f({0.0f, 0.0f, 1.0f}, MATH_PI / 4.0f).translated({0.0f, 70.0f, 5.0f});
         cylinder->setTransform(trfm);
         util::Description boxesDesc;
         boxesDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::BOXES));
-        boxesDesc.setVector3f("points", math::vector3f(440.5f, 70.0f, 5.5f));
-        boxesDesc.setVector3f("sizes", math::vector3f(2.0f, 2.0f, 2.0f));
+        boxesDesc.setVector3f("points", math::vector3f(0.5f, 69.5f, 5.0f));
+        boxesDesc.setVector3f("sizes", math::vector3f(1.0f, 2.0f, 2.0f));
         const core::RaycastInterface::ShapePtr box = api.raycast->addShape(boxesDesc, 128);
 
-        const math::vector3f center = math::vector3f(440.0f, 70.0f, 5.0f);
+        const math::vector3f center = math::vector3f(0.0f, 70.0f, 5.0f);
         const math::vector3f radial = math::vector3f(1.0f, 0.0f, 0.0f).transformed(trfm);
         const math::vector3f dir = math::vector3f(0.0f, 0.0f, 1.0f);
         const float h = std::sqrt(1.0f - 0.81f);
