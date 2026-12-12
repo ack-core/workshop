@@ -1,6 +1,7 @@
 
 #include "runner.h"
 #include <set>
+#include <cstring>
 
 namespace test {
     bool fontatlas_provider_non_uniquity_test(const API &api) {
@@ -45,10 +46,10 @@ namespace test {
 }
 
 namespace test {
-    template<std::uint8_t BLUR> class fontatlas_provider_atlas_test_base : public ScreenshotTestInterface {
+    template<std::uint8_t... BLURS> class fontatlas_provider_atlas_test_base : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
-            return std::make_unique<fontatlas_provider_atlas_test_base<BLUR>>();
+            return std::make_unique<fontatlas_provider_atlas_test_base<BLURS...>>();
         }
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
@@ -75,11 +76,11 @@ namespace test {
                 .repeat = 4
             };
             _shader = api.rendering->createShader(shaderSrc, layout);
-            api.fontAtlasProvider->prepareFontAtlas(TEXT, FONT_SIZE, BLUR, {});
+            (api.fontAtlasProvider->prepareFontAtlas(TEXT, FONT_SIZE, BLURS, {}), ...);
         }
         void updateAndDraw(const API &api) override {
             std::vector<resource::FontCharInfo> chars;
-            const foundation::RenderTexturePtr &texture = api.fontAtlasProvider->getTextFontAtlas(TEXT, FONT_SIZE, BLUR, chars);
+            const foundation::RenderTexturePtr &texture = api.fontAtlasProvider->getTextFontAtlas(TEXT, FONT_SIZE, 0, chars);
             api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
                 rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
                 rendering.applyTextures({ { texture, foundation::SamplerType::NEAREST } });
@@ -94,7 +95,7 @@ namespace test {
             return outOfThresholdPixelCount <= 0;
         }
 
-    private:
+    protected:
         static constexpr const char *TEXT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
         static constexpr std::uint8_t FONT_SIZE = 32;
 
@@ -103,6 +104,64 @@ namespace test {
 
     using fontatlas_provider_atlas_test = fontatlas_provider_atlas_test_base<0>;
     using fontatlas_provider_blur_atlas_test = fontatlas_provider_atlas_test_base<2>;
+
+    class fontatlas_provider_blur_levels_atlas_test : public fontatlas_provider_atlas_test_base<1, 3> {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<fontatlas_provider_blur_levels_atlas_test>();
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            const auto overlaps = [](const resource::FontCharInfo &a, const resource::FontCharInfo &b) {
+                return a.txLT.x < b.txRB.x && b.txLT.x < a.txRB.x && a.txLT.y < b.txRB.y && b.txLT.y < a.txRB.y;
+            };
+            const std::size_t length = std::strlen(TEXT);
+            foundation::RenderTexturePtr textures[5];
+            std::vector<resource::FontCharInfo> chars[5];
+            std::vector<resource::FontCharInfo> all;
+
+            api.platform->setSuppressOutput(true, true);
+            for (std::uint8_t b = 0; b < 5; b++) {
+                textures[b] = api.fontAtlasProvider->getTextFontAtlas(TEXT, FONT_SIZE, b, chars[b]);
+            }
+            api.platform->setSuppressOutput(false, false);
+
+            EXPECT_NOT_EQ(textures[0], nullptr);
+            EXPECT_EQ(textures[1], textures[0]);
+            EXPECT_EQ(textures[3], textures[0]);
+            EXPECT_EQ(textures[4], nullptr);
+            EXPECT_EQ(chars[0].size(), length);
+            EXPECT_EQ(chars[1].size(), length);
+            EXPECT_EQ(chars[3].size(), length);
+
+            for (std::uint8_t b : { 0, 1, 3 }) {
+                for (std::size_t i = 0; i < length; i++) {
+                    const resource::FontCharInfo &base = chars[0][i];
+                    const resource::FontCharInfo &ch = chars[b][i];
+                    EXPECT_EQ_F(ch.pxSize.x, base.pxSize.x + 2.0f * b);
+                    EXPECT_EQ_F(ch.pxSize.y, base.pxSize.y + 2.0f * b);
+                    EXPECT_EQ_F(ch.voffset, base.voffset - b);
+                    EXPECT_EQ_F(ch.advance, base.advance);
+                    EXPECT_EQ_F(ch.lsb, base.lsb);
+                    EXPECT_EQ_F(ch.txRB.x - ch.txLT.x, ch.pxSize.x / 512.0f);
+                    EXPECT_EQ_F(ch.txRB.y - ch.txLT.y, ch.pxSize.y / 512.0f);
+                    for (const resource::FontCharInfo &other : all) {
+                        EXPECT_FALSE(overlaps(ch, other));
+                    }
+                    all.push_back(ch);
+                }
+            }
+
+            api.platform->setSuppressOutput(true, true);
+            const resource::FontAtlasProviderPtr fresh = resource::FontAtlasProvider::instance(api.platform, api.rendering);
+            std::vector<resource::FontCharInfo> out;
+            const math::vector2f freshWidth = fresh->getTextWidth(TEXT, FONT_SIZE);
+            const foundation::RenderTexturePtr freshTexture = fresh->getTextFontAtlas(TEXT, FONT_SIZE, 0, out);
+            api.platform->setSuppressOutput(false, false);
+            EXPECT_TRUE(freshWidth == math::vector2f(0.0f, 0.0f));
+            EXPECT_EQ(freshTexture, nullptr);
+            return fontatlas_provider_atlas_test_base::testResult(api, outOfThresholdPixelCount);
+        }
+    };
 }
 
 namespace test {
@@ -378,5 +437,6 @@ namespace test {
         REGISTER_STEP_TEST(fontatlas_provider_utf8_multibyte_and_repeats_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
+        REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_levels_atlas_test);
     }
 }
