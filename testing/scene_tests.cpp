@@ -898,6 +898,55 @@ namespace test {
 }
 
 namespace test {
+    class scene_foliage_vegetation_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_foliage_vegetation_test>();
+        }
+        void init(const API &api) override {
+            const std::uint8_t cells[] = {
+                1, 1, 0, 0,   255, 255, 0, 0,   1, 1, 1, 0,
+                255, 255, 0, 0,   1, 2, 0, 0,   255, 255, 0, 0,
+                1, 1, 2, 0,   255, 255, 0, 0,   255, 255, 0, 0,
+            };
+            const std::uint8_t indexes[] = {
+                10, 0, 40, 40,
+                10, 10, 0, 40,
+                120, 0, 57, 57,
+                120, 120, 0, 57,
+            };
+            ByteDataPtr map = std::make_unique<std::uint8_t[]>(sizeof(cells));
+            std::memcpy(map.get(), cells, sizeof(cells));
+            const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::R8UN, 4, 4, {indexes});
+            const util::Description spaced = util::Description::parse("geometry : integer = 1\ntextureRowSize : integer = 2\nvspace : integer = 1\nvoffset : number[3] = 0.0 0.5 1.0");
+            const util::Description flat = util::Description::parse("geometry : integer = 1\ntextureRowSize : integer = 2");
+
+            api.scene->setCameraLookAt({0.0f, 9.0f, 7.0f}, {0.0f, 0.0f, 1.0f});
+            _transformed = api.scene->addVegetation(map, {3, 3, 1}, spaced, texture);
+            _transformed->setTransform(math::transform3f({0.0f, 1.0f, 0.0f}, 0.6f).translated({-4.0f, 0.0f, 0.0f}));
+            _flat = api.scene->addVegetation(map, {3, 3, 1}, flat, texture);
+            _flat->setPosition({1.5f, 0.0f, 0.0f});
+            _hidden = api.scene->addVegetation(map, {3, 3, 1}, flat, texture);
+            _hidden->setPosition({-1.0f, 0.0f, 3.0f});
+            _hidden->setEnabled(false);
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        core::SceneInterface::VegetationPtr _transformed;
+        core::SceneInterface::VegetationPtr _flat;
+        core::SceneInterface::VegetationPtr _hidden;
+    };
+}
+
+namespace test {
     class scene_ao_disabled_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -1498,6 +1547,7 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_vegetation_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_vegetation_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_vegetation_voffset_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_foliage_vegetation_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_lines_drawing_disabled_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_lines_drawing_reenabled_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_objects_runtime_changes_test);
