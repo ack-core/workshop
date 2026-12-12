@@ -47,6 +47,34 @@ namespace test {
         EXPECT_TRUE(calls.empty());
         return true;
     }
+    bool platform_keyboard_all_keys_roundtrip_test(const API &api) {
+        using Args = foundation::PlatformKeyboardEventArgs;
+        std::vector<Args> events;
+
+        const foundation::EventHandlerToken token = api.platform->addKeyboardEventHandler([&](const Args &args) {
+            events.emplace_back(args);
+            return true;
+        }, true);
+
+        for (std::uint32_t i = 0; i < std::uint32_t(foundation::Key::_count); i++) {
+            for (Args::EventType type : { Args::EventType::PRESS, Args::EventType::RELEASE }) {
+                events.clear();
+                api.platform->sendKeyboardEvent(Args { type, foundation::Key(i) });
+                EXPECT_EQ(events.size(), 1);
+                EXPECT_EQ(std::uint32_t(events[0].key), i);
+                EXPECT_TRUE(events[0].type == type);
+            }
+        }
+
+        events.clear();
+        api.platform->sendKeyboardEvent(Args { Args::EventType::PRESS, foundation::Key::_count });
+        EXPECT_TRUE(events.empty());
+        api.platform->sendKeyboardEvent(Args { Args::EventType::PRESS, foundation::Key(0xFF) });
+        EXPECT_TRUE(events.empty());
+
+        api.platform->removeEventHandler(token);
+        return true;
+    }
     bool platform_pointer_event_handlers_test(const API &api) {
         using Args = foundation::PlatformPointerEventArgs;
         std::string calls;
@@ -716,6 +744,7 @@ namespace test {
         REGISTER_UNIT_TEST(platform_uniquty_test);
         REGISTER_UNIT_TEST(platform_screen_scale_test);
         REGISTER_UNIT_TEST(platform_keyboard_event_handlers_test);
+        REGISTER_UNIT_TEST(platform_keyboard_all_keys_roundtrip_test);
         REGISTER_UNIT_TEST(platform_pointer_event_handlers_test);
         REGISTER_UNIT_TEST(platform_pointer_coordinates_override_test);
         REGISTER_UNIT_TEST(platform_pointer_hover_wheel_test);
