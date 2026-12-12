@@ -1476,7 +1476,9 @@ namespace test {
             initScene(api, {4.0f, 3.0f, 16.0f});
         }
     };
+}
 
+namespace test {
     class scene_custom_mesh_topology_test : public scene_custom_mesh_depth_test {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1521,7 +1523,9 @@ namespace test {
             return true;
         }
     };
+}
 
+namespace test {
     class scene_custom_mesh_geometry_reset_test : public scene_custom_mesh_depth_test {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
