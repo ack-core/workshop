@@ -910,10 +910,10 @@ namespace test {
                 1, 1, 2, 0,   255, 255, 0, 0,   255, 255, 0, 0,
             };
             const std::uint8_t indexes[] = {
-                10, 0, 40, 40,
-                10, 10, 0, 40,
-                120, 0, 57, 57,
-                120, 120, 0, 57,
+                10, 0, 0, 40,
+                0, 10, 40, 0,
+                120, 0, 0, 57,
+                120, 120, 0, 0,
             };
             ByteDataPtr map = std::make_unique<std::uint8_t[]>(sizeof(cells));
             std::memcpy(map.get(), cells, sizeof(cells));
@@ -921,7 +921,7 @@ namespace test {
             const util::Description spaced = util::Description::parse("geometry : integer = 1\ntextureRowSize : integer = 2\nvspace : integer = 1\nvoffset : number[3] = 0.0 0.5 1.0");
             const util::Description flat = util::Description::parse("geometry : integer = 1\ntextureRowSize : integer = 2");
 
-            api.scene->setCameraLookAt({0.0f, 9.0f, 7.0f}, {0.0f, 0.0f, 1.0f});
+            api.scene->setCameraLookAt({-4.0f, 10.0f, 9.0f}, {-1.0f, 0.0f, 1.0f});
             _transformed = api.scene->addVegetation(map, {3, 3, 1}, spaced, texture);
             _transformed->setTransform(math::transform3f({0.0f, 1.0f, 0.0f}, 0.6f).translated({-4.0f, 0.0f, 0.0f}));
             _flat = api.scene->addVegetation(map, {3, 3, 1}, flat, texture);
