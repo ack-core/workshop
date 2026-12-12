@@ -212,4 +212,33 @@ namespace core {
             }
         }
     }
+
+    void SpaceMapXZ::getObjectsInRadius(const math::vector3f &position, float radius, std::vector<ObjectId> &out) const {
+        out.clear();
+
+        for (std::int16_t level = 0; level < std::int16_t(LEVELS_MAX); level++) {
+            if (_levelCounts[level]) {
+                const CellKey min = CellKey(level, {position.x - radius, 0.0f, position.z - radius}, _cellSize);
+                const CellKey max = CellKey(level, {position.x + radius, 0.0f, position.z + radius}, _cellSize);
+                CellKey key = min;
+
+                for (key.coord[0] = min.coord[0]; key.coord[0] <= max.coord[0]; key.coord[0]++) {
+                    for (key.coord[2] = min.coord[2]; key.coord[2] <= max.coord[2]; key.coord[2]++) {
+                        const auto cell = _cells.find(key);
+                        if (cell != _cells.end()) {
+                            for (const ObjectId id : cell->second) {
+                                const Object &object = _objects[id];
+                                const float distX = (object.bb.xmin + object.bb.xmax) * 0.5f - position.x;
+                                const float distZ = (object.bb.zmin + object.bb.zmax) * 0.5f - position.z;
+                                const float radii = (object.bb.xmax - object.bb.xmin) * 0.5f + radius;
+                                if (distX * distX + distZ * distZ <= radii * radii) {
+                                    out.push_back(id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

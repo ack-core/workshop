@@ -184,5 +184,8 @@ namespace core {
         // Objects intersecting with object 'id' in XZ
         // Each pair is reported once: from the same level only objects with id greater than passed one
         void getPairingObjectsAround(ObjectId id, std::vector<ObjectId> &out) const;
+
+        // Objects intersecting or touching circle (position, radius) in XZ
+        void getObjectsInRadius(const math::vector3f &position, float radius, std::vector<ObjectId> &out) const;
     };
 }
