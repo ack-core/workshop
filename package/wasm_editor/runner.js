@@ -215,22 +215,22 @@ https.createServer({
     });
 }).listen(9002, async () => {
     const ci = process.env.CI != null;
-    const browser = await chromium.launch({ headless: ci, args: ['--disable-gpu-compositing', ...(ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] });
-    const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1024, height: 1024 } });
-    page.setDefaultTimeout(120000);
-
-    page.on('close', () => process.exit(0));
-    page.on('console', msg => console.log(msg.text()));
-    page.on('pageerror', err => {
-        console.log(err.message);
-        process.exit(1);
-    });
-
-    await page.addInitScript(standInFileSystem, ROOT_URL);
-
     let passed = true;
+    let browser, page;
     for (const [name, scenario] of Object.entries(require('./scenarios.js'))) {
-        await page.goto('about:blank');
+        page?.removeAllListeners('close');
+        await browser?.close();
+        browser = await chromium.launch({ headless: ci, args: ['--disable-gpu-compositing', ...(ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] });
+        page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1024, height: 1024 } });
+        page.setDefaultTimeout(120000);
+        page.on('close', () => process.exit(0));
+        page.on('console', msg => console.log(msg.text()));
+        page.on('pageerror', err => {
+            console.log(err.message);
+            process.exit(1);
+        });
+        await page.addInitScript(standInFileSystem, ROOT_URL);
+
         restoreSandbox();
         await page.goto('https://127.0.0.1:9002/editor.html');
         await page.waitForFunction(() => testing_visible('top_buttons') && testing_scene_stat().voxelMeshesCount != null);
