@@ -78,7 +78,16 @@ namespace ui {
             _positionChanged = true;
         }
         void attachElement(const std::shared_ptr<ElementImpl> &element) {
-            _attachedElements.emplace_back(element);
+            _attachedElements.emplace_back(Attached{element, element});
+        }
+        void registerWrapper(const ElementPtr &wrapper) {
+            if (auto parent = _parent.lock()) {
+                for (auto &item : parent->_attachedElements) {
+                    if (item.impl.get() == this) {
+                        item.owner = wrapper;
+                    }
+                }
+            }
         }
         const math::vector2f &getPosition() const override {
             return _globalPosition;
@@ -164,7 +173,7 @@ namespace ui {
             updateTransform();
 
             for (auto &item : _attachedElements) {
-                item->updateCoordinates();
+                item.impl->updateCoordinates();
             }
         }
         void updateTransform() {
@@ -189,7 +198,7 @@ namespace ui {
         }
         virtual bool onInteraction(ui::Action action, std::size_t id, float x, float y) {
             for (auto &item : _attachedElements) {
-                if (item->onInteraction(action, id, x, y)) {
+                if (item.impl->onInteraction(action, id, x, y)) {
                     return true;
                 }
             }
@@ -200,12 +209,12 @@ namespace ui {
             _positionChanged = true;
 
             for (auto &item : _attachedElements) {
-                item->invalidate();
+                item.impl->invalidate();
             }
         }
         virtual void draw() {
             for (auto &item : _attachedElements) {
-                item->draw();
+                item.impl->draw();
             }
         }
         void setName(const std::string &name) {
@@ -226,7 +235,11 @@ namespace ui {
         float _rotation = 0.0f;
         float _scale = 1.0f;
 
-        std::list<std::shared_ptr<ElementImpl>> _attachedElements;
+        struct Attached {
+            ElementPtr owner;
+            std::shared_ptr<ElementImpl> impl;
+        };
+        std::list<Attached> _attachedElements;
         bool _positionChanged = false;
 
     private:
@@ -386,7 +399,7 @@ namespace ui {
                 updateTransform();
 
                 for (auto &item : _attachedElements) {
-                    item->updateCoordinates();
+                    item.impl->updateCoordinates();
                 }
             }
         }
@@ -497,7 +510,7 @@ namespace ui {
                 _facility.statistics.drawCallsCount++;
                 
                 for (auto &item : _attachedElements) {
-                    item->draw();
+                    item.impl->draw();
                 }
             }
         }
@@ -565,7 +578,7 @@ namespace ui {
                 
                 rendering->applyShader(_facility.getDefaultShader(), foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED);
                 for (auto &item : _attachedElements) {
-                    item->draw();
+                    item.impl->draw();
                 }
             }
         }
@@ -685,7 +698,7 @@ namespace ui {
                 _facility.statistics.drawCallsCount++;
                 
                 for (auto &item : _attachedElements) {
-                    item->draw();
+                    item.impl->draw();
                 }
             }
         }
@@ -769,7 +782,7 @@ namespace ui {
             }
             
             for (auto &item : _attachedElements) {
-                item->draw();
+                item.impl->draw();
             }
         }
         
@@ -927,7 +940,7 @@ namespace ui {
             }
             
             for (auto &item : _attachedElements) {
-                item->draw();
+                item.impl->draw();
             }
         }
         
@@ -968,6 +981,7 @@ namespace ui {
         auto addTextBlock(const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) -> std::shared_ptr<TextBlock> override;
         auto addTemplate(const char *path) -> std::shared_ptr<Element> override;
         auto getElementByName(const char *name) -> std::shared_ptr<Element> override;
+        void registerWrapper(const std::shared_ptr<Element> &wrapper) override;
 
         void clear() override;
         void updateAndDraw(float dtSec) override;
@@ -982,7 +996,8 @@ namespace ui {
         foundation::EventHandlerToken _resizeToken;
         foundation::RenderShaderPtr _uiShader;
         std::vector<std::shared_ptr<ElementImpl>> _topLevelElements;
-        std::unordered_map<std::string, std::weak_ptr<ElementImpl>> _namedElements;
+        std::unordered_map<std::string, std::weak_ptr<Element>> _namedElements;
+        std::unordered_map<std::string, ElementPtr> _topLevelNamedElements;
         std::unordered_map<std::string, foundation::RenderShaderPtr> _customShaders;
         StatInfo _statistics;
     };
@@ -1263,6 +1278,12 @@ namespace ui {
         return index != _namedElements.end() ? index->second.lock() : nullptr;
     }
 
+    void StageInterfaceImpl::registerWrapper(const std::shared_ptr<Element> &wrapper) {
+        if (std::shared_ptr<ElementImpl> impl = ElementImpl::impl(wrapper)) {
+            impl->registerWrapper(wrapper);
+        }
+    }
+
     std::shared_ptr<StageInterface::Element> StageInterfaceImpl::addTemplate(const char *path) {
         const std::unique_ptr<util::Description> &desc = _resourceProvider->getPrefab(path);
         if (desc == nullptr) {
@@ -1288,8 +1309,9 @@ namespace ui {
                 }
                 if (std::shared_ptr<ElementImpl> impl = ElementImpl::impl(element)) {
                     impl->setName(elementDesc.first.substr(dot + 1));
-                    _namedElements[elementDesc.first] = impl;
+                    _namedElements[elementDesc.first] = element;
                     if (dot == std::string::npos) {
+                        _topLevelNamedElements[elementDesc.first] = element;
                         root = element;
                     }
                 }
@@ -1306,6 +1328,7 @@ namespace ui {
     void StageInterfaceImpl::clear() {
         _topLevelElements.clear();
         _namedElements.clear();
+        _topLevelNamedElements.clear();
     }
 
     void StageInterfaceImpl::updateAndDraw(float dtSec) {

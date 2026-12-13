@@ -256,6 +256,10 @@ namespace ui {
         //
         virtual auto getElementByName(const char *name) -> std::shared_ptr<Element> = 0;
 
+        // Keep extension wrapper alive as long as parent of its inner element
+        //
+        virtual void registerWrapper(const std::shared_ptr<Element> &wrapper) = 0;
+
         // Remove all elements
         //
         virtual void clear() = 0;
