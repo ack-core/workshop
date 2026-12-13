@@ -230,13 +230,20 @@ https.createServer({
 
     await page.addInitScript(standInFileSystem, ROOT_URL);
 
-    const probe = fn => Promise.race([page.evaluate(fn).catch(e => e.message), new Promise(resolve => setTimeout(() => resolve('no response'), 5000))]);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Debugger.enable');
+
+    const withTimeout = promise => Promise.race([promise, new Promise(resolve => setTimeout(() => resolve('no response'), 5000))]);
+    const probe = fn => withTimeout(page.evaluate(fn).catch(e => e.message));
     let passed = true;
     for (const [name, scenario] of Object.entries(require('./scenarios.js'))) {
         const watchdog = setTimeout(async () => {
             const evaluate = await probe(() => 'ok');
             const raf = await probe(() => new Promise(requestAnimationFrame).then(() => 'ok'));
             console.log(`[WATCHDOG] '${name}' exceeded ${WATCHDOG_TIME}ms, evaluate: ${evaluate}, raf: ${raf}`);
+            const paused = new Promise(resolve => cdp.once('Debugger.paused', e => resolve(e.callFrames.map(f => `  ${f.functionName || '(anonymous)'} ${f.url}:${f.location.lineNumber + 1}:${f.location.columnNumber}`).join('\n'))));
+            cdp.send('Debugger.pause').catch(() => {});
+            console.log('[WATCHDOG] main thread stack:\n' + await withTimeout(paused));
             process.exit(1);
         }, WATCHDOG_TIME);
         await page.goto('about:blank');
