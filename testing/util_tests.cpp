@@ -1522,6 +1522,34 @@ namespace test {
         return true;
     }
 
+    bool util_space_map_ray_check_result_test(const API &api) {
+        using Ids = std::vector<core::SpaceMap::ObjectId>;
+        core::SpaceMap map (1.0f);
+        Ids along;
+        const auto trace = [&](const math::vector3f &start, const math::vector3f &dir, auto &&result) {
+            along.clear();
+            map.nearestObjectsAlongTheRay(start, dir, [&](core::SpaceMap::ObjectId id) { along.push_back(id); return result(id); });
+            return along;
+        };
+        const auto always = [](core::SpaceMap::ObjectId) { return true; };
+        const auto never = [](core::SpaceMap::ObjectId) { return false; };
+
+        const auto a = map.addObject({1.8f, -0.2f, -0.2f, 2.2f, 0.2f, 0.2f});
+        const auto d = map.addObject({1.85f, -0.1f, -0.1f, 2.15f, 0.1f, 0.1f});
+        const auto b = map.addObject({3.8f, -0.2f, -0.2f, 4.2f, 0.2f, 0.2f});
+        const auto c = map.addObject({5.8f, -0.2f, -0.2f, 6.2f, 0.2f, 0.2f});
+        const auto e = map.addObject({7.6f, -0.2f, -0.2f, 9.1f, 0.2f, 0.2f});
+        const auto onlyB = [b](core::SpaceMap::ObjectId id) { return id == b; };
+
+        EXPECT_TRUE(trace({0.0f, 0.0f, 0.0f}, {10.0f, 0.0f, 0.0f}, always) == Ids({a, d, e}));
+        EXPECT_TRUE(trace({0.0f, 0.0f, 0.0f}, {10.0f, 0.0f, 0.0f}, never) == Ids({a, d, b, c, e}));
+        EXPECT_TRUE(trace({0.0f, 0.0f, 0.0f}, {10.0f, 0.0f, 0.0f}, onlyB) == Ids({a, d, b, e}));
+        EXPECT_TRUE(trace({10.0f, 0.0f, 0.0f}, {-10.0f, 0.0f, 0.0f}, always) == Ids({c, e}));
+        EXPECT_TRUE(trace({2.0f, 5.0f, 0.0f}, {0.0f, -10.0f, 0.0f}, always) == Ids({a, d}));
+
+        return true;
+    }
+
     bool util_random_source_test(const API &api) {
         util::RandomSource a (42, 7), b (42, 7), otherSeed (43, 7), otherSeq (42, 8);
         int seedDiffs = 0, seqDiffs = 0;
@@ -1718,6 +1746,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_cell_size_test);
         REGISTER_UNIT_TEST(util_space_map_ray_test);
         REGISTER_UNIT_TEST(util_space_map_diagonal_ray_test);
+        REGISTER_UNIT_TEST(util_space_map_ray_check_result_test);
         REGISTER_UNIT_TEST(util_random_source_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_on_remove_test);
