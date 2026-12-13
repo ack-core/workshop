@@ -3408,16 +3408,8 @@ namespace test {
         }
 
     private:
-        static constexpr foundation::RenderTextureFormat FORMATS[8] = {
-            foundation::RenderTextureFormat::R8UN,
-            foundation::RenderTextureFormat::R16F,
-            foundation::RenderTextureFormat::R32F,
-            foundation::RenderTextureFormat::RG8UN,
-            foundation::RenderTextureFormat::RG16F,
-            foundation::RenderTextureFormat::RG32F,
-            foundation::RenderTextureFormat::RGBA16F,
-            foundation::RenderTextureFormat::RGBA32F,
-        };
+        using F = foundation::RenderTextureFormat;
+        static constexpr F FORMATS[8] = { F::R8UN, F::R16F, F::R32F, F::RG8UN, F::RG16F, F::RG32F, F::RGBA16F, F::RGBA32F };
         struct Constants {
             math::vector4f offset;
             math::vector4f cleared;
