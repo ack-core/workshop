@@ -91,6 +91,7 @@ function standInFileSystem(rootUrl) {
 const REFS_DIR = path.join(ROOT, 'testing', 'resources', 'editor_screenshot');
 const PIXEL_THRESHOLD = 16;
 const DIFFERENT_PIXELS_MAX = 16;
+const WATCHDOG_TIME = 60000;
 
 function countDifferentPixels(page, refName, frameName) {
     return page.evaluate(async ([urls, threshold]) => {
@@ -165,14 +166,9 @@ https.createServer({
     key: fs.readFileSync(path.join(__dirname, 'key.pem')),
 }, (req, res) => {
     if (req.url == '/host_cmd_update') {
-        const started = Date.now();
-        return require('child_process').execFile('python', [path.join(SANDBOX_BINARY, 'update_resources.py')], { cwd: SANDBOX, timeout: 60000 }, (err, stdout, stderr) => {
-            if (err || Date.now() - started > 10000) {
-                console.log(`[UPDATE RESOURCES] ${Date.now() - started}ms ${err?.message ?? ''}\n${stdout}${stderr}`);
-            }
-            res.writeHead(err ? 500 : 200, { 'Content-Type': 'text/plain; charset=utf-8' });
-            res.end(err ? 'failed' : 'done');
-        });
+        require('child_process').execFileSync('python', [path.join(SANDBOX_BINARY, 'update_resources.py')], { cwd: SANDBOX, stdio: ['ignore', 'ignore', 'inherit'] });
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('done');
     }
 
     const url = decodeURIComponent(req.url);
@@ -230,11 +226,19 @@ https.createServer({
         console.log(err.message);
         process.exit(1);
     });
+    page.on('crash', () => console.log('[PAGE CRASHED]'));
 
     await page.addInitScript(standInFileSystem, ROOT_URL);
 
+    const probe = fn => Promise.race([page.evaluate(fn).catch(e => e.message), new Promise(resolve => setTimeout(() => resolve('no response'), 5000))]);
     let passed = true;
     for (const [name, scenario] of Object.entries(require('./scenarios.js'))) {
+        const watchdog = setTimeout(async () => {
+            const evaluate = await probe(() => 'ok');
+            const raf = await probe(() => new Promise(requestAnimationFrame).then(() => 'ok'));
+            console.log(`[WATCHDOG] '${name}' exceeded ${WATCHDOG_TIME}ms, evaluate: ${evaluate}, raf: ${raf}`);
+            process.exit(1);
+        }, WATCHDOG_TIME);
         await page.goto('about:blank');
         restoreSandbox();
         await page.goto('https://127.0.0.1:9002/editor.html');
@@ -243,6 +247,7 @@ https.createServer({
         console.log("--- Scenario started: " + name + " ---");
         await scenario(page);
         passed = await checkScreenshot(page, name) && passed;
+        clearTimeout(watchdog);
     }
 
 	console.log("--- Tests finished ---");
