@@ -2925,6 +2925,123 @@ namespace test {
 }
 
 namespace test {
+    class rendering_texture_bindings_state_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_texture_bindings_state_test>();
+        }
+        void init(const API &api) override {
+            // Quadrant quads sampling 2x1 textures at u = 0.375: NEAREST gives the left texel, LINEAR gives 3/4 left + 1/4 right
+            // 'first' outputs (t0.r, t0.g, t1.b), 'second' outputs (t1.b, t0.r, t1.g)
+            //
+            const char *firstSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 1.0][1.0, 1.0][0.0, 0.0][1.0, 0.0]
+                }
+                const {
+                    offset : float4
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, 0.5, 1.0);
+                }
+                fssrc {
+                    float2 uv = float2(0.375, 0.5);
+                    output_color[0] = float4(_tex2d(0, uv).r, _tex2d(0, uv).g, _tex2d(1, uv).b, 1.0);
+                }
+            )";
+            const char *secondSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 1.0][1.0, 1.0][0.0, 0.0][1.0, 0.0]
+                }
+                const {
+                    offset : float4
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, 0.5, 1.0);
+                }
+                fssrc {
+                    float2 uv = float2(0.375, 0.5);
+                    output_color[0] = float4(_tex2d(1, uv).b, _tex2d(0, uv).r, _tex2d(1, uv).g, 1.0);
+                }
+            )";
+            const std::uint32_t red[] = { 0xff0000ff, 0xff000000 };
+            const std::uint32_t green[] = { 0xff00ff00, 0xff000000 };
+            const std::uint32_t blue[] = { 0xffff0000, 0xff000000 };
+            _first = api.rendering->createShader(firstSrc, foundation::InputLayout { .repeat = 4 });
+            _second = api.rendering->createShader(secondSrc, foundation::InputLayout { .repeat = 4 });
+            _red = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 2, 1, { red });
+            _green = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 2, 1, { green });
+            _blue = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 2, 1, { blue });
+        }
+        void updateAndDraw(const API &api) override {
+            const math::vector4f topLeft = { -1.0f, 0.0f, 0.0f, 0.0f };
+            const math::vector4f topRight = { 0.0f, 0.0f, 0.0f, 0.0f };
+            const math::vector4f bottomLeft = { -1.0f, -1.0f, 0.0f, 0.0f };
+            const math::vector4f bottomRight = { 0.0f, -1.0f, 0.0f, 0.0f };
+            const std::vector<std::pair<foundation::RenderTexturePtr, foundation::SamplerType>> shortList = { { _green, foundation::SamplerType::NEAREST } };
+
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyTextures({ { _green, foundation::SamplerType::NEAREST }, { _green, foundation::SamplerType::NEAREST } });
+                rendering.applyShader(_second, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&topLeft);
+                rendering.applyTextures({ { _red, foundation::SamplerType::NEAREST } });
+                rendering.draw(1);
+
+                rendering.applyShader(_first, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _red, foundation::SamplerType::NEAREST }, { _blue, foundation::SamplerType::NEAREST } });
+                rendering.applyShader(_second, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&topRight);
+                rendering.draw(1);
+
+                rendering.applyShader(_first, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&bottomLeft);
+                rendering.applyTextures({ { _red, foundation::SamplerType::NEAREST }, { _blue, foundation::SamplerType::LINEAR } });
+                rendering.applyTextures({ { _green, foundation::SamplerType::NEAREST } });
+                rendering.draw(1);
+
+                rendering.applyShaderConstants(&bottomRight);
+                rendering.applyTextures({ { _red, foundation::SamplerType::NEAREST }, { _blue, foundation::SamplerType::LINEAR } });
+                rendering.applyTextures(shortList);
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_first, nullptr);
+            EXPECT_NOT_EQ(_second, nullptr);
+
+            auto pixel = [frame](std::size_t x, std::size_t y) {
+                return frame + (y * foundation::TESTING_RENDER_HEIGHT / 4 * foundation::TESTING_RENDER_WIDTH + x * foundation::TESTING_RENDER_WIDTH / 4) * 4;
+            };
+            auto isLinear = [](std::uint8_t v) { return std::abs(int(v) - 191) <= 3; };
+            const std::uint8_t *tl = pixel(1, 1);
+            const std::uint8_t *tr = pixel(3, 1);
+            const std::uint8_t *bl = pixel(1, 3);
+            const std::uint8_t *br = pixel(3, 3);
+
+            EXPECT_EQ(tl[1], 255);          // slot 0 applied after 'applyShader'
+            EXPECT_EQ(tl[2], 0);            // slot 1 not bound by 'applyTextures' before 'applyShader'
+            EXPECT_EQ(tr[0], 255);          // slot 1 blue kept after shader switch
+            EXPECT_EQ(tr[1], 255);          // slot 0 red kept after shader switch
+            EXPECT_EQ(tr[2], 0);            // second shader is used
+            EXPECT_EQ(bl[0], 0);            // initializer_list, slot 0 rebound to green
+            EXPECT_EQ(bl[1], 255);          // initializer_list, slot 0 green
+            EXPECT_TRUE(isLinear(bl[2]));   // initializer_list, slot 1 keeps blue LINEAR
+            EXPECT_EQ(br[0], 0);            // vector, slot 0 rebound to green
+            EXPECT_EQ(br[1], 255);          // vector, slot 0 green
+            EXPECT_TRUE(isLinear(br[2]));   // vector, slot 1 keeps blue LINEAR
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _first;
+        foundation::RenderShaderPtr _second;
+        foundation::RenderTexturePtr _red;
+        foundation::RenderTexturePtr _green;
+        foundation::RenderTexturePtr _blue;
+    };
+}
+
+namespace test {
     void registerRenderingTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
@@ -2962,6 +3079,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_builtin_results_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_fndef_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_draw_without_shader_state_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_texture_bindings_state_test);
 #ifndef PLATFORM_WASM
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
 #endif
