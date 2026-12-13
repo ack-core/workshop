@@ -144,7 +144,15 @@ async function checkScreenshot(page, name) {
     const failName = name + '_fail.png';
     const hasRef = fs.existsSync(path.join(REFS_DIR, refName));
     const framePath = path.join(REFS_DIR, hasRef ? failName : refName);
-    await page.locator('#render_target').screenshot({ path: framePath, style: '#editor { opacity: 0 !important; }' });
+    const target = page.locator('#render_target');
+    const style = '#editor { opacity: 0 !important; }';
+    await target.screenshot({ path: framePath, style, timeout: 30000 }).catch(async () => {
+        const probe = fn => Promise.race([page.evaluate(fn), new Promise(resolve => setTimeout(() => resolve('no response'), 5000))]);
+        const evaluate = await probe(() => 'ok');
+        const raf = await probe(() => new Promise(requestAnimationFrame).then(() => 'ok'));
+        console.log(`[SCREENSHOT TIMEOUT] '${name}' : evaluate ${evaluate}, raf ${raf}, retrying page screenshot`);
+        await page.screenshot({ path: framePath, clip: await target.boundingBox(), style });
+    });
 
     if (hasRef == false) {
         console.log(`[SCREENSHOT] '${name}' has no reference, ref saved`);
