@@ -757,6 +757,90 @@ namespace test {
 }
 
 namespace test {
+    class scene_line_set_indexing_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_line_set_indexing_test>();
+        }
+        void init(const API &api) override {
+            const math::color white = {1.0f, 1.0f, 1.0f, 1.0f};
+            const math::color red = {1.0f, 0.0f, 0.0f, 1.0f};
+            const math::color green = {0.0f, 1.0f, 0.0f, 1.0f};
+            const math::color yellow = {1.0f, 1.0f, 0.0f, 1.0f};
+
+            api.scene->setLinesDrawingEnabled(true);
+            api.scene->setCameraLookAt({0.0f, 0.0f, 6.0f}, {0.0f, 0.0f, 0.0f});
+
+            _overwritten = api.scene->addLineSet();
+            _overwritten->setLine(0, {-0.5f, 0.5f, 0.0f}, {0.5f, -0.5f, 0.0f}, red);
+            _overwritten->setLine(0, {-0.5f, -0.5f, 0.0f}, {0.5f, 0.5f, 0.0f}, green);
+            _overwritten->setPosition({-1.9f, 1.6f, 0.0f});
+
+            _sparse = api.scene->addLineSet();
+            _sparse->setLine(30, {-0.6f, 0.4f, 0.0f}, {0.6f, 0.4f, 0.0f}, yellow);
+            _sparse->setPosition({0.0f, 1.6f, 0.0f});
+
+            _consecutive = api.scene->addLineSet();
+            for (std::uint32_t i = 0; i < 30; i++) {
+                const float x = -0.725f + 0.05f * float(i);
+                _consecutive->setLine(i, {x, -0.5f, 0.0f}, {x, 0.5f, 0.0f}, i == 23 ? red : i == 24 ? green : white);
+            }
+            _consecutive->setPosition({1.9f, 1.6f, 0.0f});
+
+            _circleAfterLines = api.scene->addLineSet();
+            _circleAfterLines->setLine(0, {-0.7f, -0.7f, 0.0f}, {0.7f, 0.7f, 0.0f}, white);
+            _circleAfterLines->setLine(1, {-0.7f, 0.7f, 0.0f}, {0.7f, -0.7f, 0.0f}, white);
+            _circleAfterLines->setLine(30, {-0.7f, 0.0f, 0.0f}, {0.7f, 0.0f, 0.0f}, white);
+            _circleAfterLines->fillAsCircle(24, 0.5f, green);
+            _circleAfterLines->setTransform(math::transform3f({1.0f, 0.0f, 0.0f}, 0.5f * MATH_PI).translated({-1.9f, 0.0f, 0.0f}));
+
+            _polygonAfterCircle = api.scene->addLineSet();
+            _polygonAfterCircle->fillAsCircle(32, 0.6f, white);
+            _polygonAfterCircle->fillAsClosedPolygon({{-0.5f, -0.4f, 0.0f}, {0.5f, -0.4f, 0.0f}, {0.0f, 0.5f, 0.0f}}, yellow);
+            _polygonAfterCircle->setPosition({0.0f, 0.0f, 0.0f});
+
+            _clearedThenSet = api.scene->addLineSet();
+            _clearedThenSet->setLine(0, {-0.5f, 0.5f, 0.0f}, {0.5f, -0.5f, 0.0f}, white);
+            _clearedThenSet->setLine(25, {-0.5f, -0.5f, 0.0f}, {0.5f, 0.5f, 0.0f}, white);
+            _clearedThenSet->clear();
+            _clearedThenSet->setLine(0, {-0.5f, 0.0f, 0.0f}, {0.5f, 0.0f, 0.0f}, red);
+            _clearedThenSet->setPosition({1.9f, 0.0f, 0.0f});
+
+            _replacedArrows = api.scene->addArrows();
+            _replacedArrows->setArrow(0, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, red);
+            _replacedArrows->setArrow(1, {0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, green);
+            _replacedArrows->setArrow(0, {0.0f, 0.0f, 0.0f}, {0.7f, 0.7f, 0.0f}, yellow);
+            _replacedArrows->setPosition({-2.3f, -2.1f, 0.0f});
+
+            _clearedArrows = api.scene->addArrows();
+            _clearedArrows->setArrow(0, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, red);
+            _clearedArrows->setArrow(1, {0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, green);
+            _clearedArrows->clear();
+            _clearedArrows->setArrow(0, {0.0f, 0.0f, 0.0f}, {-0.7f, 0.7f, 0.0f}, yellow);
+            _clearedArrows->setPosition({0.4f, -2.1f, 0.0f});
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 4;
+        }
+
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 16;
+        }
+
+    private:
+        core::SceneInterface::LineSetPtr _overwritten;
+        core::SceneInterface::LineSetPtr _sparse;
+        core::SceneInterface::LineSetPtr _consecutive;
+        core::SceneInterface::LineSetPtr _circleAfterLines;
+        core::SceneInterface::LineSetPtr _polygonAfterCircle;
+        core::SceneInterface::LineSetPtr _clearedThenSet;
+        core::SceneInterface::ArrowsPtr _replacedArrows;
+        core::SceneInterface::ArrowsPtr _clearedArrows;
+    };
+}
+
+namespace test {
     class scene_ground_mesh_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -1669,6 +1753,7 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_bounding_shapes_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_environment_fog_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_arrows_and_line_set_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_line_set_indexing_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_ground_mesh_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_ao_enabled_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_ao_disabled_test);
