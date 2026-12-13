@@ -282,6 +282,9 @@ namespace ui {
         }
         void setStateHandler(util::callback<void(bool locked)> &&handler) override {
             _stateHandler = std::move(handler);
+            if (_locked) {
+                _stateHandler(true);
+            }
         }
         void setLocked(bool locked) override {
             if (_locked != locked) {
