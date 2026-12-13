@@ -480,6 +480,127 @@ namespace test {
 }
 
 namespace test {
+    class fontatlas_provider_atlas_texture_content_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<fontatlas_provider_atlas_texture_content_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            // Top-left REGION x REGION texels of a texture drawn 1:1 into the frame's top row of regions
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                const {
+                    offset : float4
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(0.5 * fixed_quad[repeat_ID].x + const_offset.x - 1.0, 1.0 - 0.5 * fixed_quad[repeat_ID].y, 0.5, 1.0);
+                    output_uv = 0.25 * fixed_quad[repeat_ID];
+                }
+                fssrc {
+                    float r = _tex2d(0, input_uv).r;
+                    output_color[0] = float4(r, r, r, 1.0);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+
+            const resource::FontAtlasProviderPtr &fonts = api.fontAtlasProvider;
+            fonts->prepareFontAtlas("AB", SMALL, 0, [this, fonts]() {
+                _textures[0] = fonts->getTextFontAtlas("AB", SMALL, 0, _unused);
+                fonts->prepareFontAtlas("CD", SMALL, 0, [this, fonts]() {
+                    _textures[1] = fonts->getTextFontAtlas("ABCD", SMALL, 0, _small);
+                    fonts->prepareFontAtlas("A", LARGE, 0, [this, fonts]() {
+                        _textures[2] = fonts->getTextFontAtlas("A", LARGE, 0, _large);
+                    });
+                });
+            });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                for (int i = 0; i < 3; i++) {
+                    const math::vector4f offset = { 0.5f * float(i), 0.0f, 0.0f, 0.0f };
+                    rendering.applyShaderConstants(&offset);
+                    rendering.applyTextures({ { _textures[i], foundation::SamplerType::NEAREST } });
+                    rendering.draw(1);
+                }
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const auto inside = [](const resource::FontCharInfo &ch, int x, int y) {
+                return x >= int(ch.txLT.x * 512.0f) && x < int(ch.txRB.x * 512.0f) && y >= int(ch.txLT.y * 512.0f) && y < int(ch.txRB.y * 512.0f);
+            };
+            const auto insideSmall = [&](int x, int y) {
+                return inside(_small[0], x, y) || inside(_small[1], x, y) || inside(_small[2], x, y) || inside(_small[3], x, y);
+            };
+            const auto maxTexel = [frame](int region, auto &&where) {
+                std::uint8_t result = 0;
+                for (int y = 0; y < REGION; y++) {
+                    for (int x = 0; x < REGION; x++) {
+                        if (where(x, y)) {
+                            result = std::max(result, frame[(y * foundation::TESTING_RENDER_WIDTH + region * REGION + x) * 4]);
+                        }
+                    }
+                }
+                return result;
+            };
+            const auto glyph = [&](const resource::FontCharInfo &ch) {
+                return [&inside, &ch](int x, int y) { return inside(ch, x, y); };
+            };
+            const auto margin = [](int x, int y) { return x < 10 || y < 10; };
+
+            EXPECT_NOT_EQ(_shader, nullptr);
+            EXPECT_NOT_EQ(_textures[0], nullptr);
+            EXPECT_NOT_EQ(_textures[1], nullptr);
+            EXPECT_NOT_EQ(_textures[2], nullptr);
+            EXPECT_NOT_EQ(_textures[0], _textures[1]);
+            EXPECT_NOT_EQ(_textures[1], _textures[2]);
+            EXPECT_EQ(_small.size(), 4);
+            EXPECT_EQ(_large.size(), 1);
+            EXPECT_LT(_small[0].pxSize.x, _large[0].pxSize.x);
+            EXPECT_LT(_small[0].pxSize.y, _large[0].pxSize.y);
+            EXPECT_FALSE(_large[0].txRB.x * 512.0f > REGION || _large[0].txRB.y * 512.0f > REGION);
+
+            for (const resource::FontCharInfo &ch : _small) {
+                EXPECT_LT(0, maxTexel(1, glyph(ch)));
+            }
+            EXPECT_LT(0, maxTexel(0, glyph(_small[0])));
+            EXPECT_LT(0, maxTexel(0, glyph(_small[1])));
+            EXPECT_EQ(maxTexel(0, glyph(_small[2])), 0);
+            EXPECT_EQ(maxTexel(0, glyph(_small[3])), 0);
+
+            EXPECT_EQ(maxTexel(0, margin), 0);
+            EXPECT_EQ(maxTexel(1, margin), 0);
+            for (std::size_t i = 0; i < 3; i++) {
+                const int gapX = int(_small[i].txRB.x * 512.0f);
+                EXPECT_EQ(gapX + 1, int(_small[i + 1].txLT.x * 512.0f));
+                EXPECT_EQ(maxTexel(0, [gapX](int x, int y) { return x == gapX; }), 0);
+                EXPECT_EQ(maxTexel(1, [gapX](int x, int y) { return x == gapX; }), 0);
+            }
+
+            EXPECT_LT(0, maxTexel(2, glyph(_large[0])));
+            EXPECT_EQ(maxTexel(1, [&](int x, int y) { return inside(_large[0], x, y) && !insideSmall(x, y); }), 0);
+            return true;
+        }
+
+    private:
+        static constexpr int REGION = 128;
+        static constexpr std::uint8_t SMALL = 20;
+        static constexpr std::uint8_t LARGE = 40;
+
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _textures[3];
+        std::vector<resource::FontCharInfo> _small, _large, _unused;
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
@@ -488,6 +609,7 @@ namespace test {
         REGISTER_STEP_TEST(fontatlas_provider_atlas_overflow_test);
         REGISTER_STEP_TEST(fontatlas_provider_utf8_multibyte_and_repeats_test);
         REGISTER_STEP_TEST(fontatlas_provider_glyph_vertical_metrics_test);
+        REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_texture_content_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_levels_atlas_test);
