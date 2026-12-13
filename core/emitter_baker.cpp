@@ -447,7 +447,7 @@ namespace core {
                     const std::size_t nextParticleCount = std::min(i / cycleLength * _particlesToEmit + nextEmissionGraphValue, _isLooped ? std::size_t(-1) : _particlesToEmit);
                     
                     for (std::size_t c = bornParticleCount; c < nextParticleCount; c++) {
-                        const float ptcEmissionKoeff = float(c) / float(_particlesToEmit);
+                        const float ptcEmissionKoeff = float(c % _particlesToEmit) / float(_particlesToEmit);
                         const std::pair<math::vector3f, math::vector3f> shapePoints = _getShapePoints(ptcEmissionKoeff, _endShapeOffset);
                         
                         activeParticles.emplace_back(ActiveParticle {

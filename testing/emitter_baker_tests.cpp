@@ -1194,6 +1194,108 @@ namespace test {
     };
 }
 
+namespace {
+    // Zero-volume emission graph: every particle of a cycle is born in the first frame of the cycle
+    // Particles move from disk outline (radius 4) to disk outline of 'endDiameter' 10 units above
+    //
+    core::EmitterBakerPtr makeBurstBaker(bool looped, float endDiameter, const char *emissionGraph) {
+        util::Description desc;
+        desc.setInteger("emissionTimeMs", 500);
+        desc.setInteger("particleLifeTimeMs", 1500);
+        desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+        desc.setInteger("particlesToEmit", 40);
+        desc.setBool("looped", looped);
+        desc.setInteger("randomSeed", 1);
+        desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        desc.setVector3f("startShapeArgs", math::vector3f(8.0f, 0.0f, 0.0f));
+        desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        desc.setVector3f("endShapeArgs", math::vector3f(endDiameter, 0.0f, 0.0f));
+        desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
+        desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
+        desc.setInteger("particleOrientation", 1);
+        desc.setString("emissionGraphData", emissionGraph);
+        desc.setString("widthGraphData", "0 0.4 0");
+        desc.setString("heightGraphData", "0 0.4 0");
+        desc.setString("speedGraphData", "0 10 0");
+        desc.setString("alphaGraphData", "0 1 0");
+
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        baker->setParameters(desc);
+        baker->refresh();
+        return baker;
+    }
+
+    // Every particle has the only birth mark (129) in the first column of its cycle (25 columns per cycle)
+    //
+    bool checkBurstMap(const test::API &api, const core::EmitterBaker &baker) {
+        const std::uint32_t particles = baker.getMapHeight() / core::VERTICAL_PIXELS_PER_PARTICLE;
+
+        for (std::uint32_t p = 0; p < particles; p++) {
+            std::uint32_t births = 0;
+
+            for (std::uint32_t i = 0; i < baker.getMapWidth(); i++) {
+                const std::uint8_t mask = getMapPixel3(baker, p, i)[3];
+
+                if ((mask & 128) && (mask & 3)) {
+                    EXPECT_EQ(i, p / 40 * 25);
+                    EXPECT_EQ(mask, 129);
+                    births++;
+                }
+            }
+
+            EXPECT_EQ(births, 1u);
+        }
+        return true;
+    }
+}
+
+namespace test {
+    class emitter_baker_burst_from_disk_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<emitter_baker_burst_from_disk_test>();
+        }
+        void init(const API &api) override {
+            // Particles are born at once and fly 10 units per second from disk outline (radius 4) to the disk outline above
+            // Left emitter isn't looped, expands to radius 10: single expanding ring
+            // Right emitter is looped with 0.5 seconds cycle and doesn't expand: three separate rings 5 units apart
+            // Middle emitter isn't looped and all its particles are dead: nothing
+            //
+            const core::EmitterBakerPtr single = makeBurstBaker(false, 20.0f, "0 0 0");
+            const core::EmitterBakerPtr empty = makeBurstBaker(false, 20.0f, "0 0 0 1 0 0");
+            const core::EmitterBakerPtr looped = makeBurstBaker(true, 8.0f, "0 0 0");
+            const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
+            _mapValid = checkBurstMap(api, *single) && checkBurstMap(api, *empty) && checkBurstMap(api, *looped);
+
+            api.scene->setCameraLookAt({0.0f, 18.0f, 38.0f}, {-1.0f, 6.0f, 0.0f});
+
+            _single = api.scene->addParticles(texture, single->getMap(api.rendering), single->getDescription());
+            _single->setPosition({-9.0f, 0.0f, 0.0f});
+            _single->setTimings(0.5f, 0.0f, {});
+
+            _dead = api.scene->addParticles(texture, single->getMap(api.rendering), single->getDescription());
+            _dead->setTimings(2.2f, 0.0f, {});
+
+            _looped = api.scene->addParticles(texture, looped->getMap(api.rendering), looped->getDescription());
+            _looped->setPosition({7.0f, 0.0f, 0.0f});
+            _looped->setTimings(3.7f, 0.0f, {});
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return _mapValid && outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        bool _mapValid = false;
+        core::SceneInterface::ParticlesPtr _single;
+        core::SceneInterface::ParticlesPtr _dead;
+        core::SceneInterface::ParticlesPtr _looped;
+    };
+}
+
 // Screenshot tests are named by visual effect: emitter_baker_<motion>_from_<start shape>_test
 //
 namespace test {
@@ -1220,5 +1322,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rotated_from_point_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_long_lived_from_point_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_oriented_from_point_test);
+        REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_burst_from_disk_test);
     }
 }
