@@ -789,6 +789,57 @@ namespace test {
         EXPECT_EQ_F(fixed->getTransform().v3.z, 6.0f);
         return true;
     }
+
+    bool simulationCircleObstacleTransformStorage(const API &api) {
+        const math::transform3f tilted = math::transform3f({1, 0, 0}, 0.7853982f).translated({1, 2, 503});
+        core::SimulationInterface::BodyPtr circle = addTestCircle(api, {}, {});
+        core::SimulationInterface::BodyPtr wall = addTestWall(api);
+        circle->setTransform(tilted);
+        wall->setTransform(tilted.translated({0, 0, 100}));
+
+        EXPECT_TRUE(circle->getType() == core::SimulationInterface::ShapeType::CircleXZ);
+        EXPECT_TRUE(wall->getType() == core::SimulationInterface::ShapeType::ObstaclePolygonXZ);
+        EXPECT_EQ_F(wall->getRadius(), 0.0f);
+
+        for (int i = 0; i < 16; i++) {
+            EXPECT_EQ_F(circle->getTransform().block.data[i], tilted.block.data[i]);
+            EXPECT_EQ_F(wall->getTransform().block.data[i], tilted.translated({0, 0, 100}).block.data[i]);
+        }
+
+        circle->setVelocity({1, 0, 0});
+        api.simulation->update(0.5f);
+        const math::transform3f moved = tilted.translated({0.5f, 0, 0});
+
+        for (int i = 0; i < 16; i++) {
+            EXPECT_EQ_F(circle->getTransform().block.data[i], moved.block.data[i]);
+        }
+        return true;
+    }
+
+    bool simulationConvexTransformStorage(const API &api) {
+        core::SimulationInterface::BodyPtr tiltedX = addTestConvex(api, {});
+        core::SimulationInterface::BodyPtr tiltedZ = addTestConvex(api, {});
+        tiltedX->setTransform(math::transform3f({1, 0, 0}, 0.7853982f).translated({1, 2, 520}));
+        tiltedZ->setTransform(math::transform3f({0, 0, 1}, 0.7853982f).translated({1, 2, 530}));
+
+        const math::transform3f expectedX = math::transform3f::identity().translated({1, 2, 520});
+        const math::transform3f expectedZ = math::transform3f::identity().translated({1, 2, 530});
+
+        for (int i = 0; i < 16; i++) {
+            EXPECT_EQ_F(tiltedX->getTransform().block.data[i], expectedX.block.data[i]);
+            EXPECT_EQ_F(tiltedZ->getTransform().block.data[i], expectedZ.block.data[i]);
+        }
+
+        tiltedX->setVelocity({1, 0, 1});
+        tiltedZ->setVelocity({1, 0, 1});
+        api.simulation->update(0.5f);
+
+        for (int i = 0; i < 16; i++) {
+            EXPECT_EQ_F(tiltedX->getTransform().block.data[i], expectedX.translated({0.5f, 0, 0.5f}).block.data[i]);
+            EXPECT_EQ_F(tiltedZ->getTransform().block.data[i], expectedZ.translated({0.5f, 0, 0.5f}).block.data[i]);
+        }
+        return true;
+    }
 }
 
 namespace test {
@@ -870,6 +921,8 @@ namespace test {
         REGISTER_UNIT_TEST(simulationConvexDampingAndImpulse);
         REGISTER_UNIT_TEST(simulationConvexSpinStopsOnTransform);
         REGISTER_UNIT_TEST(simulationCircleInsideObstaclePushout);
+        REGISTER_UNIT_TEST(simulationCircleObstacleTransformStorage);
+        REGISTER_UNIT_TEST(simulationConvexTransformStorage);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
