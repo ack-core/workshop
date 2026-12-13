@@ -220,6 +220,9 @@ namespace ui {
         void setName(const std::string &name) {
             _name = name;
         }
+        auto getName() const -> const std::string & {
+            return _name;
+        }
 
     protected:
         StageFacility &_facility;
@@ -979,7 +982,7 @@ namespace ui {
         auto addImg9Slice(const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) -> std::shared_ptr<Img9Slice> override;
         auto addTextLine(const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) -> std::shared_ptr<TextLine> override;
         auto addTextBlock(const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) -> std::shared_ptr<TextBlock> override;
-        auto addTemplate(const char *path) -> std::shared_ptr<Element> override;
+        auto addTemplate(const std::shared_ptr<Element> &parent, const char *path) -> std::shared_ptr<Element> override;
         auto getElementByName(const char *name) -> std::shared_ptr<Element> override;
         void registerWrapper(const std::shared_ptr<Element> &wrapper) override;
 
@@ -1284,34 +1287,46 @@ namespace ui {
         }
     }
 
-    std::shared_ptr<StageInterface::Element> StageInterfaceImpl::addTemplate(const char *path) {
+    std::shared_ptr<StageInterface::Element> StageInterfaceImpl::addTemplate(const std::shared_ptr<Element> &parent, const char *path) {
+        const std::shared_ptr<ElementImpl> parentImpl = ElementImpl::impl(parent);
+        if (parent && (parentImpl == nullptr || parentImpl->getName().empty())) {
+            _platform->logError("[StageInterfaceImpl::addTemplate] Parent for '%s' must have a name", path);
+            return nullptr;
+        }
         const std::unique_ptr<util::Description> &desc = _resourceProvider->getPrefab(path);
         if (desc == nullptr) {
             return nullptr;
         }
 
+        const std::string prefix = parent ? parentImpl->getName() + "." : "";
         const std::map<std::string, const util::Description *> descs = desc->getDescriptions();
         ElementPtr root;
 
         for (const auto &elementDesc : descs) {
             if (const std::string *type = elementDesc.second->getString("type")) {
+                const std::string name = prefix + elementDesc.first;
                 const std::size_t dot = elementDesc.first.rfind('.');
-                if (dot == std::string::npos && getElementByName(elementDesc.first.data())) {
-                    _platform->logError("[StageInterfaceImpl::addTemplate] Top level element '%s' already exists", elementDesc.first.data());
+                const bool isRoot = dot == std::string::npos;
+
+                if (isRoot && getElementByName(name.data())) {
+                    _platform->logError("[StageInterfaceImpl::addTemplate] Element '%s' already exists", name.data());
                     return nullptr;
                 }
-                const ElementPtr parent = dot == std::string::npos ? nullptr : getElementByName(elementDesc.first.substr(0, dot).data());
+
+                const ElementPtr elementParent = isRoot ? parent : getElementByName((prefix + elementDesc.first.substr(0, dot)).data());
                 const auto maker = uiElementMakers.find(*type);
                 ElementPtr element;
 
                 if (maker != uiElementMakers.end()) {
-                    element = maker->second(*this, parent, *elementDesc.second);
+                    element = maker->second(*this, elementParent, *elementDesc.second);
                 }
                 if (std::shared_ptr<ElementImpl> impl = ElementImpl::impl(element)) {
-                    impl->setName(elementDesc.first.substr(dot + 1));
-                    _namedElements[elementDesc.first] = element;
-                    if (dot == std::string::npos) {
-                        _topLevelNamedElements[elementDesc.first] = element;
+                    impl->setName(name);
+                    _namedElements[name] = element;
+                    if (isRoot) {
+                        if (parent == nullptr) {
+                            _topLevelNamedElements[name] = element;
+                        }
                         root = element;
                     }
                 }

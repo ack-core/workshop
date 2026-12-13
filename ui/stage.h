@@ -245,11 +245,12 @@ namespace ui {
             return T::make(*this, parent, std::move(params));
         }
 
-        // Top level element tree from ui template. 
+        // Element tree from ui template.
+        // @parent        - named element (from template) or nullptr for top level tree
         // @path          - template path without extension
-        // @return        - root element or nullptr if template is invalid or top level element with root name exists
+        // @return        - root element or nullptr if template is invalid, parent has no name or element with root name exists
         //
-        virtual auto addTemplate(const char *path) -> std::shared_ptr<Element> = 0;
+        virtual auto addTemplate(const std::shared_ptr<Element> &parent, const char *path) -> std::shared_ptr<Element> = 0;
 
         // Get element added from template by its full name 'root.child.subchild'
         // @return        - element or nullptr if there is no such element
