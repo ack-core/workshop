@@ -3145,6 +3145,7 @@ namespace test {
         }
         void init(const API &api) override {
             // All geometry is degenerate: only vertex accounting matters
+            // Shaders are cached by source, so each layout gets its own source
             //
             const char *emptySrc = R"(
                 vssrc {
@@ -3154,12 +3155,28 @@ namespace test {
                     output_color[0] = float4(1.0, 1.0, 1.0, 1.0);
                 }
             )";
+            const char *emptyRepeatSrc = R"(
+                vssrc {
+                    output_position = float4(0.0, 0.0, 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(0.0, 1.0, 1.0, 1.0);
+                }
+            )";
             const char *dataSrc = R"(
                 vssrc {
                     output_position = float4(vertex_position, 0.5, 1.0);
                 }
                 fssrc {
                     output_color[0] = float4(1.0, 1.0, 1.0, 1.0);
+                }
+            )";
+            const char *repeatSrc = R"(
+                vssrc {
+                    output_position = float4(vertex_position, 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(0.0, 1.0, 1.0, 1.0);
                 }
             )";
             const foundation::InputLayout plainLayout = foundation::InputLayout {
@@ -3176,9 +3193,9 @@ namespace test {
             const std::uint32_t indexes[9] = { 0, 1, 2, 3, 4, 5, 0, 1, 2 };
 
             _emptyShader = api.rendering->createShader(emptySrc, foundation::InputLayout {});
-            _emptyRepeatShader = api.rendering->createShader(emptySrc, foundation::InputLayout { .repeat = 4 });
+            _emptyRepeatShader = api.rendering->createShader(emptyRepeatSrc, foundation::InputLayout { .repeat = 4 });
             _plainShader = api.rendering->createShader(dataSrc, plainLayout);
-            _repeatShader = api.rendering->createShader(dataSrc, repeatLayout);
+            _repeatShader = api.rendering->createShader(repeatSrc, repeatLayout);
             _data = api.rendering->createData(plainLayout, _vertexes, 6);
             _indexedData = api.rendering->createData(plainLayout, _vertexes, 6, indexes, 9);
             _repeatData = api.rendering->createData(repeatLayout, _vertexes, 2);
@@ -3190,6 +3207,10 @@ namespace test {
             const foundation::BlendType blend = foundation::BlendType::DISABLED;
             const foundation::DepthBehavior depth = foundation::DepthBehavior::DISABLED;
 
+            // Scene and stage draw every runner frame: present them to get a frame with test draws only
+            //
+            _initialFrameId = api.rendering->getStatistics().frameId;
+            api.rendering->presentFrame();
             _frameId = api.rendering->getStatistics().frameId;
             api.rendering->draw(100);
 
@@ -3223,6 +3244,7 @@ namespace test {
             EXPECT_NOT_EQ(_emptyRepeatShader, nullptr);
             EXPECT_NOT_EQ(_plainShader, nullptr);
             EXPECT_NOT_EQ(_repeatShader, nullptr);
+            EXPECT_EQ(_frameId, _initialFrameId + 1);
             EXPECT_EQ(api.rendering->getStatistics().frameId, _frameId + 1);
             EXPECT_EQ(api.rendering->getStatistics().lastFrameVertices, 83);
             return true;
@@ -3239,6 +3261,7 @@ namespace test {
         foundation::RenderDataPtr _indexedData;
         foundation::RenderDataPtr _repeatData;
         foundation::RenderTargetPtr _target;
+        std::uint64_t _initialFrameId = 0;
         std::uint64_t _frameId = 0;
     };
 }
