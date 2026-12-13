@@ -144,15 +144,7 @@ async function checkScreenshot(page, name) {
     const failName = name + '_fail.png';
     const hasRef = fs.existsSync(path.join(REFS_DIR, refName));
     const framePath = path.join(REFS_DIR, hasRef ? failName : refName);
-    const target = page.locator('#render_target');
-    const style = '#editor { opacity: 0 !important; }';
-    await target.screenshot({ path: framePath, style, timeout: 30000 }).catch(async () => {
-        const probe = fn => Promise.race([page.evaluate(fn), new Promise(resolve => setTimeout(() => resolve('no response'), 5000))]);
-        const evaluate = await probe(() => 'ok');
-        const raf = await probe(() => new Promise(requestAnimationFrame).then(() => 'ok'));
-        console.log(`[SCREENSHOT TIMEOUT] '${name}' : evaluate ${evaluate}, raf ${raf}, retrying page screenshot`);
-        await page.screenshot({ path: framePath, clip: await target.boundingBox(), style });
-    });
+    await page.locator('#render_target').screenshot({ path: framePath, style: '#editor { opacity: 0 !important; }' });
 
     if (hasRef == false) {
         console.log(`[SCREENSHOT] '${name}' has no reference, ref saved`);
@@ -173,9 +165,14 @@ https.createServer({
     key: fs.readFileSync(path.join(__dirname, 'key.pem')),
 }, (req, res) => {
     if (req.url == '/host_cmd_update') {
-        require('child_process').execFileSync('python', [path.join(SANDBOX_BINARY, 'update_resources.py')], { cwd: SANDBOX, stdio: ['ignore', 'ignore', 'inherit'] });
-        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-        return res.end('done');
+        const started = Date.now();
+        return require('child_process').execFile('python', [path.join(SANDBOX_BINARY, 'update_resources.py')], { cwd: SANDBOX, timeout: 60000 }, (err, stdout, stderr) => {
+            if (err || Date.now() - started > 10000) {
+                console.log(`[UPDATE RESOURCES] ${Date.now() - started}ms ${err?.message ?? ''}\n${stdout}${stderr}`);
+            }
+            res.writeHead(err ? 500 : 200, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end(err ? 'failed' : 'done');
+        });
     }
 
     const url = decodeURIComponent(req.url);
@@ -223,22 +220,22 @@ https.createServer({
     });
 }).listen(9002, async () => {
     const ci = process.env.CI != null;
-    let passed = true;
-    let browser, page;
-    for (const [name, scenario] of Object.entries(require('./scenarios.js'))) {
-        page?.removeAllListeners('close');
-        await browser?.close();
-        browser = await chromium.launch({ headless: ci, args: ['--disable-gpu-compositing', ...(ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] });
-        page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1024, height: 1024 } });
-        page.setDefaultTimeout(120000);
-        page.on('close', () => process.exit(0));
-        page.on('console', msg => console.log(msg.text()));
-        page.on('pageerror', err => {
-            console.log(err.message);
-            process.exit(1);
-        });
-        await page.addInitScript(standInFileSystem, ROOT_URL);
+    const browser = await chromium.launch({ headless: ci, args: ['--disable-gpu-compositing', ...(ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] });
+    const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1024, height: 1024 } });
+    page.setDefaultTimeout(120000);
 
+    page.on('close', () => process.exit(0));
+    page.on('console', msg => console.log(msg.text()));
+    page.on('pageerror', err => {
+        console.log(err.message);
+        process.exit(1);
+    });
+
+    await page.addInitScript(standInFileSystem, ROOT_URL);
+
+    let passed = true;
+    for (const [name, scenario] of Object.entries(require('./scenarios.js'))) {
+        await page.goto('about:blank');
         restoreSandbox();
         await page.goto('https://127.0.0.1:9002/editor.html');
         await page.waitForFunction(() => testing_visible('top_buttons') && testing_scene_stat().voxelMeshesCount != null);
