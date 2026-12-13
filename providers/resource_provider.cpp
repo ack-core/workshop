@@ -467,7 +467,7 @@ namespace resource {
                                 if (ctx.data) {
                                     self->_textures.erase(path);
                                     TextureData &texture = self->_textures.emplace(path, TextureData{ctx.w, ctx.h, ctx.format}).first->second;
-                                    texture.ptr = self->_rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, ctx.w, ctx.h, {ctx.data.get()});
+                                    texture.ptr = self->_rendering->createTexture(ctx.format, ctx.w, ctx.h, {ctx.data.get()});
                                     completion(texture.ptr);
                                 }
                                 else {
