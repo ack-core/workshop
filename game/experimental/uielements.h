@@ -17,5 +17,6 @@ namespace game {
         ui::Img9SlicePtr  _img;
         ui::InteractorPtr _button;
         ui::InteractorPtr _joystick;
+        ui::ElementPtr _imgtest;
     };
 }

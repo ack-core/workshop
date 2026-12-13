@@ -14,6 +14,10 @@ namespace ui {
         math::vector4f transform; //[angle, tx, ty, scale]
     };
 
+    math::vector2f sizeOrDefault(const math::vector4f &offsetAndSize, const math::vector2f &defaultSize) {
+        return math::vector2f(offsetAndSize.z > 0.0f ? offsetAndSize.z : defaultSize.x, offsetAndSize.w > 0.0f ? offsetAndSize.w : defaultSize.y);
+    }
+
     class StageFacility {
     public:
         virtual const foundation::PlatformInterfacePtr &getPlatform() const = 0;
@@ -41,36 +45,49 @@ namespace ui {
 //---
 
 namespace ui {
-    class ElementImpl : public virtual StageInterface::Element {
+    class ElementImpl : public virtual StageInterface::Element, public std::enable_shared_from_this<ElementImpl> {
     public:
-        ElementImpl(StageFacility &facility, const std::shared_ptr<Element> &parent) : _facility(facility), _parent(std::dynamic_pointer_cast<ElementImpl>(parent)) {
+        ElementImpl(StageFacility &facility, const std::shared_ptr<Element> &parent) : _facility(facility), _parent(impl(parent)) {
             _facility.statistics.totalElementsCount++;
         }
         ~ElementImpl() override {
             _facility.statistics.totalElementsCount--;
         }
+
+        static auto impl(const std::shared_ptr<Element> &element) -> std::shared_ptr<ElementImpl> {
+            return element ? std::dynamic_pointer_cast<ElementImpl>(element->get()) : nullptr;
+        }
+        auto get() -> std::shared_ptr<Element> override {
+            return shared_from_this();
+        }
         
-        void setAnchor(const std::shared_ptr<Element> &target, Anchor anchor, float hOffset, float vOffset) {
-            if (target) {
-                std::shared_ptr<ElementImpl> targetImpl = std::dynamic_pointer_cast<ElementImpl>(target);
-                if (targetImpl->_parent.lock() == _parent.lock()) {
-                    if (targetImpl->_anchorTarget.lock().get() != this) {
-                        _anchorTarget = targetImpl;
-                    }
-                    else {
-                        _facility.getPlatform()->logError("[ElementImpl::setAnchor] Cyclic anchor is not allowed\n");
-                    }
-                }
-                else {
-                    _facility.getPlatform()->logError("[ElementImpl::setAnchor] Target must be in same hierarchy level\n");
-                }
+        void setAnchor(const std::shared_ptr<Element> &target, Anchor anchor) override {
+            std::shared_ptr<ElementImpl> targetImpl = impl(target);
+
+            if (targetImpl && targetImpl->_parent.lock() != _parent.lock()) {
+                _facility.getPlatform()->logError("[ElementImpl::setAnchor] Target must be in same hierarchy level\n");
             }
-            
-            _anchorOffsets = math::vector2f(hOffset, vOffset);
+            else if (targetImpl && targetImpl->_anchorTarget.lock().get() == this) {
+                _facility.getPlatform()->logError("[ElementImpl::setAnchor] Cyclic anchor is not allowed\n");
+            }
+            else {
+                _anchorTarget = targetImpl;
+            }
+
             _anchor = anchor;
+            _positionChanged = true;
         }
         void attachElement(const std::shared_ptr<ElementImpl> &element) {
-            _attachedElements.emplace_back(element);
+            _attachedElements.emplace_back(Attached{element, element});
+        }
+        void registerWrapper(const ElementPtr &wrapper) {
+            if (auto parent = _parent.lock()) {
+                for (auto &item : parent->_attachedElements) {
+                    if (item.impl.get() == this) {
+                        item.owner = wrapper;
+                    }
+                }
+            }
         }
         const math::vector2f &getPosition() const override {
             return _globalPosition;
@@ -156,7 +173,7 @@ namespace ui {
             updateTransform();
 
             for (auto &item : _attachedElements) {
-                item->updateCoordinates();
+                item.impl->updateCoordinates();
             }
         }
         void updateTransform() {
@@ -181,7 +198,7 @@ namespace ui {
         }
         virtual bool onInteraction(ui::Action action, std::size_t id, float x, float y) {
             for (auto &item : _attachedElements) {
-                if (item->onInteraction(action, id, x, y)) {
+                if (item.impl->onInteraction(action, id, x, y)) {
                     return true;
                 }
             }
@@ -192,19 +209,26 @@ namespace ui {
             _positionChanged = true;
 
             for (auto &item : _attachedElements) {
-                item->invalidate();
+                item.impl->invalidate();
             }
         }
         virtual void draw() {
             for (auto &item : _attachedElements) {
-                item->draw();
+                item.impl->draw();
             }
+        }
+        void setName(const std::string &name) {
+            _name = name;
+        }
+        auto getName() const -> const std::string & {
+            return _name;
         }
 
     protected:
         StageFacility &_facility;
         const std::weak_ptr<ElementImpl> _parent;
-        
+        std::string _name;
+
         math::vector2f _size = math::vector2f(0, 0);
         math::vector2f _globalPosition = math::vector2f(0, 0);
         math::vector2f _anchorOffsets = math::vector2f(0, 0);
@@ -214,7 +238,11 @@ namespace ui {
         float _rotation = 0.0f;
         float _scale = 1.0f;
 
-        std::list<std::shared_ptr<ElementImpl>> _attachedElements;
+        struct Attached {
+            ElementPtr owner;
+            std::shared_ptr<ElementImpl> impl;
+        };
+        std::list<Attached> _attachedElements;
         bool _positionChanged = false;
 
     private:
@@ -374,7 +402,7 @@ namespace ui {
                 updateTransform();
 
                 for (auto &item : _attachedElements) {
-                    item->updateCoordinates();
+                    item.impl->updateCoordinates();
                 }
             }
         }
@@ -440,7 +468,7 @@ namespace ui {
 //---
 
 namespace ui {
-    class ImageImpl : public InteractorImpl, public std::enable_shared_from_this<ImageImpl>, public StageInterface::Image {
+    class ImageImpl : public InteractorImpl, public StageInterface::Image {
     public:
         ImageImpl(StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size) : InteractorImpl(facility, parent) {
             _facility.statistics.imagesCount++;
@@ -454,7 +482,7 @@ namespace ui {
         void setTexture(const char *texturePath) override {
             std::string path = texturePath;
             _facility.getResourceProvider()->getOrLoadTexture(texturePath, [weak = weak_from_this(), path](const foundation::RenderTexturePtr &texture) {
-                if (std::shared_ptr<ImageImpl> self = weak.lock()) {
+                if (auto self = std::static_pointer_cast<ImageImpl>(weak.lock())) {
                     self->_size.x = float(texture->getWidth());
                     self->_size.y = float(texture->getHeight());
                     self->_texture = texture;
@@ -485,7 +513,7 @@ namespace ui {
                 _facility.statistics.drawCallsCount++;
                 
                 for (auto &item : _attachedElements) {
-                    item->draw();
+                    item.impl->draw();
                 }
             }
         }
@@ -498,7 +526,7 @@ namespace ui {
 //---
 
 namespace ui {
-    class ImgCustomImpl : public ElementImpl, public std::enable_shared_from_this<ImgCustomImpl>, public StageInterface::ImgCustom {
+    class ImgCustomImpl : public ElementImpl, public StageInterface::ImgCustom {
     public:
         ImgCustomImpl(StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size, const foundation::RenderShaderPtr &shader) : ElementImpl(facility, parent), _shader(shader) {
             _facility.statistics.imgCustomsCount++;
@@ -512,7 +540,7 @@ namespace ui {
         void setTexture(const char *texturePath) override {
             std::string path = texturePath;
             _facility.getResourceProvider()->getOrLoadTexture(texturePath, [weak = weak_from_this(), path](const foundation::RenderTexturePtr &texture) {
-                if (std::shared_ptr<ImgCustomImpl> self = weak.lock()) {
+                if (auto self = std::static_pointer_cast<ImgCustomImpl>(weak.lock())) {
                     self->_size.x = float(texture->getWidth());
                     self->_size.y = float(texture->getHeight());
                     self->_texture = texture;
@@ -553,7 +581,7 @@ namespace ui {
                 
                 rendering->applyShader(_facility.getDefaultShader(), foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED);
                 for (auto &item : _attachedElements) {
-                    item->draw();
+                    item.impl->draw();
                 }
             }
         }
@@ -572,7 +600,7 @@ namespace ui {
 //---
 
 namespace ui {
-    class Img9SliceImpl : public InteractorImpl, public std::enable_shared_from_this<Img9SliceImpl>, public StageInterface::Img9Slice {
+    class Img9SliceImpl : public InteractorImpl, public StageInterface::Img9Slice {
     public:
         Img9SliceImpl(StageFacility &facility, const std::shared_ptr<Element> &parent, const math::vector2f &size, FillType fill) : InteractorImpl(facility, parent), _fill(fill) {
             _facility.statistics.img9SlicesCount++;
@@ -586,7 +614,7 @@ namespace ui {
         void setTexture(const char *texturePath, const math::vector3f &sliceArgs) override {
             std::string path = texturePath;
             _facility.getResourceProvider()->getOrLoadTexture(texturePath, [weak = weak_from_this(), path, sliceArgs](const foundation::RenderTexturePtr &texture) {
-                if (std::shared_ptr<Img9SliceImpl> self = weak.lock()) {
+                if (auto self = std::static_pointer_cast<Img9SliceImpl>(weak.lock())) {
                     self->_texture = texture;
                     self->_sliceArgs = sliceArgs;
                 }
@@ -673,7 +701,7 @@ namespace ui {
                 _facility.statistics.drawCallsCount++;
                 
                 for (auto &item : _attachedElements) {
-                    item->draw();
+                    item.impl->draw();
                 }
             }
         }
@@ -688,7 +716,7 @@ namespace ui {
 //---
 
 namespace ui {
-    class TextLineImpl : public InteractorImpl, public std::enable_shared_from_this<TextLineImpl>, public StageInterface::TextLine {
+    class TextLineImpl : public InteractorImpl, public StageInterface::TextLine {
     public:
         TextLineImpl(StageFacility &facility, const std::shared_ptr<Element> &parent) : InteractorImpl(facility, parent) {
             _facility.statistics.textLinesCount++;
@@ -757,7 +785,7 @@ namespace ui {
             }
             
             for (auto &item : _attachedElements) {
-                item->draw();
+                item.impl->draw();
             }
         }
         
@@ -915,7 +943,7 @@ namespace ui {
             }
             
             for (auto &item : _attachedElements) {
-                item->draw();
+                item.impl->draw();
             }
         }
         
@@ -947,14 +975,16 @@ namespace ui {
 
     public:
         auto getStatistics() const -> const StatInfo & override { return _statistics; }
-        auto getNamedElement(const std::string &name) -> std::shared_ptr<Element> override;
-        auto addPivot(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, PivotParams &&params) -> std::shared_ptr<Pivot> override;
-        auto addCrop(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, CropParams &&params) -> std::shared_ptr<Crop> override;
-        auto addImage(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ImageParams &&params) -> std::shared_ptr<Image> override;
-        auto addImgCustom(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) -> std::shared_ptr<ImgCustom> override;
-        auto addImg9Slice(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) -> std::shared_ptr<Img9Slice> override;
-        auto addTextLine(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) -> std::shared_ptr<TextLine> override;
-        auto addTextBlock(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) -> std::shared_ptr<TextBlock> override;
+        auto addPivot(const std::shared_ptr<Element> &parent, PivotParams &&params) -> std::shared_ptr<Pivot> override;
+        auto addCrop(const std::shared_ptr<Element> &parent, CropParams &&params) -> std::shared_ptr<Crop> override;
+        auto addImage(const std::shared_ptr<Element> &parent, ImageParams &&params) -> std::shared_ptr<Image> override;
+        auto addImgCustom(const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) -> std::shared_ptr<ImgCustom> override;
+        auto addImg9Slice(const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) -> std::shared_ptr<Img9Slice> override;
+        auto addTextLine(const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) -> std::shared_ptr<TextLine> override;
+        auto addTextBlock(const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) -> std::shared_ptr<TextBlock> override;
+        auto addTemplate(const std::shared_ptr<Element> &parent, const char *path) -> std::shared_ptr<Element> override;
+        auto getElementByName(const char *name) -> std::shared_ptr<Element> override;
+        void registerWrapper(const std::shared_ptr<Element> &wrapper) override;
 
         void clear() override;
         void updateAndDraw(float dtSec) override;
@@ -969,7 +999,8 @@ namespace ui {
         foundation::EventHandlerToken _resizeToken;
         foundation::RenderShaderPtr _uiShader;
         std::vector<std::shared_ptr<ElementImpl>> _topLevelElements;
-        std::unordered_map<std::string, std::weak_ptr<ElementImpl>> _namedElements;
+        std::unordered_map<std::string, std::weak_ptr<Element>> _namedElements;
+        std::unordered_map<std::string, ElementPtr> _topLevelNamedElements;
         std::unordered_map<std::string, foundation::RenderShaderPtr> _customShaders;
         StatInfo _statistics;
     };
@@ -1049,75 +1080,110 @@ namespace ui {
             
             return false;
         });
+
+        uiElementMakers["pivot"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addPivot(parent, PivotParams {
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+            });
+        };
+        uiElementMakers["crop"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addCrop(parent, CropParams {
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+            });
+        };
+        uiElementMakers["image"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addImage(parent, ImageParams {
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+                .texture = desc.getString("texture", "").c_str(),
+                .activeAreaOffsetAndRadius = desc.getVector2f("activeAreaOffsetAndRadius", math::vector2f(0.0f)),
+            });
+        };
+        uiElementMakers["img9slice"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addImg9Slice(parent, Img9SliceParams {
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+                .texture = desc.getString("texture", "").c_str(),
+                .activeAreaOffsetAndRadius = desc.getVector2f("activeAreaOffsetAndRadius", math::vector2f(0.0f)),
+                .sliceArgs = desc.getVector3f("sliceArgs", math::vector3f(0.0f)),
+                .fill = getEnum(desc, "fill", FILL_TYPE_NAMES, FillType::STRETCH),
+            });
+        };
+        uiElementMakers["textline"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addTextLine(parent, TextLineParams {
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+                .fontSize = std::uint8_t(desc.getInteger("fontSize", 10)),
+                .fontColor = desc.getVector4f("fontColor", math::vector4f(1.0f)),
+                .shadowColor = desc.getVector4f("shadowColor", math::vector4f(0.0f)),
+                .shadowOffsetAndBlur = desc.getVector3f("shadowOffsetAndBlur", math::vector3f(0.0f)),
+            });
+        };
+        uiElementMakers["textblock"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
+            return stage.addTextBlock(parent, TextBlockParams {
+                .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
+                .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
+                .textAlign = getEnum(desc, "textAlign", TEXT_ALIGN_NAMES, TextAlign::LEFT),
+                .fontSize = std::uint8_t(desc.getInteger("fontSize", 10)),
+                .fontColor = desc.getVector4f("fontColor", math::vector4f(1.0f)),
+                .shadowColor = desc.getVector4f("shadowColor", math::vector4f(0.0f)),
+                .shadowOffsetAndBlur = desc.getVector3f("shadowOffsetAndBlur", math::vector3f(0.0f)),
+            });
+        };
     }
-    
+
     StageInterfaceImpl::~StageInterfaceImpl() {
         _platform->removeEventHandler(_touchEventsToken);
         _platform->removeEventHandler(_resizeToken);
     }
     
-    std::shared_ptr<StageInterface::Element> StageInterfaceImpl::getNamedElement(const std::string &name) {
-        auto index = _namedElements.find(name);
-        if (index != _namedElements.end()) {
-            if (auto ptr = index->second.lock()) {
-                return ptr;
-            }
-        }
-        
-        return {};
-    }
-    
-    std::shared_ptr<StageInterface::Pivot> StageInterfaceImpl::addPivot(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, PivotParams &&params) {
+    std::shared_ptr<StageInterface::Pivot> StageInterfaceImpl::addPivot(const std::shared_ptr<Element> &parent, PivotParams &&params) {
         std::shared_ptr<PivotImpl> result = std::make_shared<PivotImpl>(*this, parent);
-        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
+        result->setAnchor(nullptr, params.anchor);
+        result->setAnchorOffset(params.offsetAndSize.xy);
         
         if (parent == nullptr) {
             _topLevelElements.emplace_back(result);
         }
         else {
-            std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
-        }
-        if (name.has_value()) {
-            _namedElements.emplace(*name, result);
+            ElementImpl::impl(parent)->attachElement(result);
         }
         
         return result;
     }
 
-    std::shared_ptr<StageInterface::Crop> StageInterfaceImpl::addCrop(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, CropParams &&params) {
-        std::shared_ptr<CropImpl> result = std::make_shared<CropImpl>(*this, parent, params.size);
-        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
+    std::shared_ptr<StageInterface::Crop> StageInterfaceImpl::addCrop(const std::shared_ptr<Element> &parent, CropParams &&params) {
+        std::shared_ptr<CropImpl> result = std::make_shared<CropImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(100.0f, 100.0f)));
+        result->setAnchor(nullptr, params.anchor);
+        result->setAnchorOffset(params.offsetAndSize.xy);
 
         if (parent == nullptr) {
             _topLevelElements.emplace_back(result);
         }
         else {
-            std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
-        }
-        if (name.has_value()) {
-            _namedElements.emplace(*name, result);
+            ElementImpl::impl(parent)->attachElement(result);
         }
 
         return result;
     }
 
-    std::shared_ptr<StageInterface::Image> StageInterfaceImpl::addImage(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ImageParams &&params) {
+    std::shared_ptr<StageInterface::Image> StageInterfaceImpl::addImage(const std::shared_ptr<Element> &parent, ImageParams &&params) {
         std::shared_ptr<ImageImpl> result;
         
         if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
-            result = std::make_shared<ImageImpl>(*this, parent, math::vector2f(float(info->width), float(info->height)));
-            result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
-            result->setActiveArea(params.activeAreaOffset, params.activeAreaRadius);
+            result = std::make_shared<ImageImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(float(info->width), float(info->height))));
+            result->setAnchor(nullptr, params.anchor);
+            result->setAnchorOffset(params.offsetAndSize.xy);
+            result->setActiveArea(params.activeAreaOffsetAndRadius.x, params.activeAreaOffsetAndRadius.y);
             result->setTexture(params.texture);
             
             if (parent == nullptr) {
                 _topLevelElements.emplace_back(result);
             }
             else {
-                std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
-            }
-            if (name.has_value()) {
-                _namedElements.emplace(*name, result);
+                ElementImpl::impl(parent)->attachElement(result);
             }
         }
         else {
@@ -1127,23 +1193,21 @@ namespace ui {
         return result;
     }
     
-    std::shared_ptr<StageInterface::ImgCustom> StageInterfaceImpl::addImgCustom(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) {
+    std::shared_ptr<StageInterface::ImgCustom> StageInterfaceImpl::addImgCustom(const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) {
         std::shared_ptr<ImgCustomImpl> result;
         
         if (const foundation::RenderShaderPtr &shader = _rendering->createShader(params.shaderSource, params.layout)) {
             if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
-                result = std::make_shared<ImgCustomImpl>(*this, parent, math::vector2f(float(info->width), float(info->height)), shader);
-                result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
+                result = std::make_shared<ImgCustomImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(float(info->width), float(info->height))), shader);
+                result->setAnchor(nullptr, params.anchor);
+                result->setAnchorOffset(params.offsetAndSize.xy);
                 result->setTexture(params.texture);
                 
                 if (parent == nullptr) {
                     _topLevelElements.emplace_back(result);
                 }
                 else {
-                    std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
-                }
-                if (name.has_value()) {
-                    _namedElements.emplace(*name, result);
+                    ElementImpl::impl(parent)->attachElement(result);
                 }
             }
             else {
@@ -1155,23 +1219,21 @@ namespace ui {
 
     }
     
-    std::shared_ptr<StageInterface::Img9Slice> StageInterfaceImpl::addImg9Slice(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) {
+    std::shared_ptr<StageInterface::Img9Slice> StageInterfaceImpl::addImg9Slice(const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) {
         std::shared_ptr<Img9SliceImpl> result;
         
         if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
-            result = std::make_shared<Img9SliceImpl>(*this, parent, params.size, params.fill);
-            result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
-            result->setActiveArea(params.activeAreaOffset, params.activeAreaRadius);
+            result = std::make_shared<Img9SliceImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(float(info->width), float(info->height))), params.fill);
+            result->setAnchor(nullptr, params.anchor);
+            result->setAnchorOffset(params.offsetAndSize.xy);
+            result->setActiveArea(params.activeAreaOffsetAndRadius.x, params.activeAreaOffsetAndRadius.y);
             result->setTexture(params.texture, params.sliceArgs);
             
             if (parent == nullptr) {
                 _topLevelElements.emplace_back(result);
             }
             else {
-                std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
-            }
-            if (name.has_value()) {
-                _namedElements.emplace(*name, result);
+                ElementImpl::impl(parent)->attachElement(result);
             }
         }
         else {
@@ -1181,46 +1243,107 @@ namespace ui {
         return result;
     }
 
-    std::shared_ptr<StageInterface::TextLine> StageInterfaceImpl::addTextLine(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) {
+    std::shared_ptr<StageInterface::TextLine> StageInterfaceImpl::addTextLine(const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) {
         std::shared_ptr<TextLineImpl> result = std::make_shared<TextLineImpl>(*this, parent);
-        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
-        result->setFontParameters(params.fontColor, params.fontSize, params.shadowOffset, params.shadowColor, params.shadowBlur);
+        result->setAnchor(nullptr, params.anchor);
+        result->setAnchorOffset(params.offsetAndSize.xy);
+        result->setFontParameters(params.fontColor, params.fontSize, params.shadowOffsetAndBlur.xy, params.shadowColor, std::uint8_t(params.shadowOffsetAndBlur.z));
 
         if (parent == nullptr) {
             _topLevelElements.emplace_back(result);
         }
         else {
-            std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
-        }
-        if (name.has_value()) {
-            _namedElements.emplace(*name, result);
+            ElementImpl::impl(parent)->attachElement(result);
         }
 
         return result;
     }
     
-    std::shared_ptr<StageInterface::TextBlock> StageInterfaceImpl::addTextBlock(const std::optional<std::string> &name, const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) {
+    std::shared_ptr<StageInterface::TextBlock> StageInterfaceImpl::addTextBlock(const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) {
         std::shared_ptr<TextBlockImpl> result = std::make_shared<TextBlockImpl>(*this, parent);
-        result->setAnchor(params.anchorTarget, params.anchor, params.anchorOffset.x, params.anchorOffset.y);
-        result->setFontParameters(params.fontColor, params.fontSize, params.shadowOffset, params.shadowColor, params.shadowBlur);
-        result->setRectParameters(params.size, params.textAlign);
+        result->setAnchor(nullptr, params.anchor);
+        result->setAnchorOffset(params.offsetAndSize.xy);
+        result->setFontParameters(params.fontColor, params.fontSize, params.shadowOffsetAndBlur.xy, params.shadowColor, std::uint8_t(params.shadowOffsetAndBlur.z));
+        result->setRectParameters(sizeOrDefault(params.offsetAndSize, math::vector2f(100.0f, 100.0f)), params.textAlign);
 
         if (parent == nullptr) {
             _topLevelElements.emplace_back(result);
         }
         else {
-            std::dynamic_pointer_cast<ElementImpl>(parent)->attachElement(result);
-        }
-        if (name.has_value()) {
-            _namedElements.emplace(*name, result);
+            ElementImpl::impl(parent)->attachElement(result);
         }
 
         return result;
     }
     
+    std::shared_ptr<StageInterface::Element> StageInterfaceImpl::getElementByName(const char *name) {
+        auto index = _namedElements.find(name);
+        return index != _namedElements.end() ? index->second.lock() : nullptr;
+    }
+
+    void StageInterfaceImpl::registerWrapper(const std::shared_ptr<Element> &wrapper) {
+        if (std::shared_ptr<ElementImpl> impl = ElementImpl::impl(wrapper)) {
+            impl->registerWrapper(wrapper);
+        }
+    }
+
+    std::shared_ptr<StageInterface::Element> StageInterfaceImpl::addTemplate(const std::shared_ptr<Element> &parent, const char *path) {
+        const std::shared_ptr<ElementImpl> parentImpl = ElementImpl::impl(parent);
+        if (parent && (parentImpl == nullptr || parentImpl->getName().empty())) {
+            _platform->logError("[StageInterfaceImpl::addTemplate] Parent for '%s' must have a name", path);
+            return nullptr;
+        }
+        const std::unique_ptr<util::Description> &desc = _resourceProvider->getPrefab(path);
+        if (desc == nullptr) {
+            return nullptr;
+        }
+
+        const std::string prefix = parent ? parentImpl->getName() + "." : "";
+        const std::map<std::string, const util::Description *> descs = desc->getDescriptions();
+        ElementPtr root;
+
+        for (const auto &elementDesc : descs) {
+            if (const std::string *type = elementDesc.second->getString("type")) {
+                const std::string name = prefix + elementDesc.first;
+                const std::size_t dot = elementDesc.first.rfind('.');
+                const bool isRoot = dot == std::string::npos;
+
+                if (isRoot && getElementByName(name.data())) {
+                    _platform->logError("[StageInterfaceImpl::addTemplate] Element '%s' already exists", name.data());
+                    return nullptr;
+                }
+
+                const ElementPtr elementParent = isRoot ? parent : getElementByName((prefix + elementDesc.first.substr(0, dot)).data());
+                const auto maker = uiElementMakers.find(*type);
+                ElementPtr element;
+
+                if (maker != uiElementMakers.end()) {
+                    element = maker->second(*this, elementParent, *elementDesc.second);
+                }
+                if (std::shared_ptr<ElementImpl> impl = ElementImpl::impl(element)) {
+                    impl->setName(name);
+                    _namedElements[name] = element;
+                    if (isRoot) {
+                        if (parent == nullptr) {
+                            _topLevelNamedElements[name] = element;
+                        }
+                        root = element;
+                    }
+                }
+                else {
+                    _platform->logError("[StageInterfaceImpl::addTemplate] Unable to make '%s' of type = %s", elementDesc.first.data(), type->data());
+                    break;
+                }
+            }
+        }
+
+        return root;
+    }
+
     void StageInterfaceImpl::clear() {
         _topLevelElements.clear();
         _namedElements.clear();
+        _topLevelNamedElements.clear();
     }
 
     void StageInterfaceImpl::updateAndDraw(float dtSec) {
@@ -1229,15 +1352,6 @@ namespace ui {
 
         if (_uiShader == nullptr) {
             _uiShader = _rendering->createShader(g_uiShaderSrc, layouts::VTXUIUV);
-        }
-        
-        for (auto index = _namedElements.begin(); index != _namedElements.end(); ) {
-            if (index->second.expired()) {
-                index = _namedElements.erase(index);
-            }
-            else {
-                ++index;
-            }
         }
         
         _rendering->forTarget(nullptr, nullptr, std::nullopt, [&](foundation::RenderingInterface &rendering) {

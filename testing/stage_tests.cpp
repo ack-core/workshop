@@ -20,12 +20,12 @@ namespace test {
         api.platform->setSuppressOutput(true, false);
         const char *STAGE_TEXTURE = "stage_tests/stage_texture";
         {
-            ui::PivotPtr pivot = api.stage->addPivot(std::nullopt, nullptr, {});
-            ui::CropPtr crop = api.stage->addCrop(std::nullopt, nullptr, {});
-            ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.texture = STAGE_TEXTURE});
-            ui::Img9SlicePtr slice = api.stage->addImg9Slice(std::nullopt, nullptr, {.texture = STAGE_TEXTURE});
-            ui::TextLinePtr line = api.stage->addTextLine(std::nullopt, nullptr, {});
-            ui::TextBlockPtr block = api.stage->addTextBlock(std::nullopt, nullptr, {});
+            ui::PivotPtr pivot = api.stage->addPivot(nullptr, {});
+            ui::CropPtr crop = api.stage->addCrop(nullptr, {});
+            ui::ImagePtr image = api.stage->addImage(nullptr, {.texture = STAGE_TEXTURE});
+            ui::Img9SlicePtr slice = api.stage->addImg9Slice(nullptr, {.texture = STAGE_TEXTURE});
+            ui::TextLinePtr line = api.stage->addTextLine(nullptr, {});
+            ui::TextBlockPtr block = api.stage->addTextBlock(nullptr, {});
             EXPECT_NOT_EQ(image, nullptr);                  // image with existing texture is created
             EXPECT_NOT_EQ(slice, nullptr);                  // 9-slice with existing texture is created
 
@@ -60,16 +60,9 @@ namespace test {
         return true;
     }
 
-    bool stage_named_element_test(const API &api) {
-        ui::PivotPtr pivot = api.stage->addPivot("stage_named_pivot", nullptr, {});
-        EXPECT_EQ(api.stage->getNamedElement("stage_named_pivot"), pivot);  // found by name
-        EXPECT_EQ(api.stage->getNamedElement("stage_unknown"), nullptr);    // unknown name
-        return true;
-    }
-
     bool stage_child_lifetime_test(const API &api) {
-        ui::PivotPtr parent = api.stage->addPivot(std::nullopt, nullptr, {});
-        std::weak_ptr<ui::StageInterface::Pivot> child = api.stage->addPivot(std::nullopt, parent, {});
+        ui::PivotPtr parent = api.stage->addPivot(nullptr, {});
+        std::weak_ptr<ui::StageInterface::Pivot> child = api.stage->addPivot(parent, {});
         api.stage->updateAndDraw(0.0f);
 
         EXPECT_FALSE(child.expired());                                  // child is owned by parent
@@ -88,21 +81,23 @@ namespace test {
         const float h = float(api.platform->getScreenHeight()) / api.platform->getScreenScale();
         const math::vector2f size = {20.0f, 10.0f};
 
-        ui::TextBlockPtr lt = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchor = ui::Anchor::TOP_LEFT, .anchorOffset = {3.0f, 4.0f}, .size = size
+        ui::TextBlockPtr lt = api.stage->addTextBlock(nullptr, {
+            .anchor = ui::Anchor::TOP_LEFT, .offsetAndSize = math::vector4f(math::vector2f{3.0f, 4.0f}, size)
         });
-        ui::TextBlockPtr center = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchor = ui::Anchor::MIDDLE_CENTER, .size = size
+        ui::TextBlockPtr center = api.stage->addTextBlock(nullptr, {
+            .anchor = ui::Anchor::MIDDLE_CENTER, .offsetAndSize = math::vector4f(0.0f, 0.0f, size)
         });
-        ui::TextBlockPtr rb = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchor = ui::Anchor::BOTTOM_RIGHT, .anchorOffset = {3.0f, 4.0f}, .size = size
+        ui::TextBlockPtr rb = api.stage->addTextBlock(nullptr, {
+            .anchor = ui::Anchor::BOTTOM_RIGHT, .offsetAndSize = math::vector4f(math::vector2f{3.0f, 4.0f}, size)
         });
-        ui::TextBlockPtr outsideRB = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchorTarget = lt, .anchor = ui::Anchor::BOTTOMSIDE_RIGHTSIDE, .anchorOffset = {1.0f, 2.0f}, .size = size
+        ui::TextBlockPtr outsideRB = api.stage->addTextBlock(nullptr, {
+            .offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)
         });
-        ui::TextBlockPtr outsideLT = api.stage->addTextBlock(std::nullopt, nullptr, {
-            .anchorTarget = lt, .anchor = ui::Anchor::TOPSIDE_LEFTSIDE, .anchorOffset = {1.0f, 2.0f}, .size = size
+        ui::TextBlockPtr outsideLT = api.stage->addTextBlock(nullptr, {
+            .offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)
         });
+        outsideRB->setAnchor(lt, ui::Anchor::BOTTOMSIDE_RIGHTSIDE);
+        outsideLT->setAnchor(lt, ui::Anchor::TOPSIDE_LEFTSIDE);
         api.stage->updateAndDraw(0.0f);
 
         EXPECT_EQ_F(lt->getPosition().x, 3.0f);                                     // left: offset from left
@@ -129,16 +124,17 @@ namespace test {
     bool stage_anchor_follows_resize_test(const API &api) {
         const math::vector2f size = {4.0f, 2.0f};
 
-        ui::Img9SlicePtr slice = api.stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {10.0f, 20.0f}, .size = {40.0f, 30.0f}, .texture = "stage_tests/stage_texture"});
-        ui::CropPtr crop = api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {100.0f, 20.0f}, .size = {40.0f, 30.0f}});
-        ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {200.0f, 20.0f}, .texture = "stage_tests/stage_texture"});
-        ui::TextBlockPtr sliceCenter = api.stage->addTextBlock(std::nullopt, slice, {.anchor = ui::Anchor::MIDDLE_CENTER, .size = size});
-        ui::TextBlockPtr sliceRB = api.stage->addTextBlock(std::nullopt, slice, {.anchor = ui::Anchor::BOTTOM_RIGHT, .anchorOffset = {1.0f, 2.0f}, .size = size});
-        ui::TextBlockPtr sliceLT = api.stage->addTextBlock(std::nullopt, slice, {.anchorOffset = {3.0f, 4.0f}, .size = size});
-        ui::TextBlockPtr sibling = api.stage->addTextBlock(std::nullopt, nullptr, {.anchorTarget = slice, .anchor = ui::Anchor::BOTTOMSIDE_RIGHTSIDE, .anchorOffset = {1.0f, 2.0f}, .size = size});
-        ui::TextBlockPtr cropRB = api.stage->addTextBlock(std::nullopt, crop, {.anchor = ui::Anchor::BOTTOM_RIGHT, .size = size});
-        ui::TextBlockPtr grandchild = api.stage->addTextBlock(std::nullopt, cropRB, {.anchorOffset = {1.0f, 1.0f}, .size = size});
-        ui::TextBlockPtr imageCenter = api.stage->addTextBlock(std::nullopt, image, {.anchor = ui::Anchor::MIDDLE_CENTER, .size = size});
+        ui::Img9SlicePtr slice = api.stage->addImg9Slice(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{10.0f, 20.0f}, math::vector2f{40.0f, 30.0f}), .texture = "stage_tests/stage_texture"});
+        ui::CropPtr crop = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{100.0f, 20.0f}, math::vector2f{40.0f, 30.0f})});
+        ui::ImagePtr image = api.stage->addImage(nullptr, {.offsetAndSize = {200.0f, 20.0f, 0.0f, 0.0f}, .texture = "stage_tests/stage_texture"});
+        ui::TextBlockPtr sliceCenter = api.stage->addTextBlock(slice, {.anchor = ui::Anchor::MIDDLE_CENTER, .offsetAndSize = math::vector4f(0.0f, 0.0f, size)});
+        ui::TextBlockPtr sliceRB = api.stage->addTextBlock(slice, {.anchor = ui::Anchor::BOTTOM_RIGHT, .offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)});
+        ui::TextBlockPtr sliceLT = api.stage->addTextBlock(slice, {.offsetAndSize = math::vector4f(math::vector2f{3.0f, 4.0f}, size)});
+        ui::TextBlockPtr sibling = api.stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)});
+        sibling->setAnchor(slice, ui::Anchor::BOTTOMSIDE_RIGHTSIDE);
+        ui::TextBlockPtr cropRB = api.stage->addTextBlock(crop, {.anchor = ui::Anchor::BOTTOM_RIGHT, .offsetAndSize = math::vector4f(0.0f, 0.0f, size)});
+        ui::TextBlockPtr grandchild = api.stage->addTextBlock(cropRB, {.offsetAndSize = math::vector4f(math::vector2f{1.0f, 1.0f}, size)});
+        ui::TextBlockPtr imageCenter = api.stage->addTextBlock(image, {.anchor = ui::Anchor::MIDDLE_CENTER, .offsetAndSize = math::vector4f(0.0f, 0.0f, size)});
         api.stage->updateAndDraw(0.0f);
 
         EXPECT_EQ_F(sliceRB->getPosition().x, 45.0f);         // right before resize
@@ -170,9 +166,9 @@ namespace test {
 
     bool stage_clear_test(const API &api) {
         {
-            ui::PivotPtr pivot = api.stage->addPivot("stage_clear_pivot", nullptr, {});
-            ui::TextLinePtr line = api.stage->addTextLine(std::nullopt, pivot, {});
-            ui::TextBlockPtr block = api.stage->addTextBlock(std::nullopt, nullptr, {});
+            ui::PivotPtr pivot = api.stage->addPivot(nullptr, {});
+            ui::TextLinePtr line = api.stage->addTextLine(pivot, {});
+            ui::TextBlockPtr block = api.stage->addTextBlock(nullptr, {});
             api.stage->clear();
         }
         api.stage->updateAndDraw(0.0f);
@@ -183,7 +179,6 @@ namespace test {
         EXPECT_EQ(stats.pivotsCount, 0);                                        // pivot released
         EXPECT_EQ(stats.textLinesCount, 0);                                     // child line released
         EXPECT_EQ(stats.textBlocksCount, 0);                                    // block released
-        EXPECT_EQ(api.stage->getNamedElement("stage_clear_pivot"), nullptr);    // names are cleared
         return true;
     }
 
@@ -193,7 +188,7 @@ namespace test {
         std::string calls, states;
         math::vector2f point = {0.0f, 0.0f};
 
-        ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {10.0f, 20.0f}, .texture = "stage_tests/stage_texture"});
+        ui::ImagePtr image = api.stage->addImage(nullptr, {.offsetAndSize = {10.0f, 20.0f, 0.0f, 0.0f}, .texture = "stage_tests/stage_texture"});
         image->setActionHandler([&](ui::Action action, float x, float y) {
             calls += action == ui::Action::PRESS ? "P" : action == ui::Action::MOVE ? "M" : "R";
             point = {x, y};
@@ -247,8 +242,8 @@ namespace test {
         const float u = 1.0f / api.platform->getScreenScale();
         std::string calls;
 
-        ui::Img9SlicePtr slice = api.stage->addImg9Slice(std::nullopt, nullptr, {
-            .anchorOffset = {10.0f * u, 20.0f * u}, .size = {40.0f * u, 20.0f * u}, .texture = "stage_tests/stage_texture", .activeAreaOffset = 5.0f * u, .activeAreaRadius = 3.0f * u
+        ui::Img9SlicePtr slice = api.stage->addImg9Slice(nullptr, {
+            .offsetAndSize = math::vector4f(math::vector2f{10.0f * u, 20.0f * u}, math::vector2f{40.0f * u, 20.0f * u}), .texture = "stage_tests/stage_texture", .activeAreaOffsetAndRadius = math::vector2f(5.0f * u, 3.0f * u)
         });
         slice->setActionHandler([&](ui::Action action, float x, float y) {
             calls += action == ui::Action::PRESS ? "P" : "R";
@@ -282,7 +277,7 @@ namespace test {
         std::string presses;
 
         const auto addImage = [&](const ui::ElementPtr &parent) {
-            return api.stage->addImage(std::nullopt, parent, {.anchorOffset = parent ? math::vector2f(0.0f, 0.0f) : math::vector2f(10.0f, 20.0f), .texture = "stage_tests/stage_texture"});
+            return api.stage->addImage(parent, {.offsetAndSize = math::vector4f(parent ? math::vector2f(0.0f, 0.0f) : math::vector2f(10.0f, 20.0f), 0.0f, 0.0f), .texture = "stage_tests/stage_texture"});
         };
         ui::ImagePtr parent = addImage(nullptr);
         ui::ImagePtr child = addImage(parent);
@@ -324,7 +319,7 @@ namespace test {
         std::string callsA, callsB;
 
         const auto addImage = [&](float x, std::string &calls) {
-            ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {x, 20.0f}, .texture = "stage_tests/stage_texture"});
+            ui::ImagePtr image = api.stage->addImage(nullptr, {.offsetAndSize = {x, 20.0f, 0.0f, 0.0f}, .texture = "stage_tests/stage_texture"});
             image->setSize({16.0f, 16.0f});
             image->setActionHandler([&calls](ui::Action action, float x, float y) {
                 calls += action == ui::Action::PRESS ? "P" : action == ui::Action::MOVE ? "M" : "R";
@@ -370,8 +365,8 @@ namespace test {
         using EventType = foundation::PlatformPointerEventArgs::EventType;
         std::string calls;
 
-        ui::CropPtr crop = api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {10.0f, 20.0f}, .size = {16.0f, 16.0f}});
-        ui::ImagePtr image = api.stage->addImage(std::nullopt, crop, {.texture = "stage_tests/stage_texture"});
+        ui::CropPtr crop = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{10.0f, 20.0f}, math::vector2f{16.0f, 16.0f})});
+        ui::ImagePtr image = api.stage->addImage(crop, {.texture = "stage_tests/stage_texture"});
         image->setSize({32.0f, 32.0f});
         image->setActionHandler([&](ui::Action action, float x, float y) {
             calls += action == ui::Action::PRESS ? "P" : action == ui::Action::MOVE ? "M" : "R";
@@ -403,7 +398,7 @@ namespace test {
         math::vector2f point = {0.0f, 0.0f};
 
         const auto addImage = [&](const ui::ElementPtr &parent, const math::vector2f &offset, const math::vector2f &size, float radius, const char *name) {
-            ui::ImagePtr image = api.stage->addImage(std::nullopt, parent, {.anchorOffset = offset * u, .texture = "stage_tests/stage_texture", .activeAreaRadius = radius * u});
+            ui::ImagePtr image = api.stage->addImage(parent, {.offsetAndSize = math::vector4f(offset * u, 0.0f, 0.0f), .texture = "stage_tests/stage_texture", .activeAreaOffsetAndRadius = math::vector2f(0.0f, radius * u)});
             image->setSize(size * u);
             image->setRotation(90.0f);
             image->setActionHandler([&presses, &point, name](ui::Action action, float x, float y) {
@@ -415,7 +410,7 @@ namespace test {
             return image;
         };
         ui::ImagePtr single = addImage(nullptr, {100.0f, 100.0f}, {80.0f, 8.0f}, 3.0f, "S");
-        ui::ImagePtr parent = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = math::vector2f(300.0f, 100.0f) * u, .texture = "stage_tests/stage_texture"});
+        ui::ImagePtr parent = api.stage->addImage(nullptr, {.offsetAndSize = math::vector4f(math::vector2f(300.0f, 100.0f) * u, 0.0f, 0.0f), .texture = "stage_tests/stage_texture"});
         parent->setSize(math::vector2f(80.0f, 8.0f) * u);
         parent->setRotation(90.0f);
         ui::ImagePtr child = addImage(parent, {0.0f, 0.0f}, {40.0f, 8.0f}, 0.0f, "C");
@@ -453,7 +448,7 @@ namespace test {
         std::string calls;
         math::vector2f point = {0.0f, 0.0f};
 
-        ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = math::vector2f(100.0f, 100.0f) * u, .texture = "stage_tests/stage_texture"});
+        ui::ImagePtr image = api.stage->addImage(nullptr, {.offsetAndSize = math::vector4f(math::vector2f(100.0f, 100.0f) * u, 0.0f, 0.0f), .texture = "stage_tests/stage_texture"});
         image->setSize(math::vector2f(40.0f, 20.0f) * u);
         image->setScale(2.0f);
         image->setActionHandler([&](ui::Action action, float x, float y) {
@@ -500,14 +495,14 @@ namespace test {
             });
         };
         const auto addImage = [&](float y, float offset, float radius, const char *name) {
-            ui::ImagePtr image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = math::vector2f(100.0f, y) * u, .texture = "stage_tests/stage_texture", .activeAreaOffset = offset * u, .activeAreaRadius = radius * u});
+            ui::ImagePtr image = api.stage->addImage(nullptr, {.offsetAndSize = math::vector4f(math::vector2f(100.0f, y) * u, 0.0f, 0.0f), .texture = "stage_tests/stage_texture", .activeAreaOffsetAndRadius = math::vector2f(offset * u, radius * u)});
             image->setSize(math::vector2f(40.0f, 20.0f) * u);
             setup(image, name);
             return image;
         };
         ui::ImagePtr radius = addImage(100.0f, 0.0f, 4.0f, "R");
         ui::ImagePtr offset = addImage(200.0f, 5.0f, 0.0f, "O");
-        ui::Img9SlicePtr slice = api.stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = math::vector2f(300.0f, 100.0f) * u, .size = math::vector2f(40.0f, 20.0f) * u, .texture = "stage_tests/stage_texture"});
+        ui::Img9SlicePtr slice = api.stage->addImg9Slice(nullptr, {.offsetAndSize = math::vector4f(math::vector2f(300.0f, 100.0f) * u, math::vector2f(40.0f, 20.0f) * u), .texture = "stage_tests/stage_texture"});
         slice->setRotation(90.0f);
         setup(slice, "S");
         api.stage->updateAndDraw(0.0f);
@@ -539,8 +534,8 @@ namespace test {
         const float c = std::floor(64.0f / u) * u;
         std::vector<math::vector2f> directions;
 
-        ui::InteractorPtr joystick = api.stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::JoystickParams {
-            .anchorOffset = {c - 16.0f, c - 16.0f},
+        ui::InteractorPtr joystick = api.stage->addExtensionElement(nullptr, ui::extensions::JoystickParams {
+            .offsetAndSize = {c - 16.0f, c - 16.0f, 0.0f, 0.0f},
             .textureBackground = "stage_tests/stage_texture",
             .textureThumb = "stage_tests/stage_texture",
             .maxThumbOffset = 8.0f,
@@ -568,7 +563,7 @@ namespace test {
         stage_send_pointer(api, EventType::FINISH, c + 60.0f, c);
         EXPECT_EQ(directions.size(), 3);                                // press outside is ignored
 
-        EXPECT_EQ(api.stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::JoystickParams {.textureBackground = "stage_tests/unknown"}), nullptr);  // unknown texture
+        EXPECT_EQ(api.stage->addExtensionElement(nullptr, ui::extensions::JoystickParams {.textureBackground = "stage_tests/unknown"}), nullptr);  // unknown texture
         return true;
     }
 }
@@ -581,14 +576,14 @@ namespace test {
         }
         void init(const API &api) override {
             api.scene->setCameraLookAt({45.0f, 45.0f, 45.0f}, {0.0f, 0.0f, 0.0f});
-            _screen = api.stage->addPivot(std::nullopt, nullptr, {.anchorOffset = {7.0f, 8.0f}});
+            _screen = api.stage->addPivot(nullptr, {.offsetAndSize = {7.0f, 8.0f, 0.0f, 0.0f}});
             _screen->setWorldPosition(WORLD_POSITION);
             _screen->setScreenPosition({30.0f, 40.0f});
-            _world = api.stage->addPivot(std::nullopt, nullptr, {});
+            _world = api.stage->addPivot(nullptr, {});
             _world->setScreenPosition({30.0f, 40.0f});
             _world->setWorldPosition(WORLD_POSITION);
-            _screenChild = api.stage->addPivot(std::nullopt, _screen, {.anchorOffset = {1.0f, 2.0f}});
-            _worldChild = api.stage->addPivot(std::nullopt, _world, {.anchorOffset = {1.0f, 2.0f}});
+            _screenChild = api.stage->addPivot(_screen, {.offsetAndSize = {1.0f, 2.0f, 0.0f, 0.0f}});
+            _worldChild = api.stage->addPivot(_world, {.offsetAndSize = {1.0f, 2.0f, 0.0f, 0.0f}});
         }
         bool testResult(const API &api) override {
             const math::vector2f expected = api.scene->getScreenCoordinates(WORLD_POSITION) / api.platform->getScreenScale();
@@ -618,14 +613,14 @@ namespace test {
         }
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
-            _button = api.stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::ImgButtonParams {
-                .anchorOffset = {8.0f, 8.0f}, .textureBase = BASE, .textureOver = OVER, .texturePress = PRESS, .textureDisabled = DISABLED,
+            _button = api.stage->addExtensionElement(nullptr, ui::extensions::ImgButtonParams {
+                .offsetAndSize = {8.0f, 8.0f, 0.0f, 0.0f}, .textureBase = BASE, .textureOver = OVER, .texturePress = PRESS, .textureDisabled = DISABLED,
                 .onPress = [this]() {
                     _presses++;
                 }
             });
-            _plain = api.stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::ImgButtonParams {
-                .anchorOffset = {8.0f, 56.0f}, .textureBase = BASE, .textureOver = OVER, .texturePress = "stage_tests/unknown", .textureDisabled = DISABLED
+            _plain = api.stage->addExtensionElement(nullptr, ui::extensions::ImgButtonParams {
+                .offsetAndSize = {8.0f, 56.0f, 0.0f, 0.0f}, .textureBase = BASE, .textureOver = OVER, .texturePress = "stage_tests/unknown", .textureDisabled = DISABLED
             });
         }
         bool testResult(const API &api) override {
@@ -674,8 +669,9 @@ namespace test {
             return std::make_unique<stage_text_line_size_test_base<EMPTY>>();
         }
         void init(const API &api) override {
-            _line = api.stage->addTextLine(std::nullopt, nullptr, {.anchorOffset = {3.0f, 4.0f}, .fontSize = FONT_SIZE});
-            _next = api.stage->addTextBlock(std::nullopt, nullptr, {.anchorTarget = _line, .anchor = ui::Anchor::TOP_RIGHTSIDE});
+            _line = api.stage->addTextLine(nullptr, {.offsetAndSize = {3.0f, 4.0f, 0.0f, 0.0f}, .fontSize = FONT_SIZE});
+            _next = api.stage->addTextBlock(nullptr, {});
+            _next->setAnchor(_line, ui::Anchor::TOP_RIGHTSIDE);
             api.fontAtlasProvider->prepareFontAtlas(TEXT, FONT_SIZE, 0, [this]() {
                 _line->setText(TEXT);
             });
@@ -715,10 +711,10 @@ namespace test {
 
             api.resourceProvider->getOrLoadTexture(RED, [this, stage = api.stage, resources = api.resourceProvider](const foundation::RenderTexturePtr &) {
                 resources->getOrLoadTexture(BLUE, [this, stage](const foundation::RenderTexturePtr &) {
-                    _images.push_back(stage->addImage(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .texture = RED}));
-                    _images.push_back(stage->addImage(std::nullopt, nullptr, {.anchorOffset = {56.0f, 8.0f}, .texture = RED}));
-                    _images.push_back(stage->addImage(std::nullopt, nullptr, {.anchorOffset = {8.0f, 56.0f}, .texture = RED}));
-                    _images.push_back(stage->addImage(std::nullopt, nullptr, {.anchorOffset = {56.0f, 56.0f}, .texture = RED}));
+                    _images.push_back(stage->addImage(nullptr, {.offsetAndSize = {8.0f, 8.0f, 0.0f, 0.0f}, .texture = RED}));
+                    _images.push_back(stage->addImage(nullptr, {.offsetAndSize = {56.0f, 8.0f, 0.0f, 0.0f}, .texture = RED}));
+                    _images.push_back(stage->addImage(nullptr, {.offsetAndSize = {8.0f, 56.0f, 0.0f, 0.0f}, .texture = RED}));
+                    _images.push_back(stage->addImage(nullptr, {.offsetAndSize = {56.0f, 56.0f, 0.0f, 0.0f}, .texture = RED}));
                     _images[1]->setSize({16.0f, 16.0f});
                     _images[2]->setTexture(_green);
                     _images[3]->setTexture(BLUE);
@@ -772,12 +768,12 @@ namespace test {
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
             api.resourceProvider->getOrLoadTexture(RED, [this, stage = api.stage](const foundation::RenderTexturePtr &) {
-                _crop = stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .size = {16.0f, 16.0f}});
-                _outer = stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {56.0f, 8.0f}, .size = {24.0f, 24.0f}});
-                _inner = stage->addCrop(std::nullopt, _outer, {.anchorOffset = {8.0f, 8.0f}, .size = {24.0f, 24.0f}});
-                _images.push_back(stage->addImage(std::nullopt, _crop, {.texture = RED}));
-                _images.push_back(stage->addImage(std::nullopt, _inner, {.texture = RED}));
-                _images.push_back(stage->addImage(std::nullopt, nullptr, {.anchorOffset = {104.0f, 8.0f}, .texture = RED}));
+                _crop = stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 8.0f}, math::vector2f{16.0f, 16.0f})});
+                _outer = stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{56.0f, 8.0f}, math::vector2f{24.0f, 24.0f})});
+                _inner = stage->addCrop(_outer, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 8.0f}, math::vector2f{24.0f, 24.0f})});
+                _images.push_back(stage->addImage(_crop, {.texture = RED}));
+                _images.push_back(stage->addImage(_inner, {.texture = RED}));
+                _images.push_back(stage->addImage(nullptr, {.offsetAndSize = {104.0f, 8.0f, 0.0f, 0.0f}, .texture = RED}));
             });
         }
         void updateAndDraw(const API &api) override {}
@@ -842,18 +838,18 @@ namespace test {
             const std::uint32_t indexes[] = { 0, 1, 2, 2, 1, 3 };
             const math::color RED_FONT = {1.0f, 0.0f, 0.0f, 1.0f};
 
-            _crops.push_back(api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .size = {20.0f, 16.0f}}));
-            _crops.push_back(api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {56.0f, 8.0f}, .size = {20.0f, 16.0f}}));
-            _crops.push_back(api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {8.0f, 56.0f}, .size = {16.0f, 16.0f}}));
-            _crops.push_back(api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {56.0f, 56.0f}, .size = {16.0f, 16.0f}}));
-            _image = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {104.0f, 8.0f}, .texture = RED});
-            _slice = api.stage->addImg9Slice(std::nullopt, _crops[2], {.size = {32.0f, 32.0f}, .texture = RED, .sliceArgs = {8.0f, 8.0f, 8.0f}});
-            _custom = api.stage->addImgCustom(std::nullopt, _crops[3], {.texture = RED, .layout = LAYOUT, .shaderSource = shaderSrc});
+            _crops.push_back(api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 8.0f}, math::vector2f{20.0f, 16.0f})}));
+            _crops.push_back(api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{56.0f, 8.0f}, math::vector2f{20.0f, 16.0f})}));
+            _crops.push_back(api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 56.0f}, math::vector2f{16.0f, 16.0f})}));
+            _crops.push_back(api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{56.0f, 56.0f}, math::vector2f{16.0f, 16.0f})}));
+            _image = api.stage->addImage(nullptr, {.offsetAndSize = {104.0f, 8.0f, 0.0f, 0.0f}, .texture = RED});
+            _slice = api.stage->addImg9Slice(_crops[2], {.offsetAndSize = {0.0f, 0.0f, 32.0f, 32.0f}, .texture = RED, .sliceArgs = {8.0f, 8.0f, 8.0f}});
+            _custom = api.stage->addImgCustom(_crops[3], {.texture = RED, .layout = LAYOUT, .shaderSource = shaderSrc});
             _custom->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 4, indexes, 6);
 
             api.fontAtlasProvider->prepareFontAtlas("Wide", FONT_SIZE, 0, [this, stage = api.stage, RED_FONT]() {
-                _line = stage->addTextLine(std::nullopt, _crops[0], {.fontSize = FONT_SIZE, .fontColor = RED_FONT});
-                _block = stage->addTextBlock(std::nullopt, _crops[1], {.size = {64.0f, 48.0f}, .fontSize = FONT_SIZE, .fontColor = RED_FONT});
+                _line = stage->addTextLine(_crops[0], {.fontSize = FONT_SIZE, .fontColor = RED_FONT});
+                _block = stage->addTextBlock(_crops[1], {.offsetAndSize = {0.0f, 0.0f, 64.0f, 48.0f}, .fontSize = FONT_SIZE, .fontColor = RED_FONT});
                 _line->setText("Wide");
                 _block->setText("Wide");
             });
@@ -933,16 +929,16 @@ namespace test {
         }
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
-            _widened = api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .size = {8.0f, 8.0f}});
-            _narrowed = api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {56.0f, 8.0f}, .size = {24.0f, 24.0f}});
-            _outer = api.stage->addCrop(std::nullopt, nullptr, {.anchorOffset = {104.0f, 8.0f}, .size = {16.0f, 16.0f}});
-            _outside = api.stage->addCrop(std::nullopt, _outer, {.anchorOffset = {24.0f, 0.0f}, .size = {16.0f, 16.0f}});
-            _pivot = api.stage->addPivot(std::nullopt, nullptr, {});
+            _widened = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 8.0f}, math::vector2f{8.0f, 8.0f})});
+            _narrowed = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{56.0f, 8.0f}, math::vector2f{24.0f, 24.0f})});
+            _outer = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{104.0f, 8.0f}, math::vector2f{16.0f, 16.0f})});
+            _outside = api.stage->addCrop(_outer, {.offsetAndSize = math::vector4f(math::vector2f{24.0f, 0.0f}, math::vector2f{16.0f, 16.0f})});
+            _pivot = api.stage->addPivot(nullptr, {});
             _pivot->setScreenPosition({8.0f, 56.0f});
-            _moved = api.stage->addCrop(std::nullopt, _pivot, {.size = {16.0f, 16.0f}});
+            _moved = api.stage->addCrop(_pivot, {.offsetAndSize = {0.0f, 0.0f, 16.0f, 16.0f}});
 
             for (const ui::CropPtr &crop : {_widened, _narrowed, _outside, _moved}) {
-                _images.push_back(api.stage->addImage(std::nullopt, crop, {.texture = RED}));
+                _images.push_back(api.stage->addImage(crop, {.texture = RED}));
             }
         }
         void updateAndDraw(const API &api) override {
@@ -997,10 +993,10 @@ namespace test {
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
             const math::vector3f sliceArgs = {8.0f, 8.0f, 8.0f};
-            _images.push_back(api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .texture = RED}));
-            _images.push_back(api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {56.0f, 8.0f}, .texture = BLUE}));
-            _slices.push_back(api.stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {8.0f, 56.0f}, .size = {32.0f, 32.0f}, .texture = RED, .sliceArgs = sliceArgs}));
-            _slices.push_back(api.stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {56.0f, 56.0f}, .size = {32.0f, 32.0f}, .texture = BLUE, .sliceArgs = sliceArgs}));
+            _images.push_back(api.stage->addImage(nullptr, {.offsetAndSize = {8.0f, 8.0f, 0.0f, 0.0f}, .texture = RED}));
+            _images.push_back(api.stage->addImage(nullptr, {.offsetAndSize = {56.0f, 8.0f, 0.0f, 0.0f}, .texture = BLUE}));
+            _slices.push_back(api.stage->addImg9Slice(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 56.0f}, math::vector2f{32.0f, 32.0f}), .texture = RED, .sliceArgs = sliceArgs}));
+            _slices.push_back(api.stage->addImg9Slice(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{56.0f, 56.0f}, math::vector2f{32.0f, 32.0f}), .texture = BLUE, .sliceArgs = sliceArgs}));
             _images[0]->setTexture(BLUE);
             _images[1]->setTexture(RED);
             _slices[0]->setTexture(BLUE, sliceArgs);
@@ -1044,13 +1040,13 @@ namespace test {
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
             const std::vector<std::uint32_t> greenPixels(24 * 24, 0xff00ff00);
-            const ui::ImagePtr earlier = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .texture = RED});
-            const ui::ImagePtr anchored = api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {8.0f, 56.0f}, .texture = RED});
+            const ui::ImagePtr earlier = api.stage->addImage(nullptr, {.offsetAndSize = {8.0f, 8.0f, 0.0f, 0.0f}, .texture = RED});
+            const ui::ImagePtr anchored = api.stage->addImage(nullptr, {.offsetAndSize = {8.0f, 56.0f, 0.0f, 0.0f}, .texture = RED});
             _images.push_back(earlier);
             _images.push_back(anchored);
-            _images.push_back(api.stage->addImage(std::nullopt, earlier, {.texture = BLUE}));
-            _images.push_back(api.stage->addImage(std::nullopt, anchored, {.anchor = ui::Anchor::BOTTOM_RIGHT, .texture = BLUE}));
-            _images.push_back(api.stage->addImage(std::nullopt, nullptr, {.anchorOffset = {16.0f, 16.0f}, .texture = RED}));
+            _images.push_back(api.stage->addImage(earlier, {.texture = BLUE}));
+            _images.push_back(api.stage->addImage(anchored, {.anchor = ui::Anchor::BOTTOM_RIGHT, .texture = BLUE}));
+            _images.push_back(api.stage->addImage(nullptr, {.offsetAndSize = {16.0f, 16.0f, 0.0f, 0.0f}, .texture = RED}));
             _images.back()->setTexture(api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 24, 24, {greenPixels.data()}));
         }
         void updateAndDraw(const API &api) override {}
@@ -1092,8 +1088,8 @@ namespace test {
             api.platform->setSuppressOutput(true, false);
             api.resourceProvider->getOrLoadTexture(RED, [this, stage = api.stage, resources = api.resourceProvider](const foundation::RenderTexturePtr &) {
                 resources->getOrLoadTexture(BLUE, [this, stage](const foundation::RenderTexturePtr &) {
-                    _moved = stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::JoystickParams {.anchorOffset = {16.0f, 16.0f}, .textureBackground = RED, .textureThumb = BLUE, .maxThumbOffset = 12.0f});
-                    _released = stage->addExtensionElement(std::nullopt, nullptr, ui::extensions::JoystickParams {.anchorOffset = {96.0f, 16.0f}, .textureBackground = RED, .textureThumb = BLUE, .maxThumbOffset = 12.0f});
+                    _moved = stage->addExtensionElement(nullptr, ui::extensions::JoystickParams {.offsetAndSize = {16.0f, 16.0f, 0.0f, 0.0f}, .textureBackground = RED, .textureThumb = BLUE, .maxThumbOffset = 12.0f});
+                    _released = stage->addExtensionElement(nullptr, ui::extensions::JoystickParams {.offsetAndSize = {96.0f, 16.0f, 0.0f, 0.0f}, .textureBackground = RED, .textureThumb = BLUE, .maxThumbOffset = 12.0f});
                 });
             });
         }
@@ -1144,11 +1140,11 @@ namespace test {
                 const math::vector2f size = {_blockWidth, 2.0f * FONT_SIZE};
                 const math::color RED = {1.0f, 0.0f, 0.0f, 1.0f}, GREEN = {0.0f, 1.0f, 0.0f, 1.0f}, BLUE = {0.0f, 0.0f, 1.0f, 1.0f};
 
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {8.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = RED}));
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {8.0f, 56.0f}, .size = size, .textAlign = ui::TextAlign::CENTER, .fontSize = FONT_SIZE, .fontColor = GREEN}));
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {8.0f, 108.0f}, .size = size, .textAlign = ui::TextAlign::RIGHT, .fontSize = FONT_SIZE, .fontColor = BLUE}));
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {88.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .shadowColor = RED, .shadowOffset = {3.0f, 3.0f}}));
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {88.0f, 56.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = GREEN}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 4.0f}, size), .fontSize = FONT_SIZE, .fontColor = RED}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 56.0f}, size), .textAlign = ui::TextAlign::CENTER, .fontSize = FONT_SIZE, .fontColor = GREEN}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 108.0f}, size), .textAlign = ui::TextAlign::RIGHT, .fontSize = FONT_SIZE, .fontColor = BLUE}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{88.0f, 4.0f}, size), .fontSize = FONT_SIZE, .shadowColor = RED, .shadowOffsetAndBlur = {3.0f, 3.0f, 0.0f}}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{88.0f, 56.0f}, size), .fontSize = FONT_SIZE, .fontColor = GREEN}));
 
                 for (const ui::TextBlockPtr &block : _blocks) {
                     block->setText(TEXT);
@@ -1230,10 +1226,10 @@ namespace test {
                 const math::vector2f size = {_blockWidth, 3.0f * FONT_SIZE};
                 const math::color RED = {1.0f, 0.0f, 0.0f, 1.0f}, GREEN = {0.0f, 1.0f, 0.0f, 1.0f}, BLUE = {0.0f, 0.0f, 1.0f, 1.0f};
 
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {8.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = RED}));
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {84.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = GREEN}));
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {8.0f, 84.0f}, .size = size, .textAlign = ui::TextAlign::CENTER, .fontSize = FONT_SIZE, .fontColor = BLUE}));
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {84.0f, 84.0f}, .size = size, .textAlign = ui::TextAlign::RIGHT, .fontSize = FONT_SIZE, .fontColor = BLUE}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 4.0f}, size), .fontSize = FONT_SIZE, .fontColor = RED}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{84.0f, 4.0f}, size), .fontSize = FONT_SIZE, .fontColor = GREEN}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 84.0f}, size), .textAlign = ui::TextAlign::CENTER, .fontSize = FONT_SIZE, .fontColor = BLUE}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{84.0f, 84.0f}, size), .textAlign = ui::TextAlign::RIGHT, .fontSize = FONT_SIZE, .fontColor = BLUE}));
                 _blocks[0]->setText("Ab\nAb");
                 _blocks[1]->setText("Ab\n\nAb");
                 _blocks[2]->setText("Wide\nAb");
@@ -1307,9 +1303,9 @@ namespace test {
                 const math::vector2f size = {_blockWidth, float(FONT_SIZE)};
                 const math::color RED = {1.0f, 0.0f, 0.0f, 1.0f}, GREEN = {0.0f, 1.0f, 0.0f, 1.0f}, BLUE = {0.0f, 0.0f, 1.0f, 1.0f};
 
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {8.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = RED}));
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {56.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = GREEN}));
-                _blocks.push_back(stage->addTextBlock(std::nullopt, nullptr, {.anchorOffset = {104.0f, 4.0f}, .size = size, .fontSize = FONT_SIZE, .fontColor = BLUE}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 4.0f}, size), .fontSize = FONT_SIZE, .fontColor = RED}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{56.0f, 4.0f}, size), .fontSize = FONT_SIZE, .fontColor = GREEN}));
+                _blocks.push_back(stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{104.0f, 4.0f}, size), .fontSize = FONT_SIZE, .fontColor = BLUE}));
                 _blocks[0]->setText("Wide");
                 _blocks[1]->setText("Ab Ab Ab");
                 _blocks[2]->setText("Ab Ab Ab");
@@ -1387,10 +1383,10 @@ namespace test {
                 _shortWidth = fonts->getTextWidth("Ab", FONT_SIZE).x;
                 const math::color RED = {1.0f, 0.0f, 0.0f, 1.0f}, GREEN = {0.0f, 1.0f, 0.0f, 1.0f}, BLUE = {0.0f, 0.0f, 1.0f, 1.0f};
 
-                _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .fontSize = FONT_SIZE, .fontColor = RED}));
-                _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.anchorOffset = {88.0f, 8.0f}, .fontSize = FONT_SIZE, .shadowColor = RED, .shadowOffset = {3.0f, 3.0f}}));
-                _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.anchorOffset = {8.0f, 56.0f}, .fontSize = FONT_SIZE, .fontColor = GREEN}));
-                _lines.push_back(stage->addTextLine(std::nullopt, nullptr, {.anchorOffset = {88.0f, 56.0f}, .fontSize = FONT_SIZE, .fontColor = BLUE}));
+                _lines.push_back(stage->addTextLine(nullptr, {.offsetAndSize = {8.0f, 8.0f, 0.0f, 0.0f}, .fontSize = FONT_SIZE, .fontColor = RED}));
+                _lines.push_back(stage->addTextLine(nullptr, {.offsetAndSize = {88.0f, 8.0f, 0.0f, 0.0f}, .fontSize = FONT_SIZE, .shadowColor = RED, .shadowOffsetAndBlur = {3.0f, 3.0f, 0.0f}}));
+                _lines.push_back(stage->addTextLine(nullptr, {.offsetAndSize = {8.0f, 56.0f, 0.0f, 0.0f}, .fontSize = FONT_SIZE, .fontColor = GREEN}));
+                _lines.push_back(stage->addTextLine(nullptr, {.offsetAndSize = {88.0f, 56.0f, 0.0f, 0.0f}, .fontSize = FONT_SIZE, .fontColor = BLUE}));
 
                 for (const ui::TextLinePtr &line : _lines) {
                     line->setText("Wide");
@@ -1465,12 +1461,12 @@ namespace test {
             //
             api.resourceProvider->getOrLoadTexture(TEXTURE, [this, stage = api.stage](const foundation::RenderTexturePtr &) {
                 const math::vector3f sliceArgs = {12.0f, 12.0f, 16.0f};
-                _grown = stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {8.0f, 8.0f}, .size = {64.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _grown = stage->addImg9Slice(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 8.0f}, math::vector2f{64.0f, 64.0f}), .texture = TEXTURE, .sliceArgs = sliceArgs});
                 _grown->setSize({136.0f, 72.0f});
-                _clamped = stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {8.0f, 88.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _clamped = stage->addImg9Slice(nullptr, {.offsetAndSize = {8.0f, 88.0f, 0.0f, 0.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
                 _clamped->setSize({8.0f, 8.0f});
-                _hollow = stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {56.0f, 88.0f}, .size = {64.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs, .fill = ui::FillType::NONE});
-                _tiled = stage->addImg9Slice(std::nullopt, nullptr, {.anchorOffset = {160.0f, 8.0f}, .size = {98.0f, 90.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs, .fill = ui::FillType::REPEAT});
+                _hollow = stage->addImg9Slice(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{56.0f, 88.0f}, math::vector2f{64.0f, 64.0f}), .texture = TEXTURE, .sliceArgs = sliceArgs, .fill = ui::FillType::NONE});
+                _tiled = stage->addImg9Slice(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{160.0f, 8.0f}, math::vector2f{98.0f, 90.0f}), .texture = TEXTURE, .sliceArgs = sliceArgs, .fill = ui::FillType::REPEAT});
             });
         }
         void updateAndDraw(const API &api) override {}
@@ -1517,8 +1513,8 @@ namespace test {
             };
             const std::uint32_t indexes[] = { 0, 1, 2, 2, 1, 3 };
 
-            _invalid = api.stage->addImgCustom(std::nullopt, nullptr, {.texture = TEXTURE, .layout = LAYOUT, .shaderSource = "invalid"});
-            _img = api.stage->addImgCustom(std::nullopt, nullptr, {.texture = TEXTURE, .layout = LAYOUT, .shaderSource = shaderSrc});
+            _invalid = api.stage->addImgCustom(nullptr, {.texture = TEXTURE, .layout = LAYOUT, .shaderSource = "invalid"});
+            _img = api.stage->addImgCustom(nullptr, {.texture = TEXTURE, .layout = LAYOUT, .shaderSource = shaderSrc});
             _img->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 4, indexes, 6);
             _img->setDrawHandler([this](ui::StageInterface::ImgCustom &) {
                 _drawCount++;
@@ -1565,9 +1561,9 @@ namespace test {
             //
             api.resourceProvider->getOrLoadTexture(TEXTURE, [this, stage = api.stage](const foundation::RenderTexturePtr &) {
                 const math::vector3f sliceArgs = {12.0f, 12.0f, 16.0f};
-                _parent = stage->addImg9Slice(std::nullopt, nullptr, {.anchor = ui::Anchor::MIDDLE_CENTER, .size = {128.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _parent = stage->addImg9Slice(nullptr, {.anchor = ui::Anchor::MIDDLE_CENTER, .offsetAndSize = {0.0f, 0.0f, 128.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
                 _parent->setRotation(30.0f);
-                _child = stage->addImg9Slice(std::nullopt, _parent, {.anchor = ui::Anchor::BOTTOM_RIGHT, .size = {48.0f, 48.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _child = stage->addImg9Slice(_parent, {.anchor = ui::Anchor::BOTTOM_RIGHT, .offsetAndSize = {0.0f, 0.0f, 48.0f, 48.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
                 _child->setRotation(45.0f);
             });
         }
@@ -1599,10 +1595,10 @@ namespace test {
             //
             api.resourceProvider->getOrLoadTexture(TEXTURE, [this, stage = api.stage](const foundation::RenderTexturePtr &) {
                 const math::vector3f sliceArgs = {12.0f, 12.0f, 16.0f};
-                _parent = stage->addImg9Slice(std::nullopt, nullptr, {.anchor = ui::Anchor::MIDDLE_CENTER, .size = {128.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _parent = stage->addImg9Slice(nullptr, {.anchor = ui::Anchor::MIDDLE_CENTER, .offsetAndSize = {0.0f, 0.0f, 128.0f, 64.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
                 _parent->setScale(1.5f);
                 _parent->setRotation(30.0f);
-                _child = stage->addImg9Slice(std::nullopt, _parent, {.anchor = ui::Anchor::BOTTOM_RIGHT, .size = {48.0f, 48.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
+                _child = stage->addImg9Slice(_parent, {.anchor = ui::Anchor::BOTTOM_RIGHT, .offsetAndSize = {0.0f, 0.0f, 48.0f, 48.0f}, .texture = TEXTURE, .sliceArgs = sliceArgs});
                 _child->setScale(0.5f);
             });
         }
@@ -1625,7 +1621,6 @@ namespace test {
 namespace test {
     void registerStageTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(stage_statistics_test);
-        REGISTER_UNIT_TEST(stage_named_element_test);
         REGISTER_UNIT_TEST(stage_child_lifetime_test);
         REGISTER_UNIT_TEST(stage_anchor_test);
         REGISTER_UNIT_TEST(stage_anchor_follows_resize_test);

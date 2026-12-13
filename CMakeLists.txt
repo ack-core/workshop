@@ -119,6 +119,7 @@ if (APPTYPE STREQUAL "IS_GAME" OR APPTYPE STREQUAL "IS_EDITOR")
 	file(COPY "${m_resources_root}/raycast" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.txt" PATTERN "*")
 	file(COPY "${m_resources_root}/collision" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.txt" PATTERN "*")
 	file(COPY "${m_resources_root}/textures" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.png" PATTERN "*")
+	file(COPY "${m_resources_root}/ui" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.png" PATTERN "*")
 	file(COPY "${m_resources_root}/primary.ttf" DESTINATION "${m_binary_root}/data")
 	if (APPTYPE STREQUAL "IS_EDITOR")
 		file(COPY "${m_resources_root}/auxiliary" DESTINATION "${m_binary_root}/data")
@@ -152,6 +153,7 @@ if (APPTYPE STREQUAL "IS_GAME")
 		file(COPY "${m_game_resources_root}/raycast" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.txt" PATTERN "*")
 		file(COPY "${m_game_resources_root}/collision" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.txt" PATTERN "*")
 		file(COPY "${m_game_resources_root}/textures" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.png" PATTERN "*")
+		file(COPY "${m_game_resources_root}/ui" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.png" PATTERN "*")
 		file(COPY "${m_game_resources_root}/primary.ttf" DESTINATION "${m_binary_root}/data")
 	endif()
 	message(STATUS "Generating game's grounds...")
@@ -175,7 +177,7 @@ if (APPTYPE STREQUAL "IS_GAME")
 	endif()
 	message(STATUS "Generating game's prefabs...")
 	execute_process(
-		COMMAND python ${m_tools_root}/gen_prefabs.py -s ${m_resources_root}/prefabs -g ${m_game_resources_root}/prefabs -d ${m_binary_root}/data/prefabs.bin 
+		COMMAND python ${m_tools_root}/gen_prefabs.py -s ${m_resources_root}/prefabs ${m_resources_root}/ui -g ${m_game_resources_root}/prefabs ${m_game_resources_root}/ui -d ${m_binary_root}/data/prefabs.bin 
 		WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
 	)
 endif()
@@ -187,7 +189,7 @@ endif()
 if (APPTYPE STREQUAL "IS_EDITOR")
 	message(STATUS "Generating prefabs...")
 	execute_process(
-		COMMAND python ${m_tools_root}/gen_prefabs.py -s ${m_resources_root}/prefabs -d ${m_binary_root}/data/prefabs.bin 
+		COMMAND python ${m_tools_root}/gen_prefabs.py -s ${m_resources_root}/prefabs ${m_resources_root}/ui -d ${m_binary_root}/data/prefabs.bin 
 		WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
 	)
 endif()
