@@ -1484,7 +1484,12 @@ namespace test {
         static auto make() -> std::unique_ptr<PixelTestInterface> {
             return std::make_unique<scene_custom_mesh_topology_test>();
         }
+        ~scene_custom_mesh_topology_test() override {
+            _scene->setPostFXEnabled(true);
+        }
         void init(const API &api) override {
+            _scene = api.scene;
+            _scene->setPostFXEnabled(false);
             const float lines[] = {
                 -3.0f, 2.0f, 0.0f,  -2.0f, 2.0f, 0.0f,
                 -1.5f, 2.0f, 0.0f,  -0.5f, 2.0f, 0.0f,
@@ -1522,6 +1527,9 @@ namespace test {
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {-1.0f, -1.0f, 0.0f}), background));    // between points
             return true;
         }
+
+    private:
+        core::SceneInterfacePtr _scene;
     };
 }
 
@@ -1531,7 +1539,12 @@ namespace test {
         static auto make() -> std::unique_ptr<PixelTestInterface> {
             return std::make_unique<scene_custom_mesh_geometry_reset_test>();
         }
+        ~scene_custom_mesh_geometry_reset_test() override {
+            _scene->setPostFXEnabled(true);
+        }
         void init(const API &api) override {
+            _scene = api.scene;
+            _scene->setPostFXEnabled(false);
             const float triangle[] = {
                 -3.0f, 0.5f, 0.0f,  -1.0f, 0.5f, 0.0f,  -3.0f, 2.5f, 0.0f,
             };
@@ -1570,6 +1583,9 @@ namespace test {
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {1.0f, -1.5f, 0.0f}), 0, 255, 0));       // drawn after mesh without constants
             return true;
         }
+
+    private:
+        core::SceneInterfacePtr _scene;
     };
 }
 
