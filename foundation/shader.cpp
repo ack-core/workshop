@@ -5,7 +5,7 @@
 
 namespace {
     const std::string indent = "    ";
-    const char *SEPARATORS = " ;,=-+*/{(\n\t\r";
+    const char *SEPARATORS = " ;,=-+*/{([\n\t\r";
 
     const std::size_t TYPES_COUNT = 14;
     const std::size_t TYPES_PASS_COUNT = 4;
