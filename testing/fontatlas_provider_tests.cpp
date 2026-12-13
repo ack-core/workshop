@@ -591,8 +591,8 @@ namespace test {
 
     private:
         static constexpr int REGION = 128;
-        static constexpr std::uint8_t SMALL = 20;
-        static constexpr std::uint8_t LARGE = 40;
+        static constexpr std::uint8_t SMALL = 21;
+        static constexpr std::uint8_t LARGE = 43;
 
         foundation::RenderShaderPtr _shader;
         foundation::RenderTexturePtr _textures[3];
