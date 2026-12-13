@@ -3138,6 +3138,135 @@ namespace test {
 }
 
 namespace test {
+    class rendering_frame_vertex_statistics_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_frame_vertex_statistics_test>();
+        }
+        void init(const API &api) override {
+            // All geometry is degenerate: only vertex accounting matters
+            // Shaders are cached by source, so each layout gets its own source
+            //
+            const char *emptySrc = R"(
+                vssrc {
+                    output_position = float4(0.0, 0.0, 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(1.0, 1.0, 1.0, 1.0);
+                }
+            )";
+            const char *emptyRepeatSrc = R"(
+                vssrc {
+                    output_position = float4(0.0, 0.0, 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(0.0, 1.0, 1.0, 1.0);
+                }
+            )";
+            const char *dataSrc = R"(
+                vssrc {
+                    output_position = float4(vertex_position, 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(1.0, 1.0, 1.0, 1.0);
+                }
+            )";
+            const char *repeatSrc = R"(
+                vssrc {
+                    output_position = float4(vertex_position, 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(0.0, 1.0, 1.0, 1.0);
+                }
+            )";
+            const foundation::InputLayout plainLayout = foundation::InputLayout {
+                .attributes = {
+                    {"position", foundation::InputAttributeFormat::FLOAT2},
+                }
+            };
+            const foundation::InputLayout repeatLayout = foundation::InputLayout {
+                .repeat = 4,
+                .attributes = {
+                    {"position", foundation::InputAttributeFormat::FLOAT2},
+                }
+            };
+            const std::uint32_t indexes[9] = { 0, 1, 2, 3, 4, 5, 0, 1, 2 };
+
+            _emptyShader = api.rendering->createShader(emptySrc, foundation::InputLayout {});
+            _emptyRepeatShader = api.rendering->createShader(emptyRepeatSrc, foundation::InputLayout { .repeat = 4 });
+            _plainShader = api.rendering->createShader(dataSrc, plainLayout);
+            _repeatShader = api.rendering->createShader(repeatSrc, repeatLayout);
+            _data = api.rendering->createData(plainLayout, _vertexes, 6);
+            _indexedData = api.rendering->createData(plainLayout, _vertexes, 6, indexes, 9);
+            _repeatData = api.rendering->createData(repeatLayout, _vertexes, 2);
+            _target = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, 4, 4, false);
+        }
+        void updateAndDraw(const API &api) override {
+            const std::uint32_t indexes[6] = { 0, 1, 2, 1, 2, 3 };
+            const foundation::RenderTopology tris = foundation::RenderTopology::TRIANGLES;
+            const foundation::BlendType blend = foundation::BlendType::DISABLED;
+            const foundation::DepthBehavior depth = foundation::DepthBehavior::DISABLED;
+
+            // Scene and stage draw every runner frame: present them to get a frame with test draws only
+            //
+            _initialFrameId = api.rendering->getStatistics().frameId;
+            api.rendering->presentFrame();
+            _frameId = api.rendering->getStatistics().frameId;
+            api.rendering->draw(100);
+
+            api.rendering->forTarget(_target, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_emptyShader, tris, blend, depth);
+                rendering.draw(7);                                  // 7
+            });
+            api.rendering->draw(100);
+
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.draw(100);
+                rendering.applyShader(_emptyShader, tris, blend, depth);
+                rendering.draw(5);                                  // 5
+                rendering.applyShader(_emptyRepeatShader, tris, blend, depth);
+                rendering.draw(3);                                  // 12
+                rendering.applyShader(_plainShader, tris, blend, depth);
+                rendering.draw(_data, 2);                           // 12
+                rendering.draw(_data, 1, 4);                        // 2
+                rendering.draw(_indexedData, 1, 6, 3);              // 3
+                rendering.draw(_vertexes, 4);                       // 4
+                rendering.draw(_vertexes, 4, indexes, 6);           // 6
+                rendering.draw(_vertexes, 0);                       // 0
+                rendering.applyShader(_repeatShader, tris, blend, depth);
+                rendering.draw(_repeatData, 3);                     // 24
+                rendering.draw(_vertexes, 2);                       // 8
+            });
+            api.rendering->draw(100);
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_emptyShader, nullptr);
+            EXPECT_NOT_EQ(_emptyRepeatShader, nullptr);
+            EXPECT_NOT_EQ(_plainShader, nullptr);
+            EXPECT_NOT_EQ(_repeatShader, nullptr);
+            EXPECT_EQ(_frameId, _initialFrameId + 1);
+            EXPECT_EQ(api.rendering->getStatistics().frameId, _frameId + 1);
+            EXPECT_EQ(api.rendering->getStatistics().lastFrameVertices, 83);
+            return true;
+        }
+
+    private:
+        const float _vertexes[12] = {};
+
+        foundation::RenderShaderPtr _emptyShader;
+        foundation::RenderShaderPtr _emptyRepeatShader;
+        foundation::RenderShaderPtr _plainShader;
+        foundation::RenderShaderPtr _repeatShader;
+        foundation::RenderDataPtr _data;
+        foundation::RenderDataPtr _indexedData;
+        foundation::RenderDataPtr _repeatData;
+        foundation::RenderTargetPtr _target;
+        std::uint64_t _initialFrameId = 0;
+        std::uint64_t _frameId = 0;
+    };
+}
+
+namespace test {
     void registerRenderingTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
@@ -3177,6 +3306,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_draw_without_shader_state_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_texture_bindings_state_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_const_block_typed_values_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_frame_vertex_statistics_test);
 #ifndef PLATFORM_WASM
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
 #endif
