@@ -835,6 +835,266 @@ namespace test {
 }
 
 namespace test {
+    class resource_provider_texture_rgba8_texels_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<resource_provider_texture_rgba8_texels_test>();
+        }
+        void init(const API &api) override {
+            // 4x4 texture, texel (x, y) is (85x, 85y, 16(4y + x), 255((x + y) % 2))
+            // Top half of the screen shows texels rgb, bottom half shows texels alpha as gray
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-1.0, 1.0][1.0, 1.0][-1.0, 0.0][1.0, 0.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                const {
+                    offset : float4
+                    mode : float4
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, 0.5, 1.0);
+                    output_uv = fixed_uv[repeat_ID];
+                }
+                fssrc {
+                    float4 texel = _tex2d(0, input_uv);
+                    output_color[0] = float4(texel.xyz * const_mode.x + texel.www * const_mode.y, 1.0);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+            api.resourceProvider->getOrLoadTexture("resource_provider_tests/resource_provider_texture_rgba8_texels_test", [this](const foundation::RenderTexturePtr &texture) {
+                _texture = texture;
+            });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _texture, foundation::SamplerType::NEAREST } });
+                for (int half = 0; half < 2; half++) {
+                    const math::vector4f constants[2] = { { 0.0f, -float(half), 0.0f, 0.0f }, { float(1 - half), float(half), 0.0f, 0.0f } };
+                    rendering.applyShaderConstants(constants);
+                    rendering.draw(1);
+                }
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_texture->getFormat(), foundation::RenderTextureFormat::RGBA8UN);
+
+            auto rowIs = [frame](int y, bool alpha) {
+                for (int x = 0; x < 4; x++) {
+                    const std::uint8_t *p = frame + ((256 * alpha + 64 * y + 32) * foundation::TESTING_RENDER_WIDTH + 128 * x + 64) * 4;
+                    const int a = ((x + y) % 2) * 255;
+                    if (alpha ? (p[0] != a || p[1] != a || p[2] != a) : (p[0] != 85 * x || p[1] != 85 * y || p[2] != 16 * (4 * y + x))) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+
+            EXPECT_TRUE(rowIs(0, false));
+            EXPECT_TRUE(rowIs(1, false));
+            EXPECT_TRUE(rowIs(2, false));
+            EXPECT_TRUE(rowIs(3, false));
+            EXPECT_TRUE(rowIs(0, true));
+            EXPECT_TRUE(rowIs(1, true));
+            EXPECT_TRUE(rowIs(2, true));
+            EXPECT_TRUE(rowIs(3, true));
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _texture;
+    };
+}
+
+namespace test {
+    class resource_provider_texture_lum8_texels_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<resource_provider_texture_lum8_texels_test>();
+        }
+        void init(const API &api) override {
+            // 4x4 luminance texture, texel (x, y) gray level is 17(4y + x)
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-1.0, 1.0][1.0, 1.0][-1.0, -1.0][1.0, -1.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                    output_uv = fixed_uv[repeat_ID];
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, input_uv);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+            api.resourceProvider->getOrLoadTexture(PATH, [this](const foundation::RenderTexturePtr &texture) {
+                _texture = texture;
+            });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _texture, foundation::SamplerType::NEAREST } });
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_texture->getWidth(), 4);
+            EXPECT_EQ(_texture->getHeight(), 4);
+            EXPECT_EQ(_texture->getFormat(), foundation::RenderTextureFormat::R8UN);
+            EXPECT_EQ(api.resourceProvider->getTextureInfo(PATH)->format, foundation::RenderTextureFormat::R8UN);
+
+            auto rowIs = [frame](int y) {
+                for (int x = 0; x < 4; x++) {
+                    if (frame[((128 * y + 64) * foundation::TESTING_RENDER_WIDTH + 128 * x + 64) * 4] != 17 * (4 * y + x)) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+
+            EXPECT_TRUE(rowIs(0));
+            EXPECT_TRUE(rowIs(1));
+            EXPECT_TRUE(rowIs(2));
+            EXPECT_TRUE(rowIs(3));
+            return true;
+        }
+
+    private:
+        static constexpr const char *PATH = "resource_provider_tests/resource_provider_texture_lum8_texels_test";
+
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _texture;
+    };
+}
+
+namespace test {
+    class resource_provider_cube_texture_lum8_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<resource_provider_cube_texture_lum8_test>();
+        }
+        void init(const API &api) override {
+            // Luminance strip of six 4x4 faces (+x, -x, +y, -y, +z, -z), face f gray level is 40(f + 1)
+            // Screen columns sample face directions
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-0.1, 0.1][0.1, 0.1][-0.1, -0.1][0.1, -0.1]
+                }
+                const {
+                    position : float4
+                    direction : float4
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_position.xy, 0.5, 1.0);
+                }
+                fssrc [cube] {
+                    output_color[0] = _texcube(0, const_direction.xyz);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+            api.resourceProvider->getOrLoadCubeTexture("resource_provider_tests/resource_provider_cube_texture_lum8_test", [this](const foundation::RenderTexturePtr &texture) {
+                _texture = texture;
+            });
+        }
+        void updateAndDraw(const API &api) override {
+            const math::vector4f directions[6] = {
+                { 1.0f, 0.0f, 0.0f, 0.0f }, { -1.0f, 0.0f, 0.0f, 0.0f },
+                { 0.0f, 1.0f, 0.0f, 0.0f }, { 0.0f, -1.0f, 0.0f, 0.0f },
+                { 0.0f, 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, -1.0f, 0.0f },
+            };
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _texture, foundation::SamplerType::NEAREST } });
+                for (int f = 0; f < 6; f++) {
+                    const math::vector4f constants[2] = { { float(2 * f - 5) / 6.0f, 0.0f, 0.0f, 0.0f }, directions[f] };
+                    rendering.applyShaderConstants(constants);
+                    rendering.draw(1);
+                }
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_texture->getWidth(), 4);
+            EXPECT_EQ(_texture->getFormat(), foundation::RenderTextureFormat::R8UN);
+
+            auto faceIs = [frame](int face) {
+                return frame[(256 * foundation::TESTING_RENDER_WIDTH + (2 * face + 1) * 256 / 6) * 4] == 40 * (face + 1);
+            };
+
+            EXPECT_TRUE(faceIs(0));
+            EXPECT_TRUE(faceIs(1));
+            EXPECT_TRUE(faceIs(2));
+            EXPECT_TRUE(faceIs(3));
+            EXPECT_TRUE(faceIs(4));
+            EXPECT_TRUE(faceIs(5));
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _texture;
+    };
+}
+
+namespace test {
+    class resource_provider_texture_unsupported_formats_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<resource_provider_texture_unsupported_formats_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            for (int i = 0; i < 2; i++) {
+                api.resourceProvider->getOrLoadTexture(PATHS[i], [this, i](const foundation::RenderTexturePtr &texture) {
+                    _rejected[i] = texture == nullptr;
+                });
+                api.resourceProvider->getOrLoadCubeTexture(PATHS[i], [this, i](const foundation::RenderTexturePtr &texture) {
+                    _rejected[i + 2] = texture == nullptr;
+                });
+            }
+            api.resourceProvider->getOrLoadTexture("resource_provider_tests/resource_provider_texture_rgba8_texels_test", [this](const foundation::RenderTexturePtr &texture) {
+                _valid = texture;
+            });
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_rejected[0]);
+            EXPECT_TRUE(_rejected[1]);
+            EXPECT_TRUE(_rejected[2]);
+            EXPECT_TRUE(_rejected[3]);
+            EXPECT_EQ(api.resourceProvider->getTextureInfo(PATHS[0]), nullptr);
+            EXPECT_EQ(api.resourceProvider->getTextureInfo(PATHS[1]), nullptr);
+            EXPECT_NOT_EQ(_valid, nullptr);
+            EXPECT_EQ(_valid->getWidth(), 4);
+            return true;
+        }
+
+    private:
+        static constexpr const char *PATHS[2] = { "resource_provider_tests/resource_provider_texture_rgb8_strip", "resource_provider_tests/resource_provider_texture_rgba16_strip" };
+
+        foundation::RenderTexturePtr _valid;
+        bool _rejected[4] = {};
+    };
+}
+
+namespace test {
     void registerResourceProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(resource_provider_non_uniquity_test);
         REGISTER_UNIT_TEST(resource_provider_prefabs_test);
@@ -852,6 +1112,10 @@ namespace test {
         REGISTER_STEP_TEST(resource_provider_mixed_requests_queue_test);
         REGISTER_STEP_TEST(resource_provider_missing_texture_test);
         REGISTER_STEP_TEST(resource_provider_all_types_statistics_test);
+        REGISTER_STEP_TEST(resource_provider_texture_unsupported_formats_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_cube_texture_faces_test);
+        REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_rgba8_texels_test);
+        REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_lum8_texels_test);
+        REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_cube_texture_lum8_test);
     }
 }
