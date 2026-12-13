@@ -96,7 +96,13 @@ namespace ui {
             virtual auto getRotation() const -> float = 0;
             virtual void setScale(float scale) = 0;
             virtual auto getScale() const -> float = 0;
+            virtual auto getChildByName(const char *name) -> std::shared_ptr<Element> = 0;
+            virtual void clear() = 0;
             virtual auto get() -> std::shared_ptr<Element> = 0;
+
+            template<typename T> auto getChildByName(const char *name) -> std::shared_ptr<T> {
+                return std::dynamic_pointer_cast<T>(getChildByName(name));
+            }
             virtual ~Element() = default;
         };
         struct Interactor : public virtual Element {
@@ -246,11 +252,12 @@ namespace ui {
         }
 
         // Element tree from ui template.
-        // @parent        - named element (from template) or nullptr for top level tree
+        // @parent        - any element or nullptr for top level tree. Tree is accessible by getElementByName only if parent is nullptr or named
         // @path          - template path without extension
-        // @return        - root element or nullptr if template is invalid, parent has no name or element with root name exists
+        // @overrideRootName - name to use instead of template root name (empty - keep template name)
+        // @return        - root element or nullptr if template is invalid or element with root name exists
         //
-        virtual auto addTemplate(const std::shared_ptr<Element> &parent, const char *path) -> std::shared_ptr<Element> = 0;
+        virtual auto addTemplate(const std::shared_ptr<Element> &parent, const char *path, const std::string &overrideRootName = {}) -> std::shared_ptr<Element> = 0;
 
         // Get element added from template by its full name 'root.child.subchild'
         // @return        - element or nullptr if there is no such element

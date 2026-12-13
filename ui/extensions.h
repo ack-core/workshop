@@ -79,6 +79,7 @@ namespace ui {
 
         public:
             Button(const InteractorPtr &base) : _base(base) {}
+            using Element::getChildByName;
 
             auto get() -> std::shared_ptr<Element> override { return _base->get(); }
             auto getPosition() const -> const math::vector2f & override { return _base->getPosition(); }
@@ -89,6 +90,8 @@ namespace ui {
             auto getRotation() const -> float override { return _base->getRotation(); }
             void setScale(float scale) override { _base->setScale(scale); }
             auto getScale() const -> float override { return _base->getScale(); }
+            auto getChildByName(const char *name) -> std::shared_ptr<Element> override { return _base->getChildByName(name); }
+            void clear() override { _base->clear(); }
             void setActionHandler(util::callback<void(ui::Action action, float x, float y)> &&handler) override { _base->setActionHandler(std::move(handler)); }
             void setStateHandler(util::callback<void(bool locked)> &&handler) override { _base->setStateHandler(std::move(handler)); }
             void setLocked(bool locked) override { _base->setLocked(locked); }
@@ -267,6 +270,7 @@ namespace ui {
 
         public:
             ImgSector(const std::shared_ptr<StageInterface::ImgCustom> &img) : _img(img) {}
+            using Element::getChildByName;
 
             auto get() -> std::shared_ptr<Element> override { return _img; }
             auto getPosition() const -> const math::vector2f & override { return _img->getPosition(); }
@@ -277,6 +281,8 @@ namespace ui {
             auto getRotation() const -> float override { return _img->getRotation(); }
             void setScale(float scale) override { _img->setScale(scale); }
             auto getScale() const -> float override { return _img->getScale(); }
+            auto getChildByName(const char *name) -> std::shared_ptr<Element> override { return _img->getChildByName(name); }
+            void clear() override { _img->clear(); }
 
             void setSector(float sectorStartDeg, float sectorEndDeg) {
                 _sectorStartDeg = sectorStartDeg;
