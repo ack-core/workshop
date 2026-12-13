@@ -3042,6 +3042,102 @@ namespace test {
 }
 
 namespace test {
+    class rendering_const_block_typed_values_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_const_block_typed_values_test>();
+        }
+        void init(const API &api) override {
+            // Unit quad is moved by 'positions[index.x] * index.y' to the center, then transformed
+            // 'mask' bits 0x1/0x2/0x4 select red/green/blue channels of 'color'
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 1.0][1.0, 1.0][0.0, 0.0][1.0, 0.0]
+                }
+                const {
+                    transform : matrix4
+                    color : float4
+                    index : int4
+                    mask : uint4
+                    positions[4] : float4
+                }
+                vssrc {
+                    float2 position = fixed_quad[repeat_ID] + const_positions[const_index.x].xy * float1(const_index.y);
+                    output_position = _transform(float4(position, 0.5, 1.0), const_transform);
+                }
+                fssrc {
+                    float1 r = float1(const_mask.x & uint1(0x1));
+                    float1 g = float1((const_mask.x >> uint1(1)) & uint1(0x1));
+                    float1 b = float1((const_mask.x >> uint1(2)) & uint1(0x1));
+                    output_color[0] = float4(const_color.r * r, const_color.g * g, const_color.b * b, 1.0);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+        }
+        void updateAndDraw(const API &api) override {
+            const math::vector4f positions[4] = { { 9.0f, 9.0f, 0.0f, 0.0f }, { 9.0f, 9.0f, 0.0f, 0.0f }, { 0.5f, 0.5f, 0.0f, 0.0f }, { 9.0f, 9.0f, 0.0f, 0.0f } };
+            Constants first = {
+                .transform = math::transform3f::identity().translated({ -0.5f, 0.5f, 0.0f }),
+                .color = { 1.0f, 1.0f, 1.0f, 1.0f },
+                .index = { 2, -1, 0, 0 },
+                .mask = { 5, 0, 0, 0 },
+            };
+            Constants second = {
+                .transform = math::transform3f::identity().scaled({ 0.5f, 0.5f, 1.0f }).translated({ 0.5f, -0.5f, 0.0f }),
+                .color = { 1.0f, 1.0f, 0.0f, 1.0f },
+                .index = { 2, -1, 0, 0 },
+                .mask = { 7, 0, 0, 0 },
+            };
+            std::copy(std::begin(positions), std::end(positions), first.positions);
+            std::copy(std::begin(positions), std::end(positions), second.positions);
+
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&first);
+                rendering.draw(1);
+                rendering.applyShaderConstants(&second);
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+
+            auto pixel = [frame](std::size_t x, std::size_t y) {
+                return frame + (y * foundation::TESTING_RENDER_HEIGHT / 16 * foundation::TESTING_RENDER_WIDTH + x * foundation::TESTING_RENDER_WIDTH / 16) * 4;
+            };
+            const std::uint8_t *translated = pixel(4, 4);
+            const std::uint8_t *untranslated = pixel(10, 6);
+            const std::uint8_t *scaled = pixel(12, 12);
+            const std::uint8_t *unscaledLeft = pixel(9, 12);
+            const std::uint8_t *unscaledTop = pixel(12, 9);
+
+            EXPECT_EQ(translated[0], 255);      // translation in 4th row moves first quad to top-left
+            EXPECT_EQ(translated[1], 0);        // mask 0x2 bit off
+            EXPECT_EQ(translated[2], 255);      // mask 0x4 bit on
+            EXPECT_EQ(untranslated[0], 0);      // first quad not left at the center
+            EXPECT_EQ(scaled[0], 255);          // second quad scaled and moved to bottom-right
+            EXPECT_EQ(scaled[1], 255);          // mask 0x2 bit on
+            EXPECT_EQ(scaled[2], 0);            // color.b is exactly 0
+            EXPECT_EQ(unscaledLeft[0], 0);      // second quad is halved horizontally
+            EXPECT_EQ(unscaledTop[0], 0);       // second quad is halved vertically
+            return true;
+        }
+
+    private:
+        struct Constants {
+            math::transform3f transform;
+            math::vector4f color;
+            std::int32_t index[4];
+            std::uint32_t mask[4];
+            math::vector4f positions[4];
+        };
+
+        foundation::RenderShaderPtr _shader;
+    };
+}
+
+namespace test {
     void registerRenderingTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
@@ -3080,6 +3176,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_fndef_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_draw_without_shader_state_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_texture_bindings_state_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_const_block_typed_values_test);
 #ifndef PLATFORM_WASM
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
 #endif
