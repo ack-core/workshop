@@ -29,6 +29,6 @@ namespace game {
                 //printf("%f %f\n", direction.x, direction.y);
             }
         });
-        _imgtest = _api.ui->addTemplate("ui/imgtest");
+        _imgtest = _api.ui->addTemplate(nullptr, "ui/imgtest");
     }
 }
