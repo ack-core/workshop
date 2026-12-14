@@ -1708,6 +1708,149 @@ namespace test {
 }
 
 namespace test {
+    class scene_overlay_particles_gbuffer_depth_test : public scene_custom_mesh_depth_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_overlay_particles_gbuffer_depth_test>();
+        }
+        void init(const API &api) override {
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const Voxel voxels[] = {
+                {-3, 2, 0, 40, 0x3f, 1, 1, 1, 0},
+                {-2, 2, 0, 40, 0x3f, 1, 1, 1, 0},
+                {-1, 2, 0, 40, 0x3f, 1, 1, 1, 0},
+            };
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _voxels = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 3));
+            _meshes.push_back(addQuad(api, true, {-3.5f, -2.5f, 0.0f}, {-0.5f, -1.5f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
+            addEmitter(api, WHITE, "0 2 0", false, {-0.5f, 2.0f, -2.0f});
+            addEmitter(api, WHITE, "0 2 0", false, {-0.5f, -2.0f, -2.0f});
+            addEmitter(api, WHITE, "0 1 0", false, {-2.5f, 2.0f, 2.0f});
+            addEmitter(api, WHITE, "0 1 0", false, {-2.5f, -1.8f, 2.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t *voxelOnly = framePixel(api, frame, {-2.0f, 1.7f, 0.5f});
+            const std::uint8_t *meshOnly = framePixel(api, frame, {-2.0f, -2.2f, 0.0f});
+
+            EXPECT_FALSE(pixelIs(voxelOnly, 255, 255, 255));
+            EXPECT_FALSE(pixelIs(meshOnly, 255, 255, 255));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-0.8f, 2.0f, 0.5f}), voxelOnly));        // particle behind voxel: occluded
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.2f, 2.0f, -2.0f}), 255, 255, 255));    // same particle beside voxel
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-0.8f, -2.0f, 0.0f}), meshOnly));        // particle behind gbuffer mesh: occluded
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.2f, -2.0f, -2.0f}), 255, 255, 255));   // same particle beside gbuffer mesh
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.5f, 2.0f, 2.0f}), 255, 255, 255));    // particle in front of voxel
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.5f, -1.8f, 2.0f}), 255, 255, 255));   // particle in front of gbuffer mesh
+            return true;
+        }
+
+    protected:
+        static constexpr std::uint32_t WHITE = 0xffffffff;
+
+        void addEmitter(const API &api, std::uint32_t rgba, const char *sizeGraph, bool additive, const math::vector3f &position) {
+            util::Description desc;
+            desc.setInteger("particlesToEmit", 10);
+            desc.setBool("looped", true);
+            desc.setBool("additiveBlend", additive);
+            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 0.0f, 0.0f));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("widthGraphData", sizeGraph);
+            desc.setString("heightGraphData", sizeGraph);
+            desc.setString("speedGraphData", "0 0 0");
+
+            const core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->refresh();
+
+            const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, { &rgba });
+            _particles.push_back(api.scene->addParticles(texture, baker->getMap(api.rendering), baker->getDescription()));
+            _particles.back()->setPosition(position);
+            _particles.back()->setTimings(1.5f, 0.0f, {});
+        }
+
+        core::SceneInterface::VoxelMeshPtr _voxels;
+        std::vector<core::SceneInterface::ParticlesPtr> _particles;
+    };
+
+    class scene_overlay_particles_screen_mesh_test : public scene_overlay_particles_gbuffer_depth_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_overlay_particles_screen_mesh_test>();
+        }
+        void init(const API &api) override {
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _meshes.push_back(addQuad(api, false, {-3.5f, 1.5f, 1.0f}, {-0.5f, 2.5f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f}));
+            addEmitter(api, WHITE, "0 2 0", false, {-0.5f, 2.0f, -2.0f});
+            addEmitter(api, WHITE, "0 1 0", false, {-2.5f, 2.0f, 1.5f});
+            addEmitter(api, 0xff000080, "0 2 0", false, {-1.0f, -2.0f, 0.0f});
+            addEmitter(api, 0xffff0000, "0 2 0", true, {0.0f, -2.0f, 0.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.0f, 2.0f, 1.0f}), 0, 0, 255));        // screen mesh alone
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-0.8f, 2.0f, 1.0f}), 0, 0, 255));        // particle behind screen mesh: occluded
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.2f, 2.0f, -2.0f}), 255, 255, 255));    // same particle beside screen mesh
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.5f, 2.0f, 1.5f}), 255, 255, 255));    // particle in front of screen mesh
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-1.5f, -2.0f, 0.0f}), 128, 0, 0));       // mixing particle alone
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-0.5f, -2.0f, 0.0f}), 128, 0, 255));     // additive over mixing
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.5f, -2.0f, 0.0f}), 0, 0, 255));        // additive alone
+            return true;
+        }
+    };
+
+    class scene_overlay_debug_objects_test : public scene_overlay_particles_gbuffer_depth_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_overlay_debug_objects_test>();
+        }
+        void init(const API &api) override {
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            Voxel voxels[6];
+            for (std::int16_t i = 0; i < 6; i++) {
+                voxels[i] = {std::int16_t(i % 3 - 3), std::int16_t(i / 3 + 1), 0, 40, 0x3f, 1, 1, 1, 0};
+            }
+            api.scene->setLinesDrawingEnabled(true);
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _voxels = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 6));
+            _meshes.push_back(addQuad(api, true, {0.5f, 0.5f, 0.0f}, {3.5f, 2.5f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
+            _meshes.push_back(addQuad(api, false, {-3.5f, -2.5f, 1.0f}, {-0.5f, -0.5f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f}));
+            addEmitter(api, WHITE, "0 3 0", false, {2.0f, -1.5f, 0.0f});
+
+            _arrows = api.scene->addArrows();
+            _arrows->setArrow(0, {-4.0f, 2.0f, -3.0f}, {-1.5f, 2.0f, -3.0f}, {1.0f, 0.0f, 0.0f, 1.0f});
+            _lines = api.scene->addLineSet();
+            _lines->setLine(0, {1.5f, 2.0f, -3.0f}, {4.0f, 2.0f, -3.0f}, {0.0f, 1.0f, 0.0f, 1.0f});
+            _box = api.scene->addBoundingBox({-2.9f, -2.2f, -3.0f}, {-1.0f, -0.5f, 0.0f, 1.0f, 0.5f, 0.0f}, {1.0f, 1.0f, 0.0f, 1.0f});
+            _sphere = api.scene->addBoundingSphere({2.6f, -1.95f, -3.0f}, 1.0f, {1.0f, 0.0f, 1.0f, 1.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t RED[] = {255, 0, 0};
+            const std::uint8_t GREEN[] = {0, 255, 0};
+            const std::uint8_t YELLOW[] = {255, 255, 0};
+            const std::uint8_t MAGENTA[] = {255, 0, 255};
+
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.0f, -1.5f, 1.0f}), 0, 0, 255));       // screen mesh
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, -1.0f, 0.0f}), 255, 255, 255));    // particle
+            EXPECT_TRUE(pixelNear(api, frame, {-3.0f, 2.0f, -3.0f}, RED));                       // arrow behind voxel
+            EXPECT_TRUE(pixelNear(api, frame, {2.5f, 2.0f, -3.0f}, GREEN));                      // line behind gbuffer mesh
+            EXPECT_TRUE(pixelNear(api, frame, {-2.9f, -1.7f, -3.0f}, YELLOW));                   // bounding box behind screen mesh
+            EXPECT_TRUE(pixelNear(api, frame, {3.6f, -1.95f, -3.0f}, MAGENTA));                  // bounding sphere behind particle
+            return true;
+        }
+
+    private:
+        core::SceneInterface::ArrowsPtr _arrows;
+        core::SceneInterface::LineSetPtr _lines;
+        core::SceneInterface::BoundingBoxPtr _box;
+        core::SceneInterface::BoundingSpherePtr _sphere;
+    };
+}
+
+namespace test {
     void registerSceneTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(scene_statistics_test);
         REGISTER_UNIT_TEST(scene_render_objects_statistics_test);
@@ -1724,6 +1867,9 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_fog_camera_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_topology_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_geometry_reset_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_gbuffer_depth_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_screen_mesh_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_overlay_debug_objects_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_line_square_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_custom_mesh_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_custom_mesh_test);
