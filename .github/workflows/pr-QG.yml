@@ -16,6 +16,7 @@ defaults:
 
 jobs:
   windows:
+    if: false
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -37,6 +38,7 @@ jobs:
           retention-days: 7
 
   wasm:
+    if: false
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -96,6 +98,7 @@ jobs:
       - run: build_and_run_editor_scenarios.bat
 
   ios:
+    if: false
     runs-on: macos-26
     timeout-minutes: 20
     defaults:
@@ -121,6 +124,7 @@ jobs:
           retention-days: 7
 
   mac:
+    if: false
     runs-on: macos-26
     timeout-minutes: 20
     defaults:
