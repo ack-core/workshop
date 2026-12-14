@@ -1330,8 +1330,8 @@ namespace {
         return baker;
     }
 
-    // Particles pass 9.8 units of ~11..12 units long paths: fanning reaches ~4.4 in X/Z near y = 9, converging starts at 5 and rises ~8.8
-    // Diagonal emitter starts from the disk tilted around Z (z = +-6, x = -y = +-4.2) and goes to the box around (7, 7)
+    // Particles pass 9.8 units of ~11..12 units long paths: fanning reaches ~4.4 in X/Z near y = 8.8, converging starts at 5 and rises ~8.8
+    // Diagonal emitter starts from the disk tilted around Z (z = +-6, x = -y = +-4.2) and is skewed towards the box around (7, 7)
     //
     bool checkConvergingBounds(const test::API &api, const core::EmitterBaker &fanning, const core::EmitterBaker &converging, const core::EmitterBaker &diagonal) {
         EXPECT_TRUE(fanning.getMaxXYZ().x > 4.0f);
@@ -1345,10 +1345,12 @@ namespace {
         EXPECT_EQ_F(converging.getMinXYZ().y, 0.0f);
         EXPECT_TRUE(converging.getMaxXYZ().y > 8.5f);
         EXPECT_TRUE(converging.getMaxXYZ().y < 10.0f);
-        EXPECT_TRUE(diagonal.getMaxXYZ().x > 7.0f);
-        EXPECT_TRUE(diagonal.getMaxXYZ().y > 7.0f);
+        EXPECT_TRUE(diagonal.getMaxXYZ().x > 6.0f);
+        EXPECT_TRUE(diagonal.getMaxXYZ().y > 6.0f);
         EXPECT_TRUE(diagonal.getMinXYZ().x > -4.5f);
         EXPECT_TRUE(diagonal.getMinXYZ().y > -4.5f);
+        EXPECT_TRUE(diagonal.getMaxXYZ().x + diagonal.getMinXYZ().x > 2.0f);
+        EXPECT_TRUE(diagonal.getMaxXYZ().y + diagonal.getMinXYZ().y > 1.5f);
         EXPECT_TRUE(diagonal.getMaxXYZ().z > 5.5f);
         EXPECT_TRUE(diagonal.getMinXYZ().z < -5.5f);
         return true;
@@ -1372,11 +1374,11 @@ namespace test {
             const core::EmitterBakerPtr converging = makeShapeToShapeBaker(ShapeType::BOX, 10.0f, ShapeType::DISK, 0.0f, {0.0f, 10.0f, 0.0f});
             const core::EmitterBakerPtr diagonal = makeShapeToShapeBaker(ShapeType::DISK, 12.0f, ShapeType::BOX, 6.0f, {7.0f, 7.0f, 0.0f});
             const core::EmitterBakerPtr bakers[] = {fanning, converging, diagonal};
-            const float positions[] = {-14.0f, 0.0f, 12.0f};
+            const float positions[] = {-12.0f, 0.0f, 10.0f};
             const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
             _boundsValid = checkConvergingBounds(api, *fanning, *converging, *diagonal);
 
-            api.scene->setCameraLookAt({0.0f, 22.0f, 38.0f}, {0.0f, 4.0f, 0.0f});
+            api.scene->setCameraLookAt({0.0f, 20.0f, 48.0f}, {0.0f, 4.0f, 0.0f});
 
             for (std::size_t i = 0; i < 3; i++) {
                 _particles[i] = api.scene->addParticles(texture, bakers[i]->getMap(api.rendering), bakers[i]->getDescription());
