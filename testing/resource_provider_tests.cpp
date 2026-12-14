@@ -1095,6 +1095,239 @@ namespace test {
 }
 
 namespace test {
+    class resource_provider_invalid_files_base : public StepTestInterface {
+    protected:
+        using Bytes = std::vector<std::uint8_t>;
+        using Texture = foundation::RenderTexturePtr;
+        using Mesh = foundation::RenderDataPtr;
+        using Offsets = std::vector<std::uint32_t>;
+
+        static constexpr const char *VALID_TEXTURE = "resource_provider_tests/resource_provider_texture_loading_test";
+
+        static void _put(Bytes &data, const std::string &str) {
+            data.insert(data.end(), str.begin(), str.end());
+        }
+        static void _put(Bytes &data, std::uint32_t value, std::size_t count = 1) {
+            for (std::size_t i = 0; i < count; i++) {
+                data.insert(data.end(), reinterpret_cast<const std::uint8_t *>(&value), reinterpret_cast<const std::uint8_t *>(&value) + 4);
+            }
+        }
+        void _start(const API &api) {
+            api.platform->setSuppressOutput(true, true);
+            _api = api;
+            _provider = resource::ResourceProvider::instance(api.platform, api.rendering);
+            _steps.emplace_back([this] {
+                for (const auto &file : _files) {
+                    _api.platform->saveFile(file.first.data(), nullptr, 0, [](bool) {});
+                }
+            });
+            _save(0);
+        }
+        void _save(std::size_t index) {
+            if (index == _files.size()) {
+                return _next();
+            }
+            _api.platform->saveFile(_files[index].first.data(), _files[index].second.data(), _files[index].second.size(), [this, index](bool) {
+                _save(index + 1);
+            });
+        }
+        void _next() {
+            if (_step < _steps.size()) {
+                _steps[_step++]();
+            }
+        }
+        const resource::ResourceProvider::StatInfo &_stats() {
+            _provider->update(0.0f);
+            return _provider->getStatistics();
+        }
+
+        API _api;
+        resource::ResourceProviderPtr _provider;
+        std::vector<std::pair<std::string, Bytes>> _files;
+        std::vector<std::function<void()>> _steps;
+        std::size_t _step = 0;
+    };
+}
+
+namespace test {
+    class resource_provider_invalid_emitter_and_description_test : public resource_provider_invalid_files_base {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<resource_provider_invalid_emitter_and_description_test>();
+        }
+        void init(const API &api) override {
+            const std::string editorDesc = "texture : string = \"resource_provider_tests/missing_texture\" v : integer = 9";
+            Bytes editor;
+            _put(editor, "EMTR");
+            _put(editor, std::uint32_t(editorDesc.length() + 4));
+            _put(editor, editorDesc);
+            _put(editor, 0, 2);
+
+            _files.emplace_back("resource_provider_tests/invalid_emitter_header.bin", Bytes { 'X', 'X', 'X', 'X', 0, 0, 0, 0 });
+            _files.emplace_back("resource_provider_tests/invalid_emitter_editor.bin", std::move(editor));
+            _files.emplace_back("resource_provider_tests/invalid_description.txt", Bytes { 'n', 'o', 't', ' ', 'd', 'e', 's', 'c' });
+            _steps.emplace_back([this] {
+                _provider->getOrLoadEmitter("resource_provider_tests/invalid_emitter_header", [this](const util::Description &desc, const Texture &map, const Texture &texture) {
+                    _headerEmpty = desc.empty();
+                    _headerMap = map;
+                    _headerTexture = texture;
+                    _next();
+                });
+            });
+            _steps.emplace_back([this] {
+                _provider->getOrLoadEmitter("resource_provider_tests/resource_provider_emitter_loading_test", [this](const util::Description &, const Texture &map, const Texture &) {
+                    _validMap = map;
+                    _next();
+                });
+            });
+            _steps.emplace_back([this] {
+                _provider->getOrLoadEmitter("resource_provider_tests/invalid_emitter_editor", [this](const util::Description &desc, const Texture &map, const Texture &texture) {
+                    _editorValue = desc.getInteger("v", 0);
+                    _editorMap = map;
+                    _editorTexture = texture;
+                    _editorLoaded = true;
+                    _next();
+                });
+            });
+            _steps.emplace_back([this] {
+                _provider->getOrLoadTexture(VALID_TEXTURE, [this](const Texture &texture) {
+                    _validTexture = texture;
+                    _next();
+                });
+            });
+            _steps.emplace_back([this] {
+                _provider->getOrLoadDescription("resource_provider_tests/invalid_description", [this](const util::Description &desc) {
+                    _descEmpty = desc.empty();
+                    _descCount = _stats().descriptionsCount;
+                    _next();
+                });
+            });
+            _steps.emplace_back([this] {
+                _provider->getOrLoadDescription("resource_provider_tests/resource_provider_description_loading_test", [this](const util::Description &desc) {
+                    _validDescValue = desc.getInteger("i", 0);
+                    _next();
+                });
+            });
+            _start(api);
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_headerEmpty);
+            EXPECT_EQ(_headerMap, nullptr);
+            EXPECT_EQ(_headerTexture, nullptr);
+            EXPECT_NOT_EQ(_validMap, nullptr);
+            EXPECT_TRUE(_editorLoaded);
+            EXPECT_EQ(_editorValue, 9);
+            EXPECT_EQ(_editorMap, nullptr);
+            EXPECT_EQ(_editorTexture, nullptr);
+            EXPECT_NOT_EQ(_validTexture, nullptr);
+            EXPECT_TRUE(_descEmpty);
+            EXPECT_EQ(_descCount, 0);
+            EXPECT_EQ(_validDescValue, 7);
+            EXPECT_EQ(api.resourceProvider->getMeshInfo("resource_provider_tests/missing_voxel_mesh"), nullptr);
+            return true;
+        }
+
+    private:
+        Texture _headerMap;
+        Texture _headerTexture;
+        Texture _validMap;
+        Texture _editorMap;
+        Texture _editorTexture;
+        Texture _validTexture;
+        std::size_t _descCount = 1;
+        std::int64_t _editorValue = 0;
+        std::int64_t _validDescValue = 0;
+        bool _headerEmpty = false;
+        bool _editorLoaded = false;
+        bool _descEmpty = false;
+    };
+}
+
+namespace test {
+    class resource_provider_invalid_ground_and_mesh_test : public resource_provider_invalid_files_base {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<resource_provider_invalid_ground_and_mesh_test>();
+        }
+        void init(const API &api) override {
+            Bytes ground;
+            _put(ground, "GROUND");
+            ground.resize(16);
+            _put(ground, 1, 3);                 // size
+            _put(ground, 0);                    // vegetation description length
+            _put(ground, 1, 2);                 // vertex and index count
+            _put(ground, 0, 8);                 // vertex
+            _put(ground, 0);                    // index
+            _put(ground, 0);                    // vegetation entries count
+            _put(ground, 96);                   // texture offset
+            _put(ground, 8);                    // texture length
+            _put(ground, 0, 2);                 // map offset and length
+            _put(ground, "NOTAPNG!");
+
+            Bytes version;
+            _put(version, "VOX ");
+            _put(version, 0x10, 7);
+
+            _files.emplace_back("resource_provider_tests/invalid_ground_header.grd", Bytes(16, 'X'));
+            _files.emplace_back("resource_provider_tests/invalid_ground_texture.grd", std::move(ground));
+            _files.emplace_back("resource_provider_tests/invalid_mesh_header.vxm", Bytes(32, 'X'));
+            _files.emplace_back("resource_provider_tests/invalid_mesh_version.vxm", std::move(version));
+            for (int i = 0; i < 2; i++) {
+                _steps.emplace_back([this, i] {
+                    _provider->getOrLoadGround(GROUNDS[i], [this, i](const Mesh &mesh, const Texture &texture, const resource::GroundMapDescription &desc) {
+                        _groundRejected[i] = mesh == nullptr && texture == nullptr && desc.map == nullptr;
+                        _next();
+                    });
+                });
+            }
+            _steps.emplace_back([this] {
+                _provider->getOrLoadGround("resource_provider_tests/resource_provider_ground_loading_test", [this](const Mesh &mesh, const Texture &, const resource::GroundMapDescription &) {
+                    _validGround = mesh;
+                    _next();
+                });
+            });
+            for (int i = 0; i < 2; i++) {
+                _steps.emplace_back([this, i] {
+                    _provider->getOrLoadVoxelMesh(MESHES[i], [this, i](const Mesh &mesh, const Offsets &offsets, const util::Description &) {
+                        _meshRejected[i] = mesh == nullptr && offsets.empty();
+                        _meshesCount[i] = _stats().meshesCount;
+                        _next();
+                    });
+                });
+            }
+            _steps.emplace_back([this] {
+                _provider->getOrLoadVoxelMesh("resource_provider_tests/resource_provider_voxel_mesh_loading_test", [this](const Mesh &mesh, const Offsets &, const util::Description &) {
+                    _validMesh = mesh;
+                    _next();
+                });
+            });
+            _start(api);
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_groundRejected[0]);
+            EXPECT_TRUE(_groundRejected[1]);
+            EXPECT_NOT_EQ(_validGround, nullptr);
+            EXPECT_TRUE(_meshRejected[0]);
+            EXPECT_TRUE(_meshRejected[1]);
+            EXPECT_EQ(_meshesCount[0], 0);
+            EXPECT_EQ(_meshesCount[1], 0);
+            EXPECT_NOT_EQ(_validMesh, nullptr);
+            return true;
+        }
+
+    private:
+        static constexpr const char *GROUNDS[2] = { "resource_provider_tests/invalid_ground_header", "resource_provider_tests/invalid_ground_texture" };
+        static constexpr const char *MESHES[2] = { "resource_provider_tests/invalid_mesh_header", "resource_provider_tests/invalid_mesh_version" };
+
+        Mesh _validGround;
+        Mesh _validMesh;
+        std::size_t _meshesCount[2] = { 1, 1 };
+        bool _groundRejected[2] = {};
+        bool _meshRejected[2] = {};
+    };
+}
+
+namespace test {
     void registerResourceProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(resource_provider_non_uniquity_test);
         REGISTER_UNIT_TEST(resource_provider_prefabs_test);
@@ -1113,6 +1346,8 @@ namespace test {
         REGISTER_STEP_TEST(resource_provider_missing_texture_test);
         REGISTER_STEP_TEST(resource_provider_all_types_statistics_test);
         REGISTER_STEP_TEST(resource_provider_texture_unsupported_formats_test);
+        REGISTER_STEP_TEST(resource_provider_invalid_emitter_and_description_test);
+        REGISTER_STEP_TEST(resource_provider_invalid_ground_and_mesh_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_cube_texture_faces_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_rgba8_texels_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_lum8_texels_test);
