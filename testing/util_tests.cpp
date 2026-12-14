@@ -1551,7 +1551,6 @@ namespace test {
     }
 
     bool util_space_map_ray_cell_size_test(const API &api) {
-        using Ids = std::vector<core::SpaceMap::ObjectId>;
         const core::SpaceMap::ObjectId count = 40;
         core::SpaceMap maps[] = {core::SpaceMap(0.25f), core::SpaceMap(1.0f), core::SpaceMap(4.0f)};
         std::vector<math::bound3f> boxes (count);
@@ -1577,19 +1576,21 @@ namespace test {
             {center(7), {5.0f, -2.0f, 3.0f}}, {{-3.7f, 4.1f, 0.0f}, center(12) - math::vector3f(-3.7f, 4.1f, 0.0f)},
         };
         const auto check = [&] {
-            for (const auto &[start, dir] : rays) {
-                Ids expected;
+            for (const auto &ray : rays) {
+                std::vector<core::SpaceMap::ObjectId> expected;
                 for (core::SpaceMap::ObjectId i = 0; i < count; i++) {
-                    if (!removed[i] && math::intersectSegmentBBox(start, dir, boxes[i])) {
+                    if (!removed[i] && math::intersectSegmentBBox(ray.first, ray.second, boxes[i])) {
                         expected.push_back(i);
                     }
                 }
                 for (const auto &map : maps) {
-                    Ids along;
-                    map.nearestObjectsAlongTheRay(start, dir, [&along](core::SpaceMap::ObjectId id) { along.push_back(id); return false; });
+                    std::vector<core::SpaceMap::ObjectId> along;
+                    map.nearestObjectsAlongTheRay(ray.first, ray.second, [&along](core::SpaceMap::ObjectId id) { along.push_back(id); return false; });
                     std::sort(along.begin(), along.end());
-                    EXPECT_TRUE(std::adjacent_find(along.begin(), along.end()) == along.end());
-                    EXPECT_TRUE(along == expected);
+                    if (along != expected) {
+                        api.platform->logMsg("[CHECK FAILED] ray %d, map %d", int(&ray - rays), int(&map - maps));
+                        return false;
+                    }
                 }
             }
             return true;
