@@ -132,13 +132,13 @@ namespace test {
         ui::TextBlockPtr sliceLT = api.stage->addTextBlock(slice, {.offsetAndSize = math::vector4f(math::vector2f{3.0f, 4.0f}, size)});
         ui::TextBlockPtr sibling = api.stage->addTextBlock(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{1.0f, 2.0f}, size)});
         sibling->setAnchor(slice, ui::Anchor::BOTTOMSIDE_RIGHTSIDE);
-        ui::TextBlockPtr cropRB = api.stage->addTextBlock(crop, {.anchor = ui::Anchor::BOTTOM_RIGHT, .offsetAndSize = math::vector4f(0.0f, 0.0f, size)});
+        ui::TextBlockPtr cropRB = api.stage->addTextBlock(crop->get(), {.anchor = ui::Anchor::BOTTOM_RIGHT, .offsetAndSize = math::vector4f(0.0f, 0.0f, size)});
         ui::TextBlockPtr grandchild = api.stage->addTextBlock(cropRB, {.offsetAndSize = math::vector4f(math::vector2f{1.0f, 1.0f}, size)});
         ui::TextBlockPtr imageCenter = api.stage->addTextBlock(image, {.anchor = ui::Anchor::MIDDLE_CENTER, .offsetAndSize = math::vector4f(0.0f, 0.0f, size)});
         api.stage->updateAndDraw(0.0f);
 
-        EXPECT_EQ_F(sliceRB->getPosition().x, 45.0f);         // right before resize
-        EXPECT_EQ_F(sliceRB->getPosition().y, 46.0f);         // bottom before resize
+        EXPECT_EQ_F(sliceRB->getPosition().x, 35.0f);         // right before resize
+        EXPECT_EQ_F(sliceRB->getPosition().y, 26.0f);         // bottom before resize
         EXPECT_EQ_F(sibling->getPosition().x, 51.0f);         // right side before resize
         EXPECT_EQ_F(sibling->getPosition().y, 52.0f);         // bottom side before resize
 
@@ -147,20 +147,20 @@ namespace test {
         image->setSize({32.0f, 32.0f});
         api.stage->updateAndDraw(0.0f);
 
-        EXPECT_EQ_F(sliceCenter->getPosition().x, 38.0f);     // center of resized 9-slice
-        EXPECT_EQ_F(sliceCenter->getPosition().y, 44.0f);     // middle of resized 9-slice
-        EXPECT_EQ_F(sliceRB->getPosition().x, 65.0f);         // right of resized 9-slice
-        EXPECT_EQ_F(sliceRB->getPosition().y, 66.0f);         // bottom of resized 9-slice
-        EXPECT_EQ_F(sliceLT->getPosition().x, 13.0f);         // left is unchanged
-        EXPECT_EQ_F(sliceLT->getPosition().y, 24.0f);         // top is unchanged
+        EXPECT_EQ_F(sliceCenter->getPosition().x, 28.0f);     // center of resized 9-slice
+        EXPECT_EQ_F(sliceCenter->getPosition().y, 24.0f);     // middle of resized 9-slice
+        EXPECT_EQ_F(sliceRB->getPosition().x, 55.0f);         // right of resized 9-slice
+        EXPECT_EQ_F(sliceRB->getPosition().y, 46.0f);         // bottom of resized 9-slice
+        EXPECT_EQ_F(sliceLT->getPosition().x, 3.0f);          // left is unchanged
+        EXPECT_EQ_F(sliceLT->getPosition().y, 4.0f);          // top is unchanged
         EXPECT_EQ_F(sibling->getPosition().x, 71.0f);         // follows target right edge
         EXPECT_EQ_F(sibling->getPosition().y, 72.0f);         // follows target bottom edge
-        EXPECT_EQ_F(cropRB->getPosition().x, 156.0f);         // right of resized crop
-        EXPECT_EQ_F(cropRB->getPosition().y, 68.0f);          // bottom of resized crop
-        EXPECT_EQ_F(grandchild->getPosition().x, 157.0f);     // follows moved parent
-        EXPECT_EQ_F(grandchild->getPosition().y, 69.0f);      // follows moved parent
-        EXPECT_EQ_F(imageCenter->getPosition().x, 214.0f);    // center of resized image
-        EXPECT_EQ_F(imageCenter->getPosition().y, 35.0f);     // middle of resized image
+        EXPECT_EQ_F(cropRB->getPosition().x, 56.0f);          // right of resized crop
+        EXPECT_EQ_F(cropRB->getPosition().y, 48.0f);          // bottom of resized crop
+        EXPECT_EQ_F(grandchild->getPosition().x, 1.0f);       // relative to parent
+        EXPECT_EQ_F(grandchild->getPosition().y, 1.0f);       // relative to parent
+        EXPECT_EQ_F(imageCenter->getPosition().x, 14.0f);     // center of resized image
+        EXPECT_EQ_F(imageCenter->getPosition().y, 15.0f);     // middle of resized image
         return true;
     }
 
@@ -366,7 +366,7 @@ namespace test {
         std::string calls;
 
         ui::CropPtr crop = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{10.0f, 20.0f}, math::vector2f{16.0f, 16.0f})});
-        ui::ImagePtr image = api.stage->addImage(crop, {.texture = "stage_tests/stage_texture"});
+        ui::ImagePtr image = api.stage->addImage(crop->get(), {.texture = "stage_tests/stage_texture"});
         image->setSize({32.0f, 32.0f});
         image->setActionHandler([&](ui::Action action, float x, float y) {
             calls += action == ui::Action::PRESS ? "P" : action == ui::Action::MOVE ? "M" : "R";
@@ -527,6 +527,70 @@ namespace test {
         return true;
     }
 
+    bool stage_inherited_transform_hit_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        const float u = 1.0f / api.platform->getScreenScale();
+        std::string presses;
+
+        ui::PivotPtr parent = api.stage->addPivot(nullptr, {.offsetAndSize = math::vector4f(math::vector2f(200.0f, 100.0f) * u, 0.0f, 0.0f)});
+        parent->setRotation(90.0f);
+        parent->setScale(0.5f);
+        ui::ImagePtr child = api.stage->addImage(parent, {.offsetAndSize = math::vector4f(math::vector2f(20.0f, 0.0f) * u, 0.0f, 0.0f), .texture = "stage_tests/stage_texture"});
+        child->setSize(math::vector2f(40.0f, 20.0f) * u);
+        child->setActionHandler([&](ui::Action action, float x, float y) {
+            presses += action == ui::Action::PRESS ? "P" : "";
+        });
+        api.stage->updateAndDraw(0.0f);
+
+        const auto tap = [&](float x, float y) {
+            presses.clear();
+            stage_send_pointer(api, EventType::START, x * u, y * u);
+            stage_send_pointer(api, EventType::FINISH, x * u, y * u);
+            return presses;
+        };
+
+        EXPECT_EQ_F(child->getPosition().x, 20.0f * u);     // local position: x
+        EXPECT_EQ_F(child->getPosition().y, 0.0f);          // local position: y
+        EXPECT_EQ_F(child->getSize().x, 40.0f * u);         // own size: x
+        EXPECT_EQ_F(child->getSize().y, 20.0f * u);         // own size: y
+        EXPECT_EQ(tap(195.0f, 120.0f), "P");                // rotated and scaled by parent
+        EXPECT_EQ(tap(195.0f, 105.0f), "");                 // before scaled offset
+        EXPECT_EQ(tap(195.0f, 135.0f), "");                 // beyond scaled length
+        EXPECT_EQ(tap(185.0f, 120.0f), "");                 // beyond scaled width
+        EXPECT_EQ(tap(240.0f, 110.0f), "");                 // untransformed position
+        return true;
+    }
+
+    bool stage_scaled_crop_interaction_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        const float u = 1.0f / api.platform->getScreenScale();
+        std::string presses;
+
+        ui::CropPtr crop = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f(100.0f, 100.0f) * u, math::vector2f(20.0f, 20.0f) * u)});
+        crop->setScale(2.0f);
+        ui::ImagePtr image = api.stage->addImage(crop->get(), {.texture = "stage_tests/stage_texture"});
+        image->setSize(math::vector2f(40.0f, 40.0f) * u);
+        image->setActionHandler([&](ui::Action action, float x, float y) {
+            presses += action == ui::Action::PRESS ? "P" : "";
+        });
+        api.stage->updateAndDraw(0.0f);
+
+        const auto tap = [&](float x, float y) {
+            presses.clear();
+            stage_send_pointer(api, EventType::START, x * u, y * u);
+            stage_send_pointer(api, EventType::FINISH, x * u, y * u);
+            return presses;
+        };
+
+        EXPECT_EQ(tap(95.0f, 95.0f), "P");      // scaled crop: left-top
+        EXPECT_EQ(tap(125.0f, 125.0f), "P");    // scaled crop: right-bottom, outside unscaled
+        EXPECT_EQ(tap(135.0f, 125.0f), "");     // image outside scaled crop
+        EXPECT_EQ(tap(85.0f, 95.0f), "");       // outside scaled crop
+        return true;
+    }
+
     bool stage_joystick_extension_test(const API &api) {
         api.platform->setSuppressOutput(true, false);
         using EventType = foundation::PlatformPointerEventArgs::EventType;
@@ -590,12 +654,12 @@ namespace test {
 
             EXPECT_EQ_F(_screen->getPosition().x, 30.0f);                                   // last set screen position wins: x
             EXPECT_EQ_F(_screen->getPosition().y, 40.0f);                                   // last set screen position wins: y
-            EXPECT_EQ_F(_screenChild->getPosition().x, 31.0f);                              // child of screen pivot: x
-            EXPECT_EQ_F(_screenChild->getPosition().y, 42.0f);                              // child of screen pivot: y
+            EXPECT_EQ_F(_screenChild->getPosition().x, 1.0f);                               // child of screen pivot: x
+            EXPECT_EQ_F(_screenChild->getPosition().y, 2.0f);                               // child of screen pivot: y
             EXPECT_LT(std::fabs(_world->getPosition().x - expected.x), 0.01f);              // last set world position wins: x
             EXPECT_LT(std::fabs(_world->getPosition().y - expected.y), 0.01f);              // last set world position wins: y
-            EXPECT_LT(std::fabs(_worldChild->getPosition().x - expected.x - 1.0f), 0.01f);  // child of world pivot: x
-            EXPECT_LT(std::fabs(_worldChild->getPosition().y - expected.y - 2.0f), 0.01f);  // child of world pivot: y
+            EXPECT_EQ_F(_worldChild->getPosition().x, 1.0f);                                // child of world pivot: x
+            EXPECT_EQ_F(_worldChild->getPosition().y, 2.0f);                                // child of world pivot: y
             return true;
         }
 
@@ -770,9 +834,9 @@ namespace test {
             api.resourceProvider->getOrLoadTexture(RED, [this, stage = api.stage](const foundation::RenderTexturePtr &) {
                 _crop = stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 8.0f}, math::vector2f{16.0f, 16.0f})});
                 _outer = stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{56.0f, 8.0f}, math::vector2f{24.0f, 24.0f})});
-                _inner = stage->addCrop(_outer, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 8.0f}, math::vector2f{24.0f, 24.0f})});
-                _images.push_back(stage->addImage(_crop, {.texture = RED}));
-                _images.push_back(stage->addImage(_inner, {.texture = RED}));
+                _inner = stage->addCrop(_outer->get(), {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 8.0f}, math::vector2f{24.0f, 24.0f})});
+                _images.push_back(stage->addImage(_crop->get(), {.texture = RED}));
+                _images.push_back(stage->addImage(_inner->get(), {.texture = RED}));
                 _images.push_back(stage->addImage(nullptr, {.offsetAndSize = {104.0f, 8.0f, 0.0f, 0.0f}, .texture = RED}));
             });
         }
@@ -843,13 +907,13 @@ namespace test {
             _crops.push_back(api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 56.0f}, math::vector2f{16.0f, 16.0f})}));
             _crops.push_back(api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{56.0f, 56.0f}, math::vector2f{16.0f, 16.0f})}));
             _image = api.stage->addImage(nullptr, {.offsetAndSize = {104.0f, 8.0f, 0.0f, 0.0f}, .texture = RED});
-            _slice = api.stage->addImg9Slice(_crops[2], {.offsetAndSize = {0.0f, 0.0f, 32.0f, 32.0f}, .texture = RED, .sliceArgs = {8.0f, 8.0f, 8.0f}});
-            _custom = api.stage->addImgCustom(_crops[3], {.texture = RED, .layout = LAYOUT, .shaderSource = shaderSrc});
+            _slice = api.stage->addImg9Slice(_crops[2]->get(), {.offsetAndSize = {0.0f, 0.0f, 32.0f, 32.0f}, .texture = RED, .sliceArgs = {8.0f, 8.0f, 8.0f}});
+            _custom = api.stage->addImgCustom(_crops[3]->get(), {.texture = RED, .layout = LAYOUT, .shaderSource = shaderSrc});
             _custom->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 4, indexes, 6);
 
             api.fontAtlasProvider->prepareFontAtlas("Wide", FONT_SIZE, 0, [this, stage = api.stage, RED_FONT]() {
-                _line = stage->addTextLine(_crops[0], {.fontSize = FONT_SIZE, .fontColor = RED_FONT});
-                _block = stage->addTextBlock(_crops[1], {.offsetAndSize = {0.0f, 0.0f, 64.0f, 48.0f}, .fontSize = FONT_SIZE, .fontColor = RED_FONT});
+                _line = stage->addTextLine(_crops[0]->get(), {.fontSize = FONT_SIZE, .fontColor = RED_FONT});
+                _block = stage->addTextBlock(_crops[1]->get(), {.offsetAndSize = {0.0f, 0.0f, 64.0f, 48.0f}, .fontSize = FONT_SIZE, .fontColor = RED_FONT});
                 _line->setText("Wide");
                 _block->setText("Wide");
             });
@@ -932,13 +996,13 @@ namespace test {
             _widened = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{8.0f, 8.0f}, math::vector2f{8.0f, 8.0f})});
             _narrowed = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{56.0f, 8.0f}, math::vector2f{24.0f, 24.0f})});
             _outer = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{104.0f, 8.0f}, math::vector2f{16.0f, 16.0f})});
-            _outside = api.stage->addCrop(_outer, {.offsetAndSize = math::vector4f(math::vector2f{24.0f, 0.0f}, math::vector2f{16.0f, 16.0f})});
+            _outside = api.stage->addCrop(_outer->get(), {.offsetAndSize = math::vector4f(math::vector2f{24.0f, 0.0f}, math::vector2f{16.0f, 16.0f})});
             _pivot = api.stage->addPivot(nullptr, {});
             _pivot->setScreenPosition({8.0f, 56.0f});
             _moved = api.stage->addCrop(_pivot, {.offsetAndSize = {0.0f, 0.0f, 16.0f, 16.0f}});
 
             for (const ui::CropPtr &crop : {_widened, _narrowed, _outside, _moved}) {
-                _images.push_back(api.stage->addImage(crop, {.texture = RED}));
+                _images.push_back(api.stage->addImage(crop->get(), {.texture = RED}));
             }
         }
         void updateAndDraw(const API &api) override {
@@ -981,6 +1045,93 @@ namespace test {
         ui::CropPtr _widened, _narrowed, _outer, _outside, _moved;
         ui::PivotPtr _pivot;
         std::vector<ui::ImagePtr> _images;
+    };
+}
+
+namespace test {
+    class stage_inherited_scale_rendering_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_inherited_scale_rendering_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            // Quad of custom image local rect (0,0)-(8,8) transformed by element constants
+            //
+            const char *shaderSrc = R"(
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    float2 screenTransform = float2(2.0, -2.0) / frame_rtBounds.xy;
+                    float2 vertexCoord = vertex_position.x * const_axes.xy + vertex_position.y * const_axes.zw + const_offset.xy;
+                    output_uv = vertex_uv;
+                    output_position = float4(vertexCoord * screenTransform + float2(-1.0, 1.0), 0.1, 1.0);
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, input_uv);
+                }
+            )";
+            const float vertexes[] = {
+                0.0f, 0.0f, 0.0f, 0.0f,
+                8.0f, 0.0f, 1.0f, 0.0f,
+                0.0f, 8.0f, 0.0f, 1.0f,
+                8.0f, 8.0f, 1.0f, 1.0f,
+            };
+            const std::uint32_t indexes[] = { 0, 1, 2, 2, 1, 3 };
+
+            _pivots.push_back(api.stage->addPivot(nullptr, {.offsetAndSize = {8.0f, 8.0f, 0.0f, 0.0f}}));
+            _pivots.push_back(api.stage->addPivot(nullptr, {.offsetAndSize = {8.0f, 72.0f, 0.0f, 0.0f}}));
+            _crop = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{104.0f, 16.0f}, math::vector2f{16.0f, 16.0f})});
+            _pivots[0]->setScale(2.0f);
+            _pivots[1]->setScale(2.0f);
+            _crop->setScale(2.0f);
+            _child = api.stage->addImage(_pivots[0], {.offsetAndSize = {10.0f, 10.0f, 0.0f, 0.0f}, .texture = BLUE});
+            _cropped = api.stage->addImage(_crop->get(), {.offsetAndSize = {0.0f, 0.0f, 32.0f, 32.0f}, .texture = RED});
+            _custom = api.stage->addImgCustom(_pivots[1], {.texture = RED, .layout = LAYOUT, .shaderSource = shaderSrc});
+            _custom->setGeometry(foundation::RenderTopology::TRIANGLES, vertexes, 4, indexes, 6);
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const float s = api.platform->getScreenScale();
+            const std::uint8_t *bg = frame + (foundation::TESTING_RENDER_WIDTH * foundation::TESTING_RENDER_HEIGHT - 1) * 4;
+            const std::uint8_t RED_COLOR[] = {255, 0, 0}, BLUE_COLOR[] = {0, 0, 255};
+
+            auto is = [&](float x, float y, const std::uint8_t *color) {
+                const std::uint8_t *p = frame + (std::size_t(y * s) * foundation::TESTING_RENDER_WIDTH + std::size_t(x * s)) * 4;
+                return std::abs(p[0] - color[0]) <= 16 && std::abs(p[1] - color[1]) <= 16 && std::abs(p[2] - color[2]) <= 16;
+            };
+
+            EXPECT_TRUE(is(32.0f, 32.0f, BLUE_COLOR));      // child of scaled parent: offset is scaled
+            EXPECT_TRUE(is(56.0f, 56.0f, BLUE_COLOR));      // child of scaled parent: size is scaled
+            EXPECT_TRUE(is(22.0f, 22.0f, bg));              // child of scaled parent: unscaled position is empty
+            EXPECT_TRUE(is(64.0f, 40.0f, bg));              // child of scaled parent: right
+            EXPECT_TRUE(is(40.0f, 64.0f, bg));              // child of scaled parent: bottom
+
+            EXPECT_TRUE(is(124.0f, 36.0f, RED_COLOR));      // scaled crop: outside unscaled crop
+            EXPECT_TRUE(is(132.0f, 24.0f, bg));             // scaled crop: cut on the right
+            EXPECT_TRUE(is(112.0f, 44.0f, bg));             // scaled crop: cut on the bottom
+
+            EXPECT_TRUE(is(20.0f, 84.0f, RED_COLOR));       // custom image of scaled parent: inside
+            EXPECT_TRUE(is(28.0f, 80.0f, bg));              // custom image of scaled parent: right
+            EXPECT_TRUE(is(16.0f, 92.0f, bg));              // custom image of scaled parent: bottom
+            return true;
+        }
+
+    private:
+        static constexpr const char *RED = "stage_tests/stage_image_rendering_test_red";
+        static constexpr const char *BLUE = "stage_tests/stage_image_rendering_test_blue";
+        const foundation::InputLayout LAYOUT = foundation::InputLayout {
+            .attributes = {
+                {"position", foundation::InputAttributeFormat::FLOAT2},
+                {"uv", foundation::InputAttributeFormat::FLOAT2},
+            }
+        };
+
+        std::vector<ui::PivotPtr> _pivots;
+        ui::CropPtr _crop;
+        ui::ImagePtr _child, _cropped;
+        std::shared_ptr<ui::StageInterface::ImgCustom> _custom;
     };
 }
 
@@ -1591,7 +1742,7 @@ namespace test {
         }
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
-            // 9-slice parent scaled by 1.5 and rotated by 30 degrees, 9-slice child at its unscaled right-bottom corner scaled by 0.5
+            // 9-slice parent scaled by 1.5 and rotated by 30 degrees, 9-slice child at its right-bottom corner inherits parent scale and is scaled by 0.5 more
             //
             api.resourceProvider->getOrLoadTexture(TEXTURE, [this, stage = api.stage](const foundation::RenderTexturePtr &) {
                 const math::vector3f sliceArgs = {12.0f, 12.0f, 16.0f};
@@ -1635,6 +1786,8 @@ namespace test {
         REGISTER_UNIT_TEST(stage_rotated_interactor_hit_test);
         REGISTER_UNIT_TEST(stage_scaled_interactor_hit_test);
         REGISTER_UNIT_TEST(stage_scaled_interactor_active_area_test);
+        REGISTER_UNIT_TEST(stage_inherited_transform_hit_test);
+        REGISTER_UNIT_TEST(stage_scaled_crop_interaction_test);
         REGISTER_UNIT_TEST(stage_joystick_extension_test);
         REGISTER_STEP_TEST(stage_pivot_screen_world_position_test);
         REGISTER_STEP_TEST(stage_img_button_extension_test);
@@ -1644,6 +1797,7 @@ namespace test {
         REGISTER_PIXEL_TEST("stage_tests", stage_crop_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_crop_elements_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_crop_runtime_rendering_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_inherited_scale_rendering_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_texture_path_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_draw_order_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_joystick_thumb_rendering_test);
