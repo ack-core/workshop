@@ -91,7 +91,6 @@ function standInFileSystem(rootUrl) {
 const REFS_DIR = path.join(ROOT, 'testing', 'resources', 'editor_screenshot');
 const PIXEL_THRESHOLD = 16;
 const DIFFERENT_PIXELS_MAX = 16;
-const WATCHDOG_TIME = 60000;
 
 function countDifferentPixels(page, refName, frameName) {
     return page.evaluate(async ([urls, threshold]) => {
@@ -226,26 +225,11 @@ https.createServer({
         console.log(err.message);
         process.exit(1);
     });
-    page.on('crash', () => console.log('[PAGE CRASHED]'));
 
     await page.addInitScript(standInFileSystem, ROOT_URL);
 
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Debugger.enable');
-
-    const withTimeout = promise => Promise.race([promise, new Promise(resolve => setTimeout(() => resolve('no response'), 5000))]);
-    const probe = fn => withTimeout(page.evaluate(fn).catch(e => e.message));
     let passed = true;
     for (const [name, scenario] of Object.entries(require('./scenarios.js'))) {
-        const watchdog = setTimeout(async () => {
-            const evaluate = await probe(() => 'ok');
-            const raf = await probe(() => new Promise(requestAnimationFrame).then(() => 'ok'));
-            console.log(`[WATCHDOG] '${name}' exceeded ${WATCHDOG_TIME}ms, evaluate: ${evaluate}, raf: ${raf}`);
-            const paused = new Promise(resolve => cdp.once('Debugger.paused', e => resolve(e.callFrames.map(f => `  ${f.functionName || '(anonymous)'} ${f.url}:${f.location.lineNumber + 1}:${f.location.columnNumber}`).join('\n'))));
-            cdp.send('Debugger.pause').catch(() => {});
-            console.log('[WATCHDOG] main thread stack:\n' + await withTimeout(paused));
-            process.exit(1);
-        }, WATCHDOG_TIME);
         await page.goto('about:blank');
         restoreSandbox();
         await page.goto('https://127.0.0.1:9002/editor.html');
@@ -254,7 +238,6 @@ https.createServer({
         console.log("--- Scenario started: " + name + " ---");
         await scenario(page);
         passed = await checkScreenshot(page, name) && passed;
-        clearTimeout(watchdog);
     }
 
 	console.log("--- Tests finished ---");
