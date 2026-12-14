@@ -1296,6 +1296,108 @@ namespace test {
     };
 }
 
+namespace {
+    // Looped emitter: particles fly 10 units during 1 second from 'start' shape to 'end' shape at 'offset'
+    //
+    core::EmitterBakerPtr makeShapeToShapeBaker(core::EmitterBaker::ShapeType startType, float startSize, core::EmitterBaker::ShapeType endType, float endSize, const math::vector3f &offset) {
+        auto shapeArgs = [](core::EmitterBaker::ShapeType type, float size) {
+            return type == core::EmitterBaker::ShapeType::BOX ? math::vector3f(size, 0.0f, size) : math::vector3f(size, 0.0f, 0.0f);
+        };
+
+        util::Description desc;
+        desc.setInteger("emissionTimeMs", 1000);
+        desc.setInteger("particleLifeTimeMs", 1000);
+        desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+        desc.setInteger("particlesToEmit", 200);
+        desc.setBool("looped", true);
+        desc.setInteger("randomSeed", 1);
+        desc.setInteger("startShapeType", std::int64_t(startType));
+        desc.setVector3f("startShapeArgs", shapeArgs(startType, startSize));
+        desc.setInteger("endShapeType", std::int64_t(endType));
+        desc.setVector3f("endShapeArgs", shapeArgs(endType, endSize));
+        desc.setVector3f("endShapeOffset", offset);
+        desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
+        desc.setInteger("particleOrientation", 1);
+        desc.setString("emissionGraphData", "0 1 0");
+        desc.setString("widthGraphData", "0 0.3 0");
+        desc.setString("heightGraphData", "0 0.3 0");
+        desc.setString("speedGraphData", "0 10 0");
+        desc.setString("alphaGraphData", "0 1 0");
+
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        baker->setParameters(desc);
+        baker->refresh();
+        return baker;
+    }
+
+    // Particles pass 9.8 units of ~11..12 units long paths: fanning reaches ~4.4 in X/Z near y = 9, converging starts at 5 and rises ~8.8
+    // Diagonal emitter starts from the disk tilted around Z (z = +-6, x = -y = +-4.2) and goes to the box around (7, 7)
+    //
+    bool checkConvergingBounds(const test::API &api, const core::EmitterBaker &fanning, const core::EmitterBaker &converging, const core::EmitterBaker &diagonal) {
+        EXPECT_TRUE(fanning.getMaxXYZ().x > 4.0f);
+        EXPECT_TRUE(fanning.getMaxXYZ().x < 5.0f);
+        EXPECT_TRUE(fanning.getMinXYZ().z < -4.0f);
+        EXPECT_TRUE(fanning.getMinXYZ().z > -5.0f);
+        EXPECT_EQ_F(fanning.getMinXYZ().y, 0.0f);
+        EXPECT_TRUE(fanning.getMaxXYZ().y > 8.5f);
+        EXPECT_EQ_F(converging.getMaxXYZ().x, 5.0f);
+        EXPECT_EQ_F(converging.getMinXYZ().z, -5.0f);
+        EXPECT_EQ_F(converging.getMinXYZ().y, 0.0f);
+        EXPECT_TRUE(converging.getMaxXYZ().y > 8.5f);
+        EXPECT_TRUE(converging.getMaxXYZ().y < 10.0f);
+        EXPECT_TRUE(diagonal.getMaxXYZ().x > 7.0f);
+        EXPECT_TRUE(diagonal.getMaxXYZ().y > 7.0f);
+        EXPECT_TRUE(diagonal.getMinXYZ().x > -4.5f);
+        EXPECT_TRUE(diagonal.getMinXYZ().y > -4.5f);
+        EXPECT_TRUE(diagonal.getMaxXYZ().z > 5.5f);
+        EXPECT_TRUE(diagonal.getMinXYZ().z < -5.5f);
+        return true;
+    }
+}
+
+namespace test {
+    class emitter_baker_converging_to_point_from_square_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<emitter_baker_converging_to_point_from_square_test>();
+        }
+        void init(const API &api) override {
+            // Start and end shapes have different types, particles are placed linearly in birth order
+            // Left: from a point to 10x10 square outline 10 units above: square spiral pyramid
+            // Middle: from 10x10 square outline to a point 10 units above: inverted pyramid with apex at the top
+            // Right: from disk outline (radius 6) tilted perpendicular to the diagonal offset (7, 7, 0) to axis-aligned 6x6 square outline
+            //
+            using ShapeType = core::EmitterBaker::ShapeType;
+            const core::EmitterBakerPtr fanning = makeShapeToShapeBaker(ShapeType::DISK, 0.0f, ShapeType::BOX, 10.0f, {0.0f, 10.0f, 0.0f});
+            const core::EmitterBakerPtr converging = makeShapeToShapeBaker(ShapeType::BOX, 10.0f, ShapeType::DISK, 0.0f, {0.0f, 10.0f, 0.0f});
+            const core::EmitterBakerPtr diagonal = makeShapeToShapeBaker(ShapeType::DISK, 12.0f, ShapeType::BOX, 6.0f, {7.0f, 7.0f, 0.0f});
+            const core::EmitterBakerPtr bakers[] = {fanning, converging, diagonal};
+            const float positions[] = {-14.0f, 0.0f, 12.0f};
+            const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
+            _boundsValid = checkConvergingBounds(api, *fanning, *converging, *diagonal);
+
+            api.scene->setCameraLookAt({0.0f, 22.0f, 38.0f}, {0.0f, 4.0f, 0.0f});
+
+            for (std::size_t i = 0; i < 3; i++) {
+                _particles[i] = api.scene->addParticles(texture, bakers[i]->getMap(api.rendering), bakers[i]->getDescription());
+                _particles[i]->setPosition({positions[i], 0.0f, 0.0f});
+                _particles[i]->setTimings(1.5f, 0.0f, {});
+            }
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return _boundsValid && outOfThresholdPixelCount <= 256;
+        }
+
+    private:
+        bool _boundsValid = false;
+        core::SceneInterface::ParticlesPtr _particles[3];
+    };
+}
+
 // Screenshot tests are named by visual effect: emitter_baker_<motion>_from_<start shape>_test
 //
 namespace test {
@@ -1323,5 +1425,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_long_lived_from_point_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_oriented_from_point_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_burst_from_disk_test);
+        REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_converging_to_point_from_square_test);
     }
 }
