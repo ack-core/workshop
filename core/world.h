@@ -32,7 +32,13 @@ namespace core {
             HAPTIC    = 41,
             _count
         };
-        
+
+        struct StatInfo {
+            std::size_t namedObjectsCount = 0;
+            std::size_t unnamedObjectsCount = 0;
+            std::size_t loadedObjectsCount = 0;
+        };
+
     public:
         static std::shared_ptr<WorldInterface> instance(
             const foundation::PlatformInterfacePtr &platform,
@@ -95,7 +101,11 @@ namespace core {
         virtual auto createObject(const char *prefabPath, std::uint64_t typeMask = 0xffffffffffffffff, const char *name = nullptr) -> ObjectPtr = 0;
         virtual void removeObject(const char *name) = 0;
         virtual void update(float dtSec) = 0;
-        
+
+        // Returns counters usable in statistics and testing. Counters are refreshed by update
+        //
+        virtual auto getStatistics() const -> const StatInfo & = 0;
+
     public:
         virtual ~WorldInterface() = default;
     };

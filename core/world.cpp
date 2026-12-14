@@ -25,6 +25,7 @@ namespace core {
         auto createObject(const char *prefabPath, std::uint64_t typeMask, const char *name) -> ObjectPtr override;
         void removeObject(const char *name) override;
         void update(float dtSec) override;
+        auto getStatistics() const -> const StatInfo & override { return _statistics; }
 
         foundation::PlatformInterface &getPlatform() const { return *_platform; }
         resource::ResourceProvider &getResources() const { return *_resourceProvider; }
@@ -41,6 +42,7 @@ namespace core {
         
         std::unordered_map<std::string, std::shared_ptr<ObjectImpl>> _namedObjects;
         std::unordered_map<std::uint64_t, std::shared_ptr<ObjectImpl>> _unnamedObjects;
+        StatInfo _statistics;
     };
 }
 
@@ -648,12 +650,16 @@ namespace core {
         _namedObjects.erase(name);
     }
     void WorldImpl::update(float dtSec) {
+        _statistics = StatInfo {_namedObjects.size()};
         for (auto &item : _namedObjects) {
             item.second->update(dtSec);
+            _statistics.loadedObjectsCount += item.second->isLoaded();
         }
         for (auto index = _unnamedObjects.begin(); index != _unnamedObjects.end(); ) {
             if (index->second.use_count() > 1) {
                 index->second->update(dtSec);
+                _statistics.unnamedObjectsCount++;
+                _statistics.loadedObjectsCount += index->second->isLoaded();
                 ++index;
             }
             else {
