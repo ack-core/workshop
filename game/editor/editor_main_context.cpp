@@ -48,7 +48,6 @@ namespace game {
             return false;
         });
         
-        _api.scene->setPostFXEnabled(false);
         _axis = _api.scene->addLineSet();
         // Long axis is split because SwiftShader drops lines having an end behind the camera
         for (std::uint32_t i = 0; i < 20; i++) {
