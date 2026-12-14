@@ -1726,10 +1726,10 @@ namespace test {
             api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
             _voxels = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 3));
             _meshes.push_back(addQuad(api, true, {-3.5f, -2.5f, 0.0f}, {-0.5f, -1.5f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
-            addEmitter(api, WHITE, 2.0f, false, {-0.5f, 2.0f, -2.0f});
-            addEmitter(api, WHITE, 2.0f, false, {-0.5f, -2.0f, -2.0f});
-            addEmitter(api, WHITE, 1.0f, false, {-2.5f, 2.0f, 2.0f});
-            addEmitter(api, WHITE, 1.0f, false, {-2.5f, -1.8f, 2.0f});
+            addEmitter(api, WHITE, "0 2 0", false, {-0.5f, 2.0f, -2.0f});
+            addEmitter(api, WHITE, "0 2 0", false, {-0.5f, -2.0f, -2.0f});
+            addEmitter(api, WHITE, "0 1 0", false, {-2.5f, 2.0f, 2.0f});
+            addEmitter(api, WHITE, "0 1 0", false, {-2.5f, -1.8f, 2.0f});
         }
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
             const std::uint8_t *voxelOnly = framePixel(api, frame, {-2.0f, 1.7f, 0.5f});
@@ -1749,8 +1749,7 @@ namespace test {
     protected:
         static constexpr std::uint32_t WHITE = 0xffffffff;
 
-        void addEmitter(const API &api, std::uint32_t rgba, float size, bool additive, const math::vector3f &position) {
-            const std::string sizeGraph = "0 " + std::to_string(size) + " 0";
+        void addEmitter(const API &api, std::uint32_t rgba, const char *sizeGraph, bool additive, const math::vector3f &position) {
             util::Description desc;
             desc.setInteger("particlesToEmit", 10);
             desc.setBool("looped", true);
@@ -1783,10 +1782,10 @@ namespace test {
         void init(const API &api) override {
             api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
             _meshes.push_back(addQuad(api, false, {-3.5f, 1.5f, 1.0f}, {-0.5f, 2.5f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f}));
-            addEmitter(api, WHITE, 2.0f, false, {-0.5f, 2.0f, -2.0f});
-            addEmitter(api, WHITE, 1.0f, false, {-2.5f, 2.0f, 1.5f});
-            addEmitter(api, 0xff000080, 2.0f, false, {-1.0f, -2.0f, 0.0f});
-            addEmitter(api, 0xff800000, 2.0f, true, {0.0f, -2.0f, 0.0f});
+            addEmitter(api, WHITE, "0 2 0", false, {-0.5f, 2.0f, -2.0f});
+            addEmitter(api, WHITE, "0 1 0", false, {-2.5f, 2.0f, 1.5f});
+            addEmitter(api, 0xff000080, "0 2 0", false, {-1.0f, -2.0f, 0.0f});
+            addEmitter(api, 0xffff0000, "0 2 0", true, {0.0f, -2.0f, 0.0f});
         }
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.0f, 2.0f, 1.0f}), 0, 0, 255));        // screen mesh alone
@@ -1794,8 +1793,8 @@ namespace test {
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.2f, 2.0f, -2.0f}), 255, 255, 255));    // same particle beside screen mesh
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.5f, 2.0f, 1.5f}), 255, 255, 255));    // particle in front of screen mesh
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {-1.5f, -2.0f, 0.0f}), 128, 0, 0));       // mixing particle alone
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-0.5f, -2.0f, 0.0f}), 128, 0, 128));     // additive over mixing
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.5f, -2.0f, 0.0f}), 0, 0, 128));        // additive alone
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-0.5f, -2.0f, 0.0f}), 128, 0, 255));     // additive over mixing
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.5f, -2.0f, 0.0f}), 0, 0, 255));        // additive alone
             return true;
         }
     };
@@ -1819,7 +1818,7 @@ namespace test {
             _voxels = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 6));
             _meshes.push_back(addQuad(api, true, {0.5f, 0.5f, 0.0f}, {3.5f, 2.5f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
             _meshes.push_back(addQuad(api, false, {-3.5f, -2.5f, 1.0f}, {-0.5f, -0.5f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f}));
-            addEmitter(api, WHITE, 3.0f, false, {2.0f, -1.5f, 0.0f});
+            addEmitter(api, WHITE, "0 3 0", false, {2.0f, -1.5f, 0.0f});
 
             _arrows = api.scene->addArrows();
             _arrows->setArrow(0, {-4.0f, 2.0f, -3.0f}, {-1.5f, 2.0f, -3.0f}, {1.0f, 0.0f, 0.0f, 1.0f});
