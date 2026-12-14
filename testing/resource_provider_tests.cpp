@@ -1114,11 +1114,11 @@ namespace test {
         }
         void _start(const API &api) {
             api.platform->setSuppressOutput(true, true);
-            _api = api;
+            _platform = api.platform;
             _provider = resource::ResourceProvider::instance(api.platform, api.rendering);
             _steps.emplace_back([this] {
                 for (const auto &file : _files) {
-                    _api.platform->saveFile(file.first.data(), nullptr, 0, [](bool) {});
+                    _platform->saveFile(file.first.data(), nullptr, 0, [](bool) {});
                 }
             });
             _save(0);
@@ -1127,7 +1127,7 @@ namespace test {
             if (index == _files.size()) {
                 return _next();
             }
-            _api.platform->saveFile(_files[index].first.data(), _files[index].second.data(), _files[index].second.size(), [this, index](bool) {
+            _platform->saveFile(_files[index].first.data(), _files[index].second.data(), _files[index].second.size(), [this, index](bool) {
                 _save(index + 1);
             });
         }
@@ -1141,7 +1141,7 @@ namespace test {
             return _provider->getStatistics();
         }
 
-        API _api;
+        foundation::PlatformInterfacePtr _platform;
         resource::ResourceProviderPtr _provider;
         std::vector<std::pair<std::string, Bytes>> _files;
         std::vector<std::function<void()>> _steps;
