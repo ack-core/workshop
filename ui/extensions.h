@@ -44,7 +44,7 @@ namespace ui {
                         if (auto bg = weakBg.lock()) {
                             if (auto pivot = weakPivot.lock()) {
                                 if (action == Action::RELEASE) {
-                                    pivot->setScreenPosition(0.5f * bg->getSize());
+                                    pivot->setScreenPosition(bg->getPosition() + 0.5f * bg->getSize());
                                     if (onChange) {
                                         onChange(math::vector2f(0, 0));
                                     }
@@ -57,7 +57,7 @@ namespace ui {
                                         dir = dir.normalized(maxOffset);
                                     }
                                     
-                                    pivot->setScreenPosition(0.5f * bg->getSize() + dir);
+                                    pivot->setScreenPosition(center + dir);
                                     if (onChange) {
                                         onChange(math::vector2f(dir.x, -dir.y) / maxOffset);
                                     }
@@ -293,12 +293,16 @@ namespace ui {
             static auto make(StageInterface &stage, const std::shared_ptr<StageInterface::Element> &parent, ImgSectorParams &&params) -> std::shared_ptr<ImgSector> {
                 const resource::ResourceProviderPtr res = stage.getResourceProvider();
                 const char *shaderSrc = R"(
+                    const {
+                        m2x2 : float4
+                        positionAndArgs : float4
+                    }
                     inout {
                         texcoord : float2
                     }
                     vssrc {
                         float2 screenTransform = float2(2.0, -2.0) / frame_rtBounds.xy;
-                        float2 vertexCoord = vertex_position_tx.x * const_axes.xy + vertex_position_tx.y * const_axes.zw + const_offset.xy;
+                        float2 vertexCoord = vertex_position_tx.x * const_m2x2.xy + vertex_position_tx.y * const_m2x2.zw + const_positionAndArgs.xy;
                         output_texcoord = vertex_position_tx.zw;
                         output_position = float4(vertexCoord * screenTransform + float2(-1.0, 1.0), 0.1, 1); //
                     }

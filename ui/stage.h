@@ -114,18 +114,7 @@ namespace ui {
             virtual void setScreenPosition(const math::vector2f &position) = 0;
             virtual void setWorldPosition(const math::vector3f &position) = 0;
         };
-        struct Crop : private virtual Element {
-            using Element::getPosition;
-            using Element::getSize;
-            using Element::setAnchor;
-            using Element::setAnchorOffset;
-            using Element::getRotation;
-            using Element::setScale;
-            using Element::getScale;
-            using Element::getChildByName;
-            using Element::clear;
-            using Element::get;
-
+        struct Crop : public virtual Element {
             virtual ~Crop() = default;
             virtual void setSize(const math::vector2f &size) = 0;
         };
@@ -229,7 +218,7 @@ namespace ui {
         virtual auto addPivot(const std::shared_ptr<Element> &parent, ui::StageInterface::PivotParams &&params) -> std::shared_ptr<Pivot> = 0;
 
         // Invisible element of @size. Children are drawn and touched only inside its rectangle
-        // Crop can't be rotated. Use crop->get() to pass it as a parent
+        // Crop rectangle is axis-aligned, so own rotation is ignored
         //
         virtual auto addCrop(const std::shared_ptr<Element> &parent, ui::StageInterface::CropParams &&params) -> std::shared_ptr<Crop> = 0;
 
@@ -238,7 +227,8 @@ namespace ui {
         //
         virtual auto addImage(const std::shared_ptr<Element> &parent, ui::StageInterface::ImageParams &&params) -> std::shared_ptr<Image> = 0;
 
-        // Image drawn with custom shader and geometry
+        // Image drawn with custom shader and geometry in element space
+        // Shader must have constants { m2x2 : float4, positionAndArgs : float4 } with element-to-pixels transform at the beginning
         // @return        - element or nullptr if shader or texture is invalid
         //
         virtual auto addImgCustom(const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) -> std::shared_ptr<ImgCustom> = 0;

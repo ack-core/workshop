@@ -6,16 +6,12 @@
 #include <memory>
 
 namespace ui {
-    struct ElementTransform {
-        math::vector4f axes;   //[m11, m12, m21, m22] in pixels
-        math::vector4f offset; //[m31, m32, 0, 0] in pixels
-    };
     struct DrawingInstance {
         math::vector4f positionAndSize;
         math::vector4f uvCoords;
         math::color color;
-        math::vector4f args; //[is R component only, 0, 0, 0]
-        ElementTransform transform;
+        math::vector4f m2x2; //[m11, m12, m21, m22] in pixels
+        math::vector4f positionAndArgs; //[m31, m32, is R component only, 0] in pixels
     };
 
     math::vector2f sizeOrDefault(const math::vector4f &offsetAndSize, const math::vector2f &defaultSize) {
@@ -94,7 +90,7 @@ namespace ui {
             }
         }
         const math::vector2f &getPosition() const override {
-            return _localPosition;
+            return _globalPosition;
         }
         const math::vector2f &getSize() const override {
             return _size;
@@ -123,16 +119,16 @@ namespace ui {
             math::vector2f rb = math::vector2f(platform->getScreenWidth(), platform->getScreenHeight()) / platform->getScreenScale();
             
             if (auto target = _anchorTarget.lock()) {
-                lt = target->_localPosition;
-                rb = target->_localPosition + target->_size;
+                lt = target->_globalPosition;
+                rb = target->_globalPosition + target->_size;
 
                 if (target->_positionChanged) {
                     _positionChanged = true;
                 }
             }
             else if (auto parent = _parent.lock()) {
-                lt = math::vector2f(0.0f, 0.0f);
-                rb = parent->_size;
+                lt = parent->_globalPosition;
+                rb = parent->_globalPosition + parent->_size;
 
                 if (parent->_positionChanged) {
                     _positionChanged = true;
@@ -143,35 +139,35 @@ namespace ui {
             const int v = int(_anchor) / 5;
 
             if (h == 0) {
-                _localPosition.x = lt.x - _anchorOffsets.x - _size.x;
+                _globalPosition.x = lt.x - _anchorOffsets.x - _size.x;
             }
             else if (h == 1) {
-                _localPosition.x = lt.x + _anchorOffsets.x;
+                _globalPosition.x = lt.x + _anchorOffsets.x;
             }
             else if (h == 2) {
-                _localPosition.x = lt.x + std::floor(0.5f * (rb.x - lt.x - _size.x)) + _anchorOffsets.x;
+                _globalPosition.x = lt.x + std::floor(0.5f * (rb.x - lt.x - _size.x)) + _anchorOffsets.x;
             }
             else if (h == 3) {
-                _localPosition.x = rb.x - _size.x - _anchorOffsets.x;
+                _globalPosition.x = rb.x - _size.x - _anchorOffsets.x;
             }
             else {
-                _localPosition.x = rb.x + _anchorOffsets.x;
+                _globalPosition.x = rb.x + _anchorOffsets.x;
             }
 
             if (v == 0) {
-                _localPosition.y = lt.y - _anchorOffsets.y - _size.y;
+                _globalPosition.y = lt.y - _anchorOffsets.y - _size.y;
             }
             else if (v == 1) {
-                _localPosition.y = lt.y + _anchorOffsets.y;
+                _globalPosition.y = lt.y + _anchorOffsets.y;
             }
             else if (v == 2) {
-                _localPosition.y = lt.y + std::floor(0.5f * (rb.y - lt.y - _size.y)) + _anchorOffsets.y;
+                _globalPosition.y = lt.y + std::floor(0.5f * (rb.y - lt.y - _size.y)) + _anchorOffsets.y;
             }
             else if (v == 3) {
-                _localPosition.y = rb.y - _size.y - _anchorOffsets.y;
+                _globalPosition.y = rb.y - _size.y - _anchorOffsets.y;
             }
             else {
-                _localPosition.y = rb.y + _anchorOffsets.y;
+                _globalPosition.y = rb.y + _anchorOffsets.y;
             }
 
             updateTransform();
@@ -181,15 +177,17 @@ namespace ui {
             }
         }
         void updateTransform() {
-            const math::vector2f center = 0.5f * _size;
-            const math::transform2f local = math::transform2f(0.0f).translated(-1.0f * center).scaled(math::vector2f(_scale)).rotated(_rotation * MATH_PI / 180.0f).translated(center + _localPosition);
             const std::shared_ptr<ElementImpl> parent = _parent.lock();
+            const math::vector2f center = 0.5f * _size;
+            const math::vector2f position = parent ? _globalPosition - parent->_globalPosition : _globalPosition;
+            const math::transform2f local = math::transform2f(0.0f).translated(-1.0f * center).scaled(math::vector2f(_scale)).rotated(_rotation * MATH_PI / 180.0f).translated(center + position);
             _globalTransform = parent ? local * parent->_globalTransform : local;
             _inverseTransform = _globalTransform.inverted();
         }
-        ElementTransform getTransform() const {
+        void setTransform(DrawingInstance &instance, float isROnly) const {
             const math::transform2f t = _globalTransform.scaled(math::vector2f(_facility.getPlatform()->getScreenScale()));
-            return ElementTransform{math::vector4f(t.m11, t.m12, t.m21, t.m22), math::vector4f(t.m31, t.m32, 0.0f, 0.0f)};
+            instance.m2x2 = math::vector4f(t.m11, t.m12, t.m21, t.m22);
+            instance.positionAndArgs = math::vector4f(t.m31, t.m32, isROnly, 0.0f);
         }
         math::vector2f toLocal(float x, float y) const {
             return math::vector2f(x, y).transformed(_inverseTransform, true);
@@ -242,7 +240,7 @@ namespace ui {
         std::string _name;
 
         math::vector2f _size = math::vector2f(0, 0);
-        math::vector2f _localPosition = math::vector2f(0, 0);
+        math::vector2f _globalPosition = math::vector2f(0, 0);
         math::vector2f _anchorOffsets = math::vector2f(0, 0);
         math::transform2f _globalTransform = math::transform2f(0.0f);
         math::transform2f _inverseTransform = math::transform2f(0.0f);
@@ -396,7 +394,7 @@ namespace ui {
             }
             else {
                 if (_state == CoordinateState::SCREEN) {
-                    _localPosition = _screenPosition;
+                    _globalPosition = _screenPosition;
                 }
                 else if (_state == CoordinateState::WORLD) {
                     math::vector4f tpos = math::vector4f(_worldPosition, 1.0f);
@@ -408,8 +406,8 @@ namespace ui {
                     
                     if (tpos.z > 0.0f) {
                         const foundation::PlatformInterfacePtr &platform = _facility.getPlatform();
-                        _localPosition.x = (tpos.x + 1.0f) * 0.5f * platform->getScreenWidth() / platform->getScreenScale();
-                        _localPosition.y = (1.0f - tpos.y) * 0.5f * platform->getScreenHeight() / platform->getScreenScale();
+                        _globalPosition.x = (tpos.x + 1.0f) * 0.5f * platform->getScreenWidth() / platform->getScreenScale();
+                        _globalPosition.y = (1.0f - tpos.y) * 0.5f * platform->getScreenHeight() / platform->getScreenScale();
                     }
                 }
 
@@ -459,12 +457,10 @@ namespace ui {
         }
 
     public:
-        using ElementImpl::setAnchor;
-        using ElementImpl::setAnchorOffset;
-
         void setSize(const math::vector2f &size) override {
             _size = size;
         }
+        void setRotation(float angleDegrees) override {}
         bool onInteraction(ui::Action action, std::size_t id, float x, float y) override {
             const math::vector2f local = toLocal(x, y);
             const bool isInside = local.x >= 0.0f && local.y >= 0.0f && local.x < _size.x && local.y < _size.y;
@@ -525,8 +521,7 @@ namespace ui {
                 instance.positionAndSize = math::vector4f(0.0f, 0.0f, _size);
                 instance.uvCoords = math::vector4f(_texture->getUVStart(), _texture->getUVStart() + _texture->getUVSize() * _size / math::vector2f(float(_texture->getWidth()), float(_texture->getHeight())));
                 instance.color = math::vector4f(1.0f, 1.0f, 1.0f, 1.0f);
-                instance.args = math::vector4f(0.0f, 0.0f, 0.0f, 0.0f);
-                instance.transform = getTransform();
+                setTransform(instance, 0.0f);
 
                 rendering->applyTextures({{_texture, foundation::SamplerType::LINEAR}});
                 rendering->draw(&instance, 1);
@@ -594,9 +589,10 @@ namespace ui {
             
             _drawHandler(*this);
             if (_shader && _texture && _vertexData) {
-                const ElementTransform transform = getTransform();
+                DrawingInstance instance;
+                setTransform(instance, 0.0f);
                 rendering->applyShader(_shader, _topology, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED);
-                rendering->applyShaderConstants(&transform);
+                rendering->applyShaderConstants(&instance.m2x2);
                 rendering->applyTextures({{_texture, foundation::SamplerType::LINEAR}});
                 rendering->draw(_vertexData.get(), _vertexCount, _indexData.data(), std::uint32_t(_indexData.size()));
                 _facility.statistics.drawCallsCount++;
@@ -708,13 +704,11 @@ namespace ui {
                 }
                 const math::vector4f uvStart = math::vector4f(_texture->getUVStart(), _texture->getUVStart());
                 const math::vector4f uvSize = math::vector4f(_texture->getUVSize(), _texture->getUVSize());
-                const ElementTransform transform = getTransform();
 
                 for (int i = 0; i < index; i++) {
                     instances[i].uvCoords = uvStart + instances[i].uvCoords * uvSize;
                     instances[i].color = math::color(1.0f, 1.0f, 1.0f, 1.0f);
-                    instances[i].args = math::vector4f(0.0f, 0.0f, 0.0f, 0.0f);
-                    instances[i].transform = transform;
+                    setTransform(instances[i], 0.0f);
                 }
                 
                 rendering->applyTextures({{_texture, foundation::SamplerType::LINEAR}});
@@ -766,8 +760,7 @@ namespace ui {
                         _instances[instanceCount].positionAndSize = math::vector4f(offsetX + ch.lsb, ch.voffset + offset.y, ch.pxSize.x, ch.pxSize.y);
                         _instances[instanceCount].uvCoords = math::vector4f(ch.txLT, ch.txRB);
                         _instances[instanceCount].color = color;
-                        _instances[instanceCount].args = math::vector4f(1.0f, 0.0f, 0.0f, 0.0f);
-                        _instances[instanceCount].transform = getTransform();
+                        setTransform(_instances[instanceCount], 1.0f);
                         instanceCount++;
                     }
                     
@@ -917,8 +910,7 @@ namespace ui {
                             _instances[instanceCount].positionAndSize = math::vector4f(offsetX + ch.lsb, ch.voffset + offsetY, ch.pxSize.x, ch.pxSize.y);
                             _instances[instanceCount].uvCoords = math::vector4f(ch.txLT, ch.txRB);
                             _instances[instanceCount].color = color;
-                            _instances[instanceCount].args = math::vector4f(1.0f, 0.0f, 0.0f, 0.0f);
-                            _instances[instanceCount].transform = getTransform();
+                            setTransform(_instances[instanceCount], 1.0f);
                             instanceCount++;
                         }
                         offsetX += ch.advance;
@@ -1041,7 +1033,7 @@ namespace {
     const char *g_uiShaderSrc = R"(
         inout {
             color : float4
-            args : float4
+            args : float2
             texcoord : float2
         }
         vssrc {
@@ -1049,20 +1041,14 @@ namespace {
             float2 vertexCoord = float2(repeat_ID & 0x1, repeat_ID >> 0x1);
             output_texcoord = _lerp(vertex_uv.xy, vertex_uv.zw, vertexCoord);
             vertexCoord = vertexCoord * vertex_position_size.zw + vertex_position_size.xy;
-            vertexCoord = vertexCoord.x * vertex_axes.xy + vertexCoord.y * vertex_axes.zw + vertex_offset.xy;
+            vertexCoord = vertexCoord.x * vertex_m2x2.xy + vertexCoord.y * vertex_m2x2.zw + vertex_position_args.xy;
             output_position = float4(vertexCoord.xy * screenTransform + float2(-1.0, 1.0), 0.1, 1); //
             output_color = vertex_color;
-            output_args = vertex_args;
+            output_args = vertex_position_args.zw;
         }
         fssrc {
             float4 texcolor = _tex2d(0, input_texcoord);
             output_color[0] = input_color * _lerp(texcolor, float4(1.0, 1.0, 1.0, texcolor.r), input_args.x);
-        }
-    )";
-    const std::string g_imgCustomConstSrc = R"(
-        const {
-            axes : float4
-            offset : float4
         }
     )";
 }
@@ -1116,7 +1102,7 @@ namespace ui {
             return stage.addCrop(parent, CropParams {
                 .anchor = getEnum(desc, "anchor", ANCHOR_NAMES, Anchor::TOP_LEFT),
                 .offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f)),
-            })->get();
+            });
         };
         uiElementMakers["image"] = [](StageInterface &stage, const ElementPtr &parent, const util::Description &desc) -> ElementPtr {
             return stage.addImage(parent, ImageParams {
@@ -1221,7 +1207,12 @@ namespace ui {
     std::shared_ptr<StageInterface::ImgCustom> StageInterfaceImpl::addImgCustom(const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) {
         std::shared_ptr<ImgCustomImpl> result;
         
-        if (const foundation::RenderShaderPtr &shader = _rendering->createShader((g_imgCustomConstSrc + params.shaderSource).data(), params.layout)) {
+        const foundation::RenderShaderPtr shader = _rendering->createShader(params.shaderSource, params.layout);
+
+        if (shader && shader->getConstBufferLength() < 2 * sizeof(math::vector4f)) {
+            _platform->logError("[StageInterfaceImpl::addImgCustom] Shader must have m2x2 and positionAndArgs constants\n");
+        }
+        else if (shader) {
             if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
                 result = std::make_shared<ImgCustomImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(float(info->width), float(info->height))), shader);
                 result->setAnchor(nullptr, params.anchor);
