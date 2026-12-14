@@ -36,7 +36,8 @@ namespace layouts {
                 {"uv", foundation::InputAttributeFormat::FLOAT4},
                 {"color", foundation::InputAttributeFormat::FLOAT4},
                 {"args", foundation::InputAttributeFormat::FLOAT4},
-                {"transform", foundation::InputAttributeFormat::FLOAT4},
+                {"axes", foundation::InputAttributeFormat::FLOAT4},
+                {"offset", foundation::InputAttributeFormat::FLOAT4},
             }
         };
     }

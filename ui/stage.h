@@ -1,6 +1,5 @@
 
-// TODO: sub-tree full transform
-// + scale inheritance
+// TODO:
 // + ImageSector
 
 #pragma once
@@ -115,7 +114,18 @@ namespace ui {
             virtual void setScreenPosition(const math::vector2f &position) = 0;
             virtual void setWorldPosition(const math::vector3f &position) = 0;
         };
-        struct Crop : public virtual Element {
+        struct Crop : private virtual Element {
+            using Element::getPosition;
+            using Element::getSize;
+            using Element::setAnchor;
+            using Element::setAnchorOffset;
+            using Element::getRotation;
+            using Element::setScale;
+            using Element::getScale;
+            using Element::getChildByName;
+            using Element::clear;
+            using Element::get;
+
             virtual ~Crop() = default;
             virtual void setSize(const math::vector2f &size) = 0;
         };
@@ -219,6 +229,7 @@ namespace ui {
         virtual auto addPivot(const std::shared_ptr<Element> &parent, ui::StageInterface::PivotParams &&params) -> std::shared_ptr<Pivot> = 0;
 
         // Invisible element of @size. Children are drawn and touched only inside its rectangle
+        // Crop can't be rotated. Use crop->get() to pass it as a parent
         //
         virtual auto addCrop(const std::shared_ptr<Element> &parent, ui::StageInterface::CropParams &&params) -> std::shared_ptr<Crop> = 0;
 
