@@ -216,7 +216,7 @@ https.createServer({
     });
 }).listen(9002, async () => {
     const ci = process.env.CI != null;
-    const browser = await chromium.launch({ headless: ci, args: ['--disable-gpu-compositing', ...(ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] });
+    const browser = await chromium.launch({ headless: ci, args: ['--disable-gpu-compositing', ...(ci ? ['--use-angle=d3d11-warp'] : [])] });
     const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1024, height: 1024 } });
     page.setDefaultTimeout(120000);
 
