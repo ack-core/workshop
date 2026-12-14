@@ -293,13 +293,18 @@ namespace ui {
             static auto make(StageInterface &stage, const std::shared_ptr<StageInterface::Element> &parent, ImgSectorParams &&params) -> std::shared_ptr<ImgSector> {
                 const resource::ResourceProviderPtr res = stage.getResourceProvider();
                 const char *shaderSrc = R"(
+                    const {
+                        m2x2 : float4
+                        positionAndArgs : float4
+                    }
                     inout {
                         texcoord : float2
                     }
                     vssrc {
                         float2 screenTransform = float2(2.0, -2.0) / frame_rtBounds.xy;
+                        float2 vertexCoord = vertex_position_tx.x * const_m2x2.xy + vertex_position_tx.y * const_m2x2.zw + const_positionAndArgs.xy;
                         output_texcoord = vertex_position_tx.zw;
-                        output_position = float4(vertex_position_tx.xy * screenTransform + float2(-1.0, 1.0), 0.1, 1); //
+                        output_position = float4(vertexCoord * screenTransform + float2(-1.0, 1.0), 0.1, 1); //
                     }
                     fssrc {
                         float4 texcolor = _tex2d(0, input_texcoord);
@@ -321,22 +326,19 @@ namespace ui {
                     });
                     std::shared_ptr<ImgSector> result = std::make_shared<ImgSector>(img);
                     stage.registerWrapper(result);
-                    img->setDrawHandler([weak = std::weak_ptr<ImgSector>(result), platform = stage.getPlatform()](StageInterface::ImgCustom &img) {
+                    img->setDrawHandler([weak = std::weak_ptr<ImgSector>(result)](StageInterface::ImgCustom &img) {
                         if (auto owner = weak.lock()) {
                             if (owner->_dirty) {
                                 struct Vtx {
                                     float x, y, tx, ty;
                                 };
-                                const float screenScale = platform->getScreenScale();
-                                const float posx = img.getPosition().x * screenScale;
-                                const float posy = img.getPosition().y * screenScale;
-                                const float width = img.getSize().x * screenScale;
-                                const float height = img.getSize().y * screenScale;
+                                const float width = img.getSize().x;
+                                const float height = img.getSize().y;
                                 const Vtx corners[] = {
-                                    Vtx{ posx + width, posy + 0.0f, 1, 0 },
-                                    Vtx{ posx + width, posy + height, 1, 1 },
-                                    Vtx{ posx + 0.0f, posy + height, 0, 1 },
-                                    Vtx{ posx + 0.0f, posy + 0.0f, 0, 0 },
+                                    Vtx{ width, 0.0f, 1, 0 },
+                                    Vtx{ width, height, 1, 1 },
+                                    Vtx{ 0.0f, height, 0, 1 },
+                                    Vtx{ 0.0f, 0.0f, 0, 0 },
                                 };
                                 auto boundaryVertex = [&](float angleDeg) {
                                     const float rad = angleDeg * (3.14159265358979323846f / 180.0f);
@@ -347,7 +349,7 @@ namespace ui {
                                     const float halfH = height * 0.5f;
                                     const float rx = halfW + dx * scale * halfW;
                                     const float ry = halfH + dy * scale * halfH;
-                                    return Vtx{ posx + rx, posy + ry, rx / width, ry / height };
+                                    return Vtx{ rx, ry, rx / width, ry / height };
                                 };
                                 
                                 float sectorStartDeg = owner->_sectorStartDeg;
@@ -361,7 +363,7 @@ namespace ui {
                                 std::uint32_t indeces[3 * 7] = {};
                                 std::uint32_t vcnt = 0, icnt = 0;
                                 
-                                vertices[0] = Vtx{ posx + width * 0.5f, posy + height * 0.5f, 0.5f, 0.5f };
+                                vertices[0] = Vtx{ width * 0.5f, height * 0.5f, 0.5f, 0.5f };
                                 vertices[1] = boundaryVertex(sectorStartDeg);
                                 vcnt = 2;
                                 for (int k = static_cast<int>(std::floor((sectorStartDeg - 45.0f) / 90.0f)) + 1; 45.0f + 90.0f * static_cast<float>(k) < sectorEndDeg; k++) {

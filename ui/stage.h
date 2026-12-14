@@ -1,6 +1,5 @@
 
-// TODO: sub-tree full transform
-// + scale inheritance
+// TODO:
 // + ImageSector
 
 #pragma once
@@ -219,6 +218,7 @@ namespace ui {
         virtual auto addPivot(const std::shared_ptr<Element> &parent, ui::StageInterface::PivotParams &&params) -> std::shared_ptr<Pivot> = 0;
 
         // Invisible element of @size. Children are drawn and touched only inside its rectangle
+        // Crop rectangle is axis-aligned, so own rotation is ignored
         //
         virtual auto addCrop(const std::shared_ptr<Element> &parent, ui::StageInterface::CropParams &&params) -> std::shared_ptr<Crop> = 0;
 
@@ -227,7 +227,8 @@ namespace ui {
         //
         virtual auto addImage(const std::shared_ptr<Element> &parent, ui::StageInterface::ImageParams &&params) -> std::shared_ptr<Image> = 0;
 
-        // Image drawn with custom shader and geometry
+        // Image drawn with custom shader and geometry in element space
+        // Shader must have constants { m2x2 : float4, positionAndArgs : float4 } with element-to-pixels transform at the beginning
         // @return        - element or nullptr if shader or texture is invalid
         //
         virtual auto addImgCustom(const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) -> std::shared_ptr<ImgCustom> = 0;

@@ -10,8 +10,8 @@ namespace ui {
         math::vector4f positionAndSize;
         math::vector4f uvCoords;
         math::color color;
-        math::vector4f args; //[is R component only, 0, 0, 0]
-        math::vector4f transform; //[angle, tx, ty, scale]
+        math::vector4f m2x2; //[m11, m12, m21, m22] in pixels
+        math::vector4f positionAndArgs; //[m31, m32, is R component only, 0] in pixels
     };
 
     math::vector2f sizeOrDefault(const math::vector4f &offsetAndSize, const math::vector2f &defaultSize) {
@@ -129,12 +129,12 @@ namespace ui {
             else if (auto parent = _parent.lock()) {
                 lt = parent->_globalPosition;
                 rb = parent->_globalPosition + parent->_size;
-                
+
                 if (parent->_positionChanged) {
                     _positionChanged = true;
                 }
             }
-            
+
             const int h = int(_anchor) % 5;
             const int v = int(_anchor) / 5;
 
@@ -177,24 +177,20 @@ namespace ui {
             }
         }
         void updateTransform() {
-            const float angle = _rotation * MATH_PI / 180.0f;
-            const math::vector2f center = _globalPosition + 0.5f * _size;
-            _globalAngle = angle;
-            _globalOffset = center - center.rotated(angle);
-
-            if (auto parent = _parent.lock()) {
-                _globalAngle += parent->_globalAngle;
-                _globalOffset = _globalOffset.rotated(parent->_globalAngle) + parent->_globalOffset;
-            }
-
-            _scaledOffset = _globalOffset + (center * (1.0f - _scale)).rotated(_globalAngle);
+            const std::shared_ptr<ElementImpl> parent = _parent.lock();
+            const math::vector2f center = 0.5f * _size;
+            const math::vector2f position = parent ? _globalPosition - parent->_globalPosition : _globalPosition;
+            const math::transform2f local = math::transform2f(0.0f).translated(-1.0f * center).scaled(math::vector2f(_scale)).rotated(_rotation * MATH_PI / 180.0f).translated(center + position);
+            _globalTransform = parent ? local * parent->_globalTransform : local;
+            _inverseTransform = _globalTransform.inverted();
         }
-        math::vector4f getTransform() const {
-            const float scale = _facility.getPlatform()->getScreenScale();
-            return math::vector4f(_globalAngle, _scaledOffset.x * scale, _scaledOffset.y * scale, _scale);
+        void setTransform(DrawingInstance &instance, float isROnly) const {
+            const math::transform2f t = _globalTransform.scaled(math::vector2f(_facility.getPlatform()->getScreenScale()));
+            instance.m2x2 = math::vector4f(t.m11, t.m12, t.m21, t.m22);
+            instance.positionAndArgs = math::vector4f(t.m31, t.m32, isROnly, 0.0f);
         }
         math::vector2f toLocal(float x, float y) const {
-            return (math::vector2f(x, y) - _scaledOffset).rotated(-_globalAngle) / _scale;
+            return math::vector2f(x, y).transformed(_inverseTransform, true);
         }
         virtual bool onInteraction(ui::Action action, std::size_t id, float x, float y) {
             for (auto &item : _attachedElements) {
@@ -246,9 +242,8 @@ namespace ui {
         math::vector2f _size = math::vector2f(0, 0);
         math::vector2f _globalPosition = math::vector2f(0, 0);
         math::vector2f _anchorOffsets = math::vector2f(0, 0);
-        math::vector2f _globalOffset = math::vector2f(0, 0);
-        math::vector2f _scaledOffset = math::vector2f(0, 0);
-        float _globalAngle = 0.0f;
+        math::transform2f _globalTransform = math::transform2f(0.0f);
+        math::transform2f _inverseTransform = math::transform2f(0.0f);
         float _rotation = 0.0f;
         float _scale = 1.0f;
 
@@ -299,8 +294,8 @@ namespace ui {
             
             const math::vector2f local = toLocal(x, y);
             bool isInArea = false;
-            const math::vector2f lt = math::vector2f(_globalPosition.x + _activeAreaOffset, _globalPosition.y + _activeAreaOffset);
-            const math::vector2f rb = math::vector2f(_globalPosition.x + _size.x - _activeAreaOffset, _globalPosition.y + _size.y - _activeAreaOffset);
+            const math::vector2f lt = math::vector2f(_activeAreaOffset, _activeAreaOffset);
+            const math::vector2f rb = math::vector2f(_size.x - _activeAreaOffset, _size.y - _activeAreaOffset);
 
             if (local.x < lt.x) {
                 if (local.y < lt.y) {
@@ -465,15 +460,19 @@ namespace ui {
         void setSize(const math::vector2f &size) override {
             _size = size;
         }
+        void setRotation(float angleDegrees) override {}
         bool onInteraction(ui::Action action, std::size_t id, float x, float y) override {
-            const bool isInside = x >= _globalPosition.x && y >= _globalPosition.y && x < _globalPosition.x + _size.x && y < _globalPosition.y + _size.y;
+            const math::vector2f local = toLocal(x, y);
+            const bool isInside = local.x >= 0.0f && local.y >= 0.0f && local.x < _size.x && local.y < _size.y;
             return (isInside || action != ui::Action::PRESS) && ElementImpl::onInteraction(action, id, x, y);
         }
         void draw() override {
             const math::vector2f prevLT = _facility.cropLT;
             const math::vector2f prevRB = _facility.cropRB;
-            const math::vector2f lt = math::vector2f(std::max(prevLT.x, _globalPosition.x), std::max(prevLT.y, _globalPosition.y));
-            const math::vector2f rb = math::vector2f(std::min(prevRB.x, _globalPosition.x + _size.x), std::min(prevRB.y, _globalPosition.y + _size.y));
+            const math::vector2f cropLT = math::vector2f(0.0f, 0.0f).transformed(_globalTransform, true);
+            const math::vector2f cropRB = _size.transformed(_globalTransform, true);
+            const math::vector2f lt = math::vector2f(std::max(prevLT.x, cropLT.x), std::max(prevLT.y, cropLT.y));
+            const math::vector2f rb = math::vector2f(std::min(prevRB.x, cropRB.x), std::min(prevRB.y, cropRB.y));
 
             _facility.setCropRect(lt, math::vector2f(std::max(lt.x, rb.x), std::max(lt.y, rb.y)));
             ElementImpl::draw();
@@ -519,11 +518,10 @@ namespace ui {
             
             if (_texture) {
                 DrawingInstance instance;
-                instance.positionAndSize = math::vector4f(_globalPosition, _size) * _facility.getPlatform()->getScreenScale();
+                instance.positionAndSize = math::vector4f(0.0f, 0.0f, _size);
                 instance.uvCoords = math::vector4f(_texture->getUVStart(), _texture->getUVStart() + _texture->getUVSize() * _size / math::vector2f(float(_texture->getWidth()), float(_texture->getHeight())));
                 instance.color = math::vector4f(1.0f, 1.0f, 1.0f, 1.0f);
-                instance.args = math::vector4f(0.0f, 0.0f, 0.0f, 0.0f);
-                instance.transform = getTransform();
+                setTransform(instance, 0.0f);
 
                 rendering->applyTextures({{_texture, foundation::SamplerType::LINEAR}});
                 rendering->draw(&instance, 1);
@@ -591,7 +589,10 @@ namespace ui {
             
             _drawHandler(*this);
             if (_shader && _texture && _vertexData) {
+                DrawingInstance instance;
+                setTransform(instance, 0.0f);
                 rendering->applyShader(_shader, _topology, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED);
+                rendering->applyShaderConstants(&instance.m2x2);
                 rendering->applyTextures({{_texture, foundation::SamplerType::LINEAR}});
                 rendering->draw(_vertexData.get(), _vertexCount, _indexData.data(), std::uint32_t(_indexData.size()));
                 _facility.statistics.drawCallsCount++;
@@ -658,18 +659,18 @@ namespace ui {
                 math::vector2f edgeLeft = math::vector2f(_size.x - 2.0f * _sliceArgs.z, _size.y - 2.0f * _sliceArgs.z);
                 math::vector2f edgeOffset = math::vector2f(_sliceArgs.z, _sliceArgs.z);
 
-                instances[0].positionAndSize = math::vector4f(_globalPosition, math::vector2f(_sliceArgs.z, _sliceArgs.z));
+                instances[0].positionAndSize = math::vector4f(0, 0, _sliceArgs.z, _sliceArgs.z);
                 instances[0].uvCoords = math::vector4f(0, 0, txSliceSize.x, txSliceSize.y);
-                instances[1].positionAndSize = math::vector4f(_globalPosition + math::vector2f(rbSliceStart.x, 0), math::vector2f(_sliceArgs.z, _sliceArgs.z));
+                instances[1].positionAndSize = math::vector4f(rbSliceStart.x, 0, _sliceArgs.z, _sliceArgs.z);
                 instances[1].uvCoords = math::vector4f(txSliceSize.x, 0, txSliceSize.x + txSliceSize.x, txSliceSize.y);
-                instances[2].positionAndSize = math::vector4f(_globalPosition + math::vector2f(0, rbSliceStart.y), math::vector2f(_sliceArgs.z, _sliceArgs.z));
+                instances[2].positionAndSize = math::vector4f(0, rbSliceStart.y, _sliceArgs.z, _sliceArgs.z);
                 instances[2].uvCoords = math::vector4f(0, txSliceSize.y, txSliceSize.x, txSliceSize.y + txSliceSize.y);
-                instances[3].positionAndSize = math::vector4f(_globalPosition + math::vector2f(rbSliceStart.x, rbSliceStart.y), math::vector2f(_sliceArgs.z, _sliceArgs.z));
+                instances[3].positionAndSize = math::vector4f(rbSliceStart.x, rbSliceStart.y, _sliceArgs.z, _sliceArgs.z);
                 instances[3].uvCoords = math::vector4f(txSliceSize.x, txSliceSize.y, txSliceSize.x + txSliceSize.x, txSliceSize.y + txSliceSize.y);
                 int index = 4;
                 
                 if (_fill == FillType::STRETCH) {
-                    instances[index].positionAndSize = math::vector4f(_globalPosition + edgeOffset, edgeLeft);
+                    instances[index].positionAndSize = math::vector4f(edgeOffset, edgeLeft);
                     instances[index++].uvCoords = math::vector4f(2.0f * txSliceSize, 2.0f * txSliceSize + math::vector2f(_sliceArgs.x / _texture->getWidth(), _sliceArgs.y / _texture->getHeight()));
                 }
                 else if (_fill == FillType::REPEAT) {
@@ -677,7 +678,7 @@ namespace ui {
                         const float repHeight = std::min(edgeLeft.y - iy * _sliceArgs.y, _sliceArgs.y);
                         for (int ix = 0; ix < EGDE_REPEAT_MAX && ix * _sliceArgs.x < edgeLeft.x; ix++) {
                             const float repWidth = std::min(edgeLeft.x - ix * _sliceArgs.x, _sliceArgs.x);
-                            instances[index].positionAndSize = math::vector4f(_globalPosition + edgeOffset + math::vector2f(ix * _sliceArgs.x, iy * _sliceArgs.y), math::vector2f(repWidth, repHeight));
+                            instances[index].positionAndSize = math::vector4f(edgeOffset + math::vector2f(ix * _sliceArgs.x, iy * _sliceArgs.y), math::vector2f(repWidth, repHeight));
                             instances[index++].uvCoords = math::vector4f(2.0f * txSliceSize, 2.0f * txSliceSize + math::vector2f(repWidth / _texture->getWidth(), repHeight / _texture->getHeight()));
                         }
                     }
@@ -685,32 +686,29 @@ namespace ui {
                 
                 for (int i = 0; i < EGDE_REPEAT_MAX && edgeLeft.x > 0.0f; i++) {
                     const float repWidth = std::min(edgeLeft.x, _sliceArgs.x);
-                    instances[index].positionAndSize = math::vector4f(_globalPosition + math::vector2f(edgeOffset.x, 0), math::vector2f(repWidth, _sliceArgs.z));
+                    instances[index].positionAndSize = math::vector4f(edgeOffset.x, 0, repWidth, _sliceArgs.z);
                     instances[index++].uvCoords = math::vector4f(2.0f * txSliceSize.x, 0, 2.0f * txSliceSize.x + (repWidth / _texture->getWidth()), txSliceSize.y);
-                    instances[index].positionAndSize = math::vector4f(_globalPosition + math::vector2f(edgeOffset.x, rbSliceStart.y), math::vector2f(repWidth, _sliceArgs.z));
+                    instances[index].positionAndSize = math::vector4f(edgeOffset.x, rbSliceStart.y, repWidth, _sliceArgs.z);
                     instances[index++].uvCoords = math::vector4f(2.0f * txSliceSize.x, txSliceSize.y, 2.0f * txSliceSize.x + (repWidth / _texture->getWidth()), 2.0f * txSliceSize.y);
                     edgeLeft.x -= _sliceArgs.x;
                     edgeOffset.x += _sliceArgs.x;
                 }
                 for (int i = 0; i < EGDE_REPEAT_MAX && edgeLeft.y > 0.0f; i++) {
                     const float repHeight = std::min(edgeLeft.y, _sliceArgs.y);
-                    instances[index].positionAndSize = math::vector4f(_globalPosition + math::vector2f(0, edgeOffset.y), math::vector2f(_sliceArgs.z, repHeight));
+                    instances[index].positionAndSize = math::vector4f(0, edgeOffset.y, _sliceArgs.z, repHeight);
                     instances[index++].uvCoords = math::vector4f(0, 2.0f * txSliceSize.y, txSliceSize.x, 2.0f * txSliceSize.y + (repHeight / _texture->getHeight()));
-                    instances[index].positionAndSize = math::vector4f(_globalPosition + math::vector2f(rbSliceStart.x, edgeOffset.y), math::vector2f(_sliceArgs.z, repHeight));
+                    instances[index].positionAndSize = math::vector4f(rbSliceStart.x, edgeOffset.y, _sliceArgs.z, repHeight);
                     instances[index++].uvCoords = math::vector4f(txSliceSize.x, 2.0f * txSliceSize.y, 2.0f * txSliceSize.x, 2.0f * txSliceSize.y + (repHeight / _texture->getHeight()));
                     edgeLeft.y -= _sliceArgs.y;
                     edgeOffset.y += _sliceArgs.y;
                 }
                 const math::vector4f uvStart = math::vector4f(_texture->getUVStart(), _texture->getUVStart());
                 const math::vector4f uvSize = math::vector4f(_texture->getUVSize(), _texture->getUVSize());
-                const math::vector4f transform = getTransform();
 
                 for (int i = 0; i < index; i++) {
-                    instances[i].positionAndSize = instances[i].positionAndSize * _facility.getPlatform()->getScreenScale();
                     instances[i].uvCoords = uvStart + instances[i].uvCoords * uvSize;
                     instances[i].color = math::color(1.0f, 1.0f, 1.0f, 1.0f);
-                    instances[i].args = math::vector4f(0.0f, 0.0f, 0.0f, 0.0f);
-                    instances[i].transform = transform;
+                    setTransform(instances[i], 0.0f);
                 }
                 
                 rendering->applyTextures({{_texture, foundation::SamplerType::LINEAR}});
@@ -759,11 +757,10 @@ namespace ui {
                 
                 for (const auto &ch : src) {
                     if (ch.pxSize.x > std::numeric_limits<float>::epsilon()) {
-                        _instances[instanceCount].positionAndSize = math::vector4f(_globalPosition.x + offsetX + ch.lsb, _globalPosition.y + ch.voffset + offset.y, ch.pxSize.x, ch.pxSize.y) * _facility.getPlatform()->getScreenScale();
+                        _instances[instanceCount].positionAndSize = math::vector4f(offsetX + ch.lsb, ch.voffset + offset.y, ch.pxSize.x, ch.pxSize.y);
                         _instances[instanceCount].uvCoords = math::vector4f(ch.txLT, ch.txRB);
                         _instances[instanceCount].color = color;
-                        _instances[instanceCount].args = math::vector4f(1.0f, 0.0f, 0.0f, 0.0f);
-                        _instances[instanceCount].transform = getTransform();
+                        setTransform(_instances[instanceCount], 1.0f);
                         instanceCount++;
                     }
                     
@@ -910,11 +907,10 @@ namespace ui {
                     for (std::size_t li = index; li < lineBreak; li++) {
                         const resource::FontCharInfo &ch = src[li];
                         if (ch.pxSize.x > std::numeric_limits<float>::epsilon()) {
-                            _instances[instanceCount].positionAndSize = math::vector4f(_globalPosition.x + offsetX + ch.lsb, _globalPosition.y + ch.voffset + offsetY, ch.pxSize.x, ch.pxSize.y) * _facility.getPlatform()->getScreenScale();
+                            _instances[instanceCount].positionAndSize = math::vector4f(offsetX + ch.lsb, ch.voffset + offsetY, ch.pxSize.x, ch.pxSize.y);
                             _instances[instanceCount].uvCoords = math::vector4f(ch.txLT, ch.txRB);
                             _instances[instanceCount].color = color;
-                            _instances[instanceCount].args = math::vector4f(1.0f, 0.0f, 0.0f, 0.0f);
-                            _instances[instanceCount].transform = getTransform();
+                            setTransform(_instances[instanceCount], 1.0f);
                             instanceCount++;
                         }
                         offsetX += ch.advance;
@@ -1037,20 +1033,18 @@ namespace {
     const char *g_uiShaderSrc = R"(
         inout {
             color : float4
-            args : float4
+            args : float2
             texcoord : float2
         }
         vssrc {
             float2 screenTransform = float2(2.0, -2.0) / frame_rtBounds.xy;
             float2 vertexCoord = float2(repeat_ID & 0x1, repeat_ID >> 0x1);
             output_texcoord = _lerp(vertex_uv.xy, vertex_uv.zw, vertexCoord);
-            vertexCoord = (vertexCoord * vertex_position_size.zw + vertex_position_size.xy) * vertex_transform.w;
-            float rsin = _sin(vertex_transform.x);
-            float rcos = _cos(vertex_transform.x);
-            vertexCoord = float2(vertexCoord.x * rcos - vertexCoord.y * rsin, vertexCoord.x * rsin + vertexCoord.y * rcos) + vertex_transform.yz;
+            vertexCoord = vertexCoord * vertex_position_size.zw + vertex_position_size.xy;
+            vertexCoord = vertexCoord.x * vertex_m2x2.xy + vertexCoord.y * vertex_m2x2.zw + vertex_position_args.xy;
             output_position = float4(vertexCoord.xy * screenTransform + float2(-1.0, 1.0), 0.1, 1); //
             output_color = vertex_color;
-            output_args = vertex_args;
+            output_args = vertex_position_args.zw;
         }
         fssrc {
             float4 texcolor = _tex2d(0, input_texcoord);
@@ -1213,7 +1207,12 @@ namespace ui {
     std::shared_ptr<StageInterface::ImgCustom> StageInterfaceImpl::addImgCustom(const std::shared_ptr<Element> &parent, ui::StageInterface::ImgCustomParams &&params) {
         std::shared_ptr<ImgCustomImpl> result;
         
-        if (const foundation::RenderShaderPtr &shader = _rendering->createShader(params.shaderSource, params.layout)) {
+        const foundation::RenderShaderPtr shader = _rendering->createShader(params.shaderSource, params.layout);
+
+        if (shader && shader->getConstBufferLength() < 2 * sizeof(math::vector4f)) {
+            _platform->logError("[StageInterfaceImpl::addImgCustom] Shader must have m2x2 and positionAndArgs constants\n");
+        }
+        else if (shader) {
             if (const resource::TextureInfo *info = _resourceProvider->getTextureInfo(params.texture)) {
                 result = std::make_shared<ImgCustomImpl>(*this, parent, sizeOrDefault(params.offsetAndSize, math::vector2f(float(info->width), float(info->height))), shader);
                 result->setAnchor(nullptr, params.anchor);
