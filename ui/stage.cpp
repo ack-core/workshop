@@ -459,6 +459,9 @@ namespace ui {
         }
 
     public:
+        using ElementImpl::setAnchor;
+        using ElementImpl::setAnchorOffset;
+
         void setSize(const math::vector2f &size) override {
             _size = size;
         }
