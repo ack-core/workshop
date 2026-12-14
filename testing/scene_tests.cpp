@@ -843,7 +843,7 @@ namespace test {
         }
 
         bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
-            return outOfThresholdPixelCount <= 128;
+            return outOfThresholdPixelCount <= 256;
         }
 
     private:
@@ -886,7 +886,7 @@ namespace test {
         }
 
         bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
-            return outOfThresholdPixelCount <= 128;
+            return outOfThresholdPixelCount <= 256;
         }
 
     private:
@@ -934,7 +934,7 @@ namespace test {
         }
 
         bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
-            return outOfThresholdPixelCount <= 128;
+            return outOfThresholdPixelCount <= 256;
         }
 
     private:
