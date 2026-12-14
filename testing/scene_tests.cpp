@@ -586,13 +586,11 @@ namespace test {
         }
         ~scene_voxel_mesh_face_mask_test() override {
             _scene->setWireframeEnabled(false);
-            _scene->setPostFXEnabled(true);
         }
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
             _scene = api.scene;
             _scene->setWireframeEnabled(true);
-            _scene->setPostFXEnabled(false);
             _scene->setCameraLookAt({0.0f, 40.0f, 30.0f}, {0.0f, 0.0f, 0.0f});
             api.resourceProvider->getOrLoadVoxelMesh("scene_tests/scene_voxel_mesh_face_mask_test", [this](const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) {
                 _mesh = _scene->addVoxelMesh(voxels, frameOffsets, desc);
@@ -986,29 +984,6 @@ namespace test {
             _scene = api.scene;
             _scene->setAOEnabled(true);
             scene_ao_disabled_test::init(api);
-        }
-
-    private:
-        core::SceneInterfacePtr _scene;
-    };
-}
-
-namespace test {
-    class scene_post_fx_disabled_test : public scene_ao_disabled_test {
-    public:
-        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
-            return std::make_unique<scene_post_fx_disabled_test>();
-        }
-        ~scene_post_fx_disabled_test() override {
-            _scene->setPostFXEnabled(true);
-        }
-        void init(const API &api) override {
-            _scene = api.scene;
-            _scene->setPostFXEnabled(false);
-            scene_ao_disabled_test::init(api);
-        }
-        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
-            return outOfThresholdPixelCount <= 128;
         }
 
     private:
@@ -1445,7 +1420,6 @@ namespace test {
         }
         ~scene_environment_fog_distance_test() override {
             _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
-            _scene->setPostFXEnabled(true);
         }
         void init(const API &api) override {
             initScene(api, {0.0f, 0.0f, 10.0f});
@@ -1499,7 +1473,6 @@ namespace test {
             const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, { &white });
 
             _scene = api.scene;
-            _scene->setPostFXEnabled(false);
             _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, FOG_CENTER, {0.0f, 0.0f, 0.0f, 1.0f}, {2.5f, 6.5f});
             _scene->setCameraLookAt(cameraPosition, {0.0f, 0.0f, 0.0f});
             _meshes.push_back(addQuad(api, true, {-3.9f, -2.0f, 0.0f}, {3.9f, -1.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
@@ -1533,12 +1506,7 @@ namespace test {
         static auto make() -> std::unique_ptr<PixelTestInterface> {
             return std::make_unique<scene_custom_mesh_topology_test>();
         }
-        ~scene_custom_mesh_topology_test() override {
-            _scene->setPostFXEnabled(true);
-        }
         void init(const API &api) override {
-            _scene = api.scene;
-            _scene->setPostFXEnabled(false);
             const float lines[] = {
                 -3.0f, 2.0f, 0.0f,  -2.0f, 2.0f, 0.0f,
                 -1.5f, 2.0f, 0.0f,  -0.5f, 2.0f, 0.0f,
@@ -1576,9 +1544,6 @@ namespace test {
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {-1.0f, -1.0f, 0.0f}), background));    // between points
             return true;
         }
-
-    private:
-        core::SceneInterfacePtr _scene;
     };
 }
 
@@ -1588,12 +1553,7 @@ namespace test {
         static auto make() -> std::unique_ptr<PixelTestInterface> {
             return std::make_unique<scene_custom_mesh_geometry_reset_test>();
         }
-        ~scene_custom_mesh_geometry_reset_test() override {
-            _scene->setPostFXEnabled(true);
-        }
         void init(const API &api) override {
-            _scene = api.scene;
-            _scene->setPostFXEnabled(false);
             const float triangle[] = {
                 -3.0f, 0.5f, 0.0f,  -1.0f, 0.5f, 0.0f,  -3.0f, 2.5f, 0.0f,
             };
@@ -1632,9 +1592,6 @@ namespace test {
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {1.0f, -1.5f, 0.0f}), 0, 255, 0));       // drawn after mesh without constants
             return true;
         }
-
-    private:
-        core::SceneInterfacePtr _scene;
     };
 }
 
@@ -1672,7 +1629,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_ground_mesh_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_ao_enabled_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_ao_disabled_test);
-        REGISTER_SCREENSHOT_TEST("scene_tests", scene_post_fx_disabled_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_vegetation_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_vegetation_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_textured_vegetation_voffset_test);
