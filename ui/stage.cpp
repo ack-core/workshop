@@ -496,11 +496,15 @@ namespace ui {
         
     public:
         void setTexture(const char *texturePath) override {
-            std::string path = texturePath;
-            _facility.getResourceProvider()->getOrLoadTexture(texturePath, [weak = weak_from_this(), path](const foundation::RenderTexturePtr &texture) {
+            loadTexture(texturePath, true);
+        }
+        void loadTexture(const char *texturePath, bool resize) {
+            _facility.getResourceProvider()->getOrLoadTexture(texturePath, [weak = weak_from_this(), resize](const foundation::RenderTexturePtr &texture) {
                 if (auto self = std::static_pointer_cast<ImageImpl>(weak.lock())) {
-                    self->_size.x = float(texture->getWidth());
-                    self->_size.y = float(texture->getHeight());
+                    if (resize) {
+                        self->_size.x = float(texture->getWidth());
+                        self->_size.y = float(texture->getHeight());
+                    }
                     self->_texture = texture;
                 }
             });
@@ -515,7 +519,7 @@ namespace ui {
         }
         void draw() override {
             const foundation::RenderingInterfacePtr &rendering = _facility.getRendering();
-            
+
             if (_texture) {
                 DrawingInstance instance;
                 instance.positionAndSize = math::vector4f(0.0f, 0.0f, _size);
@@ -1188,7 +1192,7 @@ namespace ui {
             result->setAnchor(nullptr, params.anchor);
             result->setAnchorOffset(params.offsetAndSize.xy);
             result->setActiveArea(params.activeAreaOffsetAndRadius.x, params.activeAreaOffsetAndRadius.y);
-            result->setTexture(params.texture);
+            result->loadTexture(params.texture, false);
             
             if (parent == nullptr) {
                 _topLevelElements.emplace_back(result);

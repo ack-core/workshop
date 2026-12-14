@@ -13,6 +13,78 @@ namespace {
         api.platform->sendPointerEvent(args);
         return {args.coordinateX / scale, args.coordinateY / scale};
     }
+
+    void stage_set_prefabs(const test::API &api) {
+        const char *strings[] = {
+            "stage_tests/template", R"(
+                root {
+                    type : string = "pivot"
+                    offsetAndSize : vector4f = 10.0 20.0 0.0 0.0
+                }
+                root.panel {
+                    type : string = "img9slice"
+                    offsetAndSize : vector4f = 5.0 6.0 100.0 50.0
+                    texture : string = "stage_tests/stage_texture"
+                    sliceArgs : vector3f = 2.0 2.0 4.0
+                    fill : string = "REPEAT"
+                }
+                root.panel.icon {
+                    type : string = "image"
+                    anchor : string = "MIDDLE_CENTER"
+                    offsetAndSize : vector4f = 0.0 0.0 20.0 10.0
+                    texture : string = "stage_tests/stage_texture"
+                }
+                root.panel.label {
+                    type : string = "textline"
+                    offsetAndSize : vector4f = 3.0 4.0 0.0 0.0
+                }
+                root.panel.text {
+                    type : string = "textblock"
+                    anchor : string = "BOTTOM_RIGHT"
+                    textAlign : string = "RIGHT"
+                    offsetAndSize : vector4f = 1.0 2.0 30.0 8.0
+                }
+                root.clip {
+                    type : string = "crop"
+                    anchor : string = "UNKNOWN"
+                    offsetAndSize : vector4f = 2.0 3.0 40.0 30.0
+                }
+            )",
+            "stage_tests/sub", R"(
+                sub {
+                    type : string = "pivot"
+                    offsetAndSize : vector4f = 1.0 1.0 0.0 0.0
+                }
+                sub.child {
+                    type : string = "pivot"
+                }
+            )",
+            "stage_tests/broken", R"(
+                broken {
+                    type : string = "pivot"
+                }
+                broken.a {
+                    type : string = "unknown"
+                }
+                broken.b {
+                    type : string = "pivot"
+                }
+            )",
+            "stage_tests/custom", R"(
+                custom {
+                    type : string = "test_custom"
+                }
+            )",
+        };
+        std::vector<std::uint8_t> data = {'P', 'R', 'E', 'F', 'A', 'B', 'S', '!', std::uint8_t(std::size(strings) / 2), 0, 0, 0};
+        for (const std::string str : strings) {
+            const std::uint32_t size = std::uint32_t(str.length() + 5);
+            data.insert(data.end(), reinterpret_cast<const std::uint8_t *>(&size), reinterpret_cast<const std::uint8_t *>(&size) + 4);
+            data.insert(data.end(), str.begin(), str.end());
+            data.push_back(0);
+        }
+        api.resourceProvider->setPrefabsData(data.data(), data.size());
+    }
 }
 
 namespace test {
@@ -628,6 +700,110 @@ namespace test {
         EXPECT_EQ(directions.size(), 3);                                // press outside is ignored
 
         EXPECT_EQ(api.stage->addExtensionElement(nullptr, ui::extensions::JoystickParams {.textureBackground = "stage_tests/unknown"}), nullptr);  // unknown texture
+        return true;
+    }
+
+    bool stage_template_test(const API &api) {
+        stage_set_prefabs(api);
+        const ui::ElementPtr root = api.stage->addTemplate(nullptr, "stage_tests/template");
+        api.stage->updateAndDraw(0.0f);
+
+        const ui::ElementPtr panel = api.stage->getElementByName("root.panel");
+        const ui::ElementPtr icon = api.stage->getElementByName("root.panel.icon");
+        const ui::ElementPtr label = api.stage->getElementByName("root.panel.label");
+        const ui::ElementPtr text = api.stage->getElementByName("root.panel.text");
+        const ui::ElementPtr clip = api.stage->getElementByName("root.clip");
+
+        EXPECT_NOT_EQ(root, nullptr);                                                           // root is returned
+        EXPECT_EQ(api.stage->getElementByName("root"), root);                                   // root by name
+        EXPECT_NOT_EQ(std::dynamic_pointer_cast<ui::StageInterface::Img9Slice>(panel), nullptr);// panel by full name
+        EXPECT_NOT_EQ(std::dynamic_pointer_cast<ui::StageInterface::Image>(icon), nullptr);     // icon by full name
+        EXPECT_NOT_EQ(std::dynamic_pointer_cast<ui::StageInterface::TextLine>(label), nullptr); // label by full name
+        EXPECT_NOT_EQ(std::dynamic_pointer_cast<ui::StageInterface::TextBlock>(text), nullptr); // text by full name
+        EXPECT_NOT_EQ(std::dynamic_pointer_cast<ui::StageInterface::Crop>(clip), nullptr);      // clip by full name
+        EXPECT_EQ(api.stage->getElementByName("panel"), nullptr);                               // only full names
+        EXPECT_EQ(root->getChildByName("root.panel.icon"), icon);                               // child of root tree
+
+        EXPECT_EQ_F(root->getPosition().x, 10.0f);      // root offset
+        EXPECT_EQ_F(root->getPosition().y, 20.0f);      // root offset
+        EXPECT_EQ_F(panel->getPosition().x, 15.0f);     // panel relative to root
+        EXPECT_EQ_F(panel->getPosition().y, 26.0f);     // panel relative to root
+        EXPECT_EQ_F(panel->getSize().x, 100.0f);        // panel size
+        EXPECT_EQ_F(panel->getSize().y, 50.0f);         // panel size
+        EXPECT_EQ_F(icon->getPosition().x, 55.0f);      // icon centered in panel
+        EXPECT_EQ_F(icon->getPosition().y, 46.0f);      // icon centered in panel
+        EXPECT_EQ_F(icon->getSize().x, 20.0f);          // icon size
+        EXPECT_EQ_F(label->getPosition().x, 18.0f);     // label relative to panel
+        EXPECT_EQ_F(label->getPosition().y, 30.0f);     // label relative to panel
+        EXPECT_EQ_F(text->getPosition().x, 84.0f);      // text at panel right
+        EXPECT_EQ_F(text->getPosition().y, 66.0f);      // text at panel bottom
+        EXPECT_EQ_F(text->getSize().x, 30.0f);          // text size
+        EXPECT_EQ_F(clip->getPosition().x, 12.0f);      // unknown anchor falls back to top left
+        EXPECT_EQ_F(clip->getPosition().y, 23.0f);      // unknown anchor falls back to top left
+        EXPECT_EQ_F(clip->getSize().x, 40.0f);          // clip size
+
+        const ui::StageInterface::StatInfo stats = api.stage->getStatistics();
+        EXPECT_EQ(stats.totalElementsCount, 6);         // all template elements
+        EXPECT_EQ(stats.topLevelElementsCount, 1);      // root only
+        EXPECT_EQ(stats.pivotsCount, 1);                // root
+        EXPECT_EQ(stats.img9SlicesCount, 1);            // panel
+        EXPECT_EQ(stats.imagesCount, 1);                // icon
+        EXPECT_EQ(stats.textLinesCount, 1);             // label
+        EXPECT_EQ(stats.textBlocksCount, 1);            // text
+        EXPECT_EQ(stats.cropsCount, 1);                 // clip
+        api.stage->clear();
+        return true;
+    }
+
+    bool stage_template_errors_test(const API &api) {
+        api.platform->setSuppressOutput(true, true);
+        stage_set_prefabs(api);
+        api.stage->addTemplate(nullptr, "stage_tests/template");
+        const ui::PivotPtr unnamed = api.stage->addPivot(nullptr, {});
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ(api.stage->addTemplate(nullptr, "stage_tests/template"), nullptr);        // same root exists
+        EXPECT_EQ(api.stage->addTemplate(nullptr, "stage_tests/unknown"), nullptr);         // unknown path
+        EXPECT_NOT_EQ(api.stage->addTemplate(unnamed, "stage_tests/sub"), nullptr);         // under unnamed element
+        EXPECT_EQ(api.stage->getElementByName("sub"), nullptr);                             // not accessible by name
+        EXPECT_NOT_EQ(unnamed->getChildByName("sub.child"), nullptr);                       // accessible from parent
+
+        const ui::ElementPtr sub = api.stage->addTemplate(api.stage->getElementByName("root.panel"), "stage_tests/sub");
+        EXPECT_NOT_EQ(sub, nullptr);                                                        // under named element
+        EXPECT_EQ(api.stage->getElementByName("root.panel.sub"), sub);                      // prefixed root name
+        EXPECT_NOT_EQ(api.stage->getElementByName("root.panel.sub.child"), nullptr);        // prefixed child name
+
+        const ui::ElementPtr broken = api.stage->addTemplate(nullptr, "stage_tests/broken");
+        EXPECT_NOT_EQ(broken, nullptr);                                                     // root before unknown type
+        EXPECT_EQ(api.stage->getElementByName("broken.a"), nullptr);                        // unknown type isn't made
+        EXPECT_EQ(api.stage->getElementByName("broken.b"), nullptr);                        // creation stopped
+        api.stage->clear();
+        return true;
+    }
+
+    bool stage_template_lifetime_test(const API &api) {
+        stage_set_prefabs(api);
+        api.stage->uiElementMakers["test_custom"] = [](ui::StageInterface &stage, const ui::ElementPtr &parent, const util::Description &desc) -> ui::ElementPtr {
+            return stage.addPivot(parent, {.offsetAndSize = {7.0f, 9.0f, 0.0f, 0.0f}});
+        };
+        const ui::ElementPtr custom = api.stage->addTemplate(nullptr, "stage_tests/custom");
+        api.stage->uiElementMakers.erase("test_custom");
+        api.stage->addTemplate(nullptr, "stage_tests/template");
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_NOT_EQ(custom, nullptr);                                                     // user maker is used
+        EXPECT_EQ_F(custom->getPosition().x, 7.0f);                                         // made by user maker
+        EXPECT_EQ_F(custom->getPosition().y, 9.0f);                                         // made by user maker
+        EXPECT_NOT_EQ(api.stage->getElementByName("root.panel.icon"), nullptr);             // template root held by stage
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 7);                        // nothing released
+
+        api.stage->clear();
+        api.stage->updateAndDraw(0.0f);
+        EXPECT_EQ(api.stage->getElementByName("root"), nullptr);                            // cleared
+        EXPECT_EQ(api.stage->getElementByName("root.panel.icon"), nullptr);                 // cleared
+        EXPECT_NOT_EQ(api.stage->addTemplate(nullptr, "stage_tests/template"), nullptr);    // re-added after clear
+        EXPECT_NOT_EQ(api.stage->getElementByName("root.panel.icon"), nullptr);             // re-added after clear
+        api.stage->clear();
         return true;
     }
 }
@@ -1801,6 +1977,9 @@ namespace test {
         REGISTER_UNIT_TEST(stage_inherited_transform_hit_test);
         REGISTER_UNIT_TEST(stage_scaled_crop_interaction_test);
         REGISTER_UNIT_TEST(stage_joystick_extension_test);
+        REGISTER_UNIT_TEST(stage_template_test);
+        REGISTER_UNIT_TEST(stage_template_errors_test);
+        REGISTER_UNIT_TEST(stage_template_lifetime_test);
         REGISTER_STEP_TEST(stage_pivot_screen_world_position_test);
         REGISTER_STEP_TEST(stage_img_button_extension_test);
         REGISTER_STEP_TEST(stage_text_line_empty_size_test);
