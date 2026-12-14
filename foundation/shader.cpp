@@ -467,7 +467,8 @@ namespace {
             "thread const sampler &_sampler0;\n    "
             "thread const sampler &_sampler1;\n    "
             "thread const sampler &_sampler2;\n    "
-            "thread const sampler &_sampler3;\n\n";
+            "thread const sampler &_sampler3;\n    "
+            "float4 _fragcoord;\n\n";
         
         vsout += transformCode(funcs);
         vsout += "};\n";
@@ -542,8 +543,8 @@ namespace {
 
         fsout += "    constant _FrameData &framedata [[buffer(0)]],\n";
         fsout += "    constant _Constants &constants [[buffer(1)]])\n{\n";
-        fsout += "    float2 fragment_coord = input.position.xy / framedata.rtBounds.xy;\n";
-        fsout += "    float4 output_color[4] = {};\n    _FN<" + textureTypes[0] + ", " + textureTypes[1] + ", " + textureTypes[2] + ", " + textureTypes[3] + "> _fn {framedata, constants, _texture0, _texture1, _texture2, _texture3, _sampler0, _sampler1, _sampler2, _sampler3};\n\n";
+        fsout += "    const float4 _fragcoord = float4(input.position.xy / framedata.rtBounds.xy, input.position.zw);\n";
+        fsout += "    float4 output_color[4] = {};\n    _FN<" + textureTypes[0] + ", " + textureTypes[1] + ", " + textureTypes[2] + ", " + textureTypes[3] + "> _fn {framedata, constants, _texture0, _texture1, _texture2, _texture3, _sampler0, _sampler1, _sampler2, _sampler3, _fragcoord};\n\n";
         
         std::string codeBlock = cb;
         transformTypes(codeBlock);
@@ -553,7 +554,7 @@ namespace {
         fsout += codeBlock;
         
         fsout += "\n    return _Output {output_color[0], output_color[1], output_color[2], output_color[3]};\n";
-        fsout += "    (void)fragment_coord;(void)_fn;\n";
+        fsout += "    (void)_fragcoord;(void)_fn;\n";
         fsout += "}\n";
     }
 #endif
@@ -593,7 +594,8 @@ static const std::string SHADER_DEFINES =
     "    mediump vec4 cameraDirection;\n"
     "    mediump vec4 rtBounds;\n"
     "}\n"
-    "framedata;\n\n";
+    "framedata;\n\n"
+    "vec4 _fragcoord;\n\n";
 
 std::string transformCode(const std::string &src) {
     std::string result = src;
@@ -771,7 +773,7 @@ void formFSBlock(const std::string &fixed, const std::string &consts, const std:
     
     fsout += "out vec4 output_color[4];\n\n";
     fsout += "void main() {\n";
-    fsout += "    vec2 fragment_coord = gl_FragCoord.xy / framedata.rtBounds.xy;\n";
+    fsout += "    _fragcoord = vec4(gl_FragCoord.xy / framedata.rtBounds.xy, gl_FragCoord.zw);\n";
     fsout += codeBlock;
     fsout += "}\n\n";
 }
@@ -811,7 +813,8 @@ static const std::string SHADER_DEFINES =
     "SamplerState _sampler0 : register(s0);\n"
     "SamplerState _sampler1 : register(s1);\n"
     "SamplerState _sampler2 : register(s2);\n"
-    "SamplerState _sampler3 : register(s3);\n\n";
+    "SamplerState _sampler3 : register(s3);\n\n"
+    "static float4 _fragcoord;\n\n";
 
 std::string transformCode(const std::string &src) {
     std::string result = src;
@@ -1018,7 +1021,7 @@ void formFSBlock(const std::string &fixed, const std::string &consts, const std:
     fsout += "struct _Output {\n" + outputFields + "};\n\n";
     fsout +=
         "_Output main(_InOut input) {\n"
-        "    float2 fragment_coord = input.position.xy / frame_rtBounds.xy;\n"
+        "    _fragcoord = float4(input.position.xy / frame_rtBounds.xy, input.position.z, 1.0 / input.position.w);\n"
         "    float4 output_color[4] = {(float4)0, (float4)0, (float4)0, (float4)0};\n\n";
 
     std::string codeBlock = cb;
