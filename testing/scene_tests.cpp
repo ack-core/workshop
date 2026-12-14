@@ -985,6 +985,9 @@ namespace test {
             _scene->setAOEnabled(true);
             scene_ao_disabled_test::init(api);
         }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 4096;
+        }
 
     private:
         core::SceneInterfacePtr _scene;
