@@ -79,6 +79,7 @@ namespace ui {
 
         public:
             Button(const InteractorPtr &base) : _base(base) {}
+            using Element::getChildByName;
 
             auto get() -> std::shared_ptr<Element> override { return _base->get(); }
             auto getPosition() const -> const math::vector2f & override { return _base->getPosition(); }
@@ -89,6 +90,8 @@ namespace ui {
             auto getRotation() const -> float override { return _base->getRotation(); }
             void setScale(float scale) override { _base->setScale(scale); }
             auto getScale() const -> float override { return _base->getScale(); }
+            auto getChildByName(const char *name) -> std::shared_ptr<Element> override { return _base->getChildByName(name); }
+            void clear() override { _base->clear(); }
             void setActionHandler(util::callback<void(ui::Action action, float x, float y)> &&handler) override { _base->setActionHandler(std::move(handler)); }
             void setStateHandler(util::callback<void(bool locked)> &&handler) override { _base->setStateHandler(std::move(handler)); }
             void setLocked(bool locked) override { _base->setLocked(locked); }
@@ -130,22 +133,11 @@ namespace ui {
                 result->setPressHandler(std::move(params.onPress));
                 stage.registerWrapper(result);
 
-                bool texturesFound = false;
-                if (const resource::TextureInfo *baseInfo = res->getTextureInfo(params.textureBase)) {
-                    if (const resource::TextureInfo *overInfo = res->getTextureInfo(params.textureOver)) {
-                        if (const resource::TextureInfo *pressInfo = res->getTextureInfo(params.texturePress)) {
-                            if (const resource::TextureInfo *disabledInfo = res->getTextureInfo(params.textureDisabled)) {
-                                texturesFound = true;
-                            }
-                        }
-                    }
-                }
-
-                if (texturesFound) {
+                if (res->getTextureInfo(params.textureBase) && res->getTextureInfo(params.texturePress)) {
                     std::weak_ptr<StageInterface::Image> weakBase = base;
-                    std::string overPath = std::string(params.textureOver);
+                    std::string overPath = res->getTextureInfo(params.textureOver) ? params.textureOver : params.textureBase;
                     std::string pressPath = std::string(params.texturePress);
-                    std::string disPath = std::string(params.textureDisabled);
+                    std::string disPath = res->getTextureInfo(params.textureDisabled) ? params.textureDisabled : params.textureBase;
 
                     auto baseLoaded = [weakBase, res, overPath, pressPath, disPath, onPress = result->_onPress](const foundation::RenderTexturePtr &txBase) mutable {
                         auto overLoaded = [weakBase, res, overPath, pressPath, disPath, txBase, onPress](const foundation::RenderTexturePtr &txOver) mutable {
@@ -193,6 +185,7 @@ namespace ui {
             const char *textureBase = "";
             const char *textureOver = "";
             const char *texturePress = "";
+            const char *textureDisabled = "";
             const math::vector2f activeAreaOffsetAndRadius = math::vector2f(0.0f);
             const math::vector3f sliceArgs = 0.0f;
             util::callback<void()> onPress;
@@ -215,40 +208,39 @@ namespace ui {
                 result->setPressHandler(std::move(params.onPress));
                 stage.registerWrapper(result);
 
-                bool texturesFound = false;
-                if (const resource::TextureInfo *baseInfo = res->getTextureInfo(params.textureBase)) {
-                    if (const resource::TextureInfo *overInfo = res->getTextureInfo(params.textureOver)) {
-                        if (const resource::TextureInfo *pressInfo = res->getTextureInfo(params.texturePress)) {
-                            texturesFound = true;
-                        }
-                    }
-                }
-
-                if (texturesFound) {
+                if (res->getTextureInfo(params.textureBase) && res->getTextureInfo(params.texturePress)) {
                     std::weak_ptr<StageInterface::Img9Slice> weakBase = base;
-                    std::string overPath = std::string(params.textureOver);
+                    std::string overPath = res->getTextureInfo(params.textureOver) ? params.textureOver : params.textureBase;
                     std::string pressPath = std::string(params.texturePress);
+                    std::string disPath = res->getTextureInfo(params.textureDisabled) ? params.textureDisabled : params.textureBase;
 
-                    auto baseLoaded = [weakBase, res, overPath, pressPath, onPress = result->_onPress, sliceArgs = params.sliceArgs](const foundation::RenderTexturePtr &txBase) mutable {
-                        auto overLoaded = [weakBase, res, overPath, pressPath, onPress, txBase, sliceArgs](const foundation::RenderTexturePtr &txOver) mutable {
-                            auto pressLoaded = [weakBase, txBase, txOver, onPress, sliceArgs](const foundation::RenderTexturePtr &txPress) mutable {
-                                if (auto base = weakBase.lock()) {
-                                    base->setActionHandler([onPress, weakBase, txBase, txOver, txPress, sliceArgs](Action action, float x, float y) {
-                                        if (auto base = weakBase.lock()) {
-                                            if (action == Action::PRESS) {
-                                                base->setTexture(txPress, sliceArgs);
+                    auto baseLoaded = [weakBase, res, overPath, pressPath, disPath, onPress = result->_onPress, sliceArgs = params.sliceArgs](const foundation::RenderTexturePtr &txBase) mutable {
+                        auto overLoaded = [weakBase, res, overPath, pressPath, disPath, onPress, txBase, sliceArgs](const foundation::RenderTexturePtr &txOver) mutable {
+                            auto pressLoaded = [weakBase, res, disPath, txBase, txOver, onPress, sliceArgs](const foundation::RenderTexturePtr &txPress) mutable {
+                                auto disabledLoaded = [weakBase, txBase, txOver, txPress, onPress, sliceArgs](const foundation::RenderTexturePtr &txDisabled) mutable {
+                                    if (auto base = weakBase.lock()) {
+                                        base->setStateHandler([weakBase, txBase, txDisabled, sliceArgs](bool locked) {
+                                            if (auto base = weakBase.lock()) {
+                                                base->setTexture(locked ? txDisabled : txBase, sliceArgs);
                                             }
-                                            if (action == Action::RELEASE) {
-                                                base->setTexture(txBase, sliceArgs);
-                                                if (*onPress) {
-                                                    (*onPress)();
+                                        });
+                                        base->setActionHandler([onPress, weakBase, txBase, txOver, txPress, sliceArgs](Action action, float x, float y) {
+                                            if (auto base = weakBase.lock()) {
+                                                if (action == Action::PRESS) {
+                                                    base->setTexture(txPress, sliceArgs);
+                                                }
+                                                if (action == Action::RELEASE) {
+                                                    base->setTexture(txBase, sliceArgs);
+                                                    if (*onPress) {
+                                                        (*onPress)();
+                                                    }
                                                 }
                                             }
-                                        }
-                                    });
-                                }
+                                        });
+                                    }
+                                };
+                                res->getOrLoadTexture(disPath.data(), std::move(disabledLoaded));
                             };
-
                             res->getOrLoadTexture(pressPath.data(), std::move(pressLoaded));
                         };
                         res->getOrLoadTexture(overPath.data(), std::move(overLoaded));
@@ -267,6 +259,7 @@ namespace ui {
 
         public:
             ImgSector(const std::shared_ptr<StageInterface::ImgCustom> &img) : _img(img) {}
+            using Element::getChildByName;
 
             auto get() -> std::shared_ptr<Element> override { return _img; }
             auto getPosition() const -> const math::vector2f & override { return _img->getPosition(); }
@@ -277,6 +270,8 @@ namespace ui {
             auto getRotation() const -> float override { return _img->getRotation(); }
             void setScale(float scale) override { _img->setScale(scale); }
             auto getScale() const -> float override { return _img->getScale(); }
+            auto getChildByName(const char *name) -> std::shared_ptr<Element> override { return _img->getChildByName(name); }
+            void clear() override { _img->clear(); }
 
             void setSector(float sectorStartDeg, float sectorEndDeg) {
                 _sectorStartDeg = sectorStartDeg;
@@ -415,6 +410,7 @@ namespace ui {
                     .textureBase = desc.getString("textureBase", "").c_str(),
                     .textureOver = desc.getString("textureOver", "").c_str(),
                     .texturePress = desc.getString("texturePress", "").c_str(),
+                    .textureDisabled = desc.getString("textureDisabled", "").c_str(),
                     .activeAreaOffsetAndRadius = desc.getVector2f("activeAreaOffsetAndRadius", math::vector2f(0.0f)),
                     .sliceArgs = desc.getVector3f("sliceArgs", math::vector3f(0.0f)),
                 });

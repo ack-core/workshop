@@ -223,6 +223,20 @@ namespace ui {
         auto getName() const -> const std::string & {
             return _name;
         }
+        auto getChildByName(const char *name) -> std::shared_ptr<Element> override {
+            for (const auto &item : _attachedElements) {
+                if (item.impl->_name == name) {
+                    return item.owner;
+                }
+                if (ElementPtr result = item.impl->getChildByName(name)) {
+                    return result;
+                }
+            }
+            return nullptr;
+        }
+        void clear() override {
+            _attachedElements.clear();
+        }
 
     protected:
         StageFacility &_facility;
@@ -268,6 +282,9 @@ namespace ui {
         }
         void setStateHandler(util::callback<void(bool locked)> &&handler) override {
             _stateHandler = std::move(handler);
+            if (_locked) {
+                _stateHandler(true);
+            }
         }
         void setLocked(bool locked) override {
             if (_locked != locked) {
@@ -982,7 +999,7 @@ namespace ui {
         auto addImg9Slice(const std::shared_ptr<Element> &parent, ui::StageInterface::Img9SliceParams &&params) -> std::shared_ptr<Img9Slice> override;
         auto addTextLine(const std::shared_ptr<Element> &parent, ui::StageInterface::TextLineParams &&params) -> std::shared_ptr<TextLine> override;
         auto addTextBlock(const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) -> std::shared_ptr<TextBlock> override;
-        auto addTemplate(const std::shared_ptr<Element> &parent, const char *path) -> std::shared_ptr<Element> override;
+        auto addTemplate(const std::shared_ptr<Element> &parent, const char *path, const std::string &overrideRootName) -> std::shared_ptr<Element> override;
         auto getElementByName(const char *name) -> std::shared_ptr<Element> override;
         void registerWrapper(const std::shared_ptr<Element> &wrapper) override;
 
@@ -1287,33 +1304,32 @@ namespace ui {
         }
     }
 
-    std::shared_ptr<StageInterface::Element> StageInterfaceImpl::addTemplate(const std::shared_ptr<Element> &parent, const char *path) {
-        const std::shared_ptr<ElementImpl> parentImpl = ElementImpl::impl(parent);
-        if (parent && (parentImpl == nullptr || parentImpl->getName().empty())) {
-            _platform->logError("[StageInterfaceImpl::addTemplate] Parent for '%s' must have a name", path);
-            return nullptr;
-        }
+    std::shared_ptr<StageInterface::Element> StageInterfaceImpl::addTemplate(const std::shared_ptr<Element> &parent, const char *path, const std::string &overrideRootName) {
         const std::unique_ptr<util::Description> &desc = _resourceProvider->getPrefab(path);
         if (desc == nullptr) {
             return nullptr;
         }
 
-        const std::string prefix = parent ? parentImpl->getName() + "." : "";
+        const std::shared_ptr<ElementImpl> parentImpl = ElementImpl::impl(parent);
+        const bool global = parentImpl == nullptr || !parentImpl->getName().empty();
+        const std::string prefix = parentImpl && global ? parentImpl->getName() + "." : "";
         const std::map<std::string, const util::Description *> descs = desc->getDescriptions();
+        std::unordered_map<std::string, ElementPtr> made;
         ElementPtr root;
 
         for (const auto &elementDesc : descs) {
             if (const std::string *type = elementDesc.second->getString("type")) {
-                const std::string name = prefix + elementDesc.first;
-                const std::size_t dot = elementDesc.first.rfind('.');
+                const std::string localName = overrideRootName.empty() ? elementDesc.first : overrideRootName + elementDesc.first.substr(std::min(elementDesc.first.find('.'), elementDesc.first.size()));
+                const std::string name = prefix + localName;
+                const std::size_t dot = localName.rfind('.');
                 const bool isRoot = dot == std::string::npos;
 
-                if (isRoot && getElementByName(name.data())) {
+                if (isRoot && global && getElementByName(name.data())) {
                     _platform->logError("[StageInterfaceImpl::addTemplate] Element '%s' already exists", name.data());
                     return nullptr;
                 }
 
-                const ElementPtr elementParent = isRoot ? parent : getElementByName((prefix + elementDesc.first.substr(0, dot)).data());
+                const ElementPtr elementParent = isRoot ? parent : made[localName.substr(0, dot)];
                 const auto maker = uiElementMakers.find(*type);
                 ElementPtr element;
 
@@ -1322,7 +1338,10 @@ namespace ui {
                 }
                 if (std::shared_ptr<ElementImpl> impl = ElementImpl::impl(element)) {
                     impl->setName(name);
-                    _namedElements[name] = element;
+                    made[localName] = element;
+                    if (global) {
+                        _namedElements[name] = element;
+                    }
                     if (isRoot) {
                         if (parent == nullptr) {
                             _topLevelNamedElements[name] = element;
