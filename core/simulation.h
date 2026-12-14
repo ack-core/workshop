@@ -99,6 +99,12 @@ namespace core {
         //
         virtual auto addCircleCircleConstraintXZ(const BodyPtr &a, const BodyPtr &b, float distance) -> ConstraintPtr = 0;
 
+        // Create rigid constraint keeping circle at fixed XZ distance from convex vertex. Constraint lives while user holds its pointer
+        // Constrained circle and convex don't collide with each other
+        // @return nullptr if bodies are not a circle and a convex or vertex index is out of range
+        //
+        virtual auto addCircleConvexConstraintXZ(const BodyPtr &circleBody, const BodyPtr &convexBody, std::size_t convexVertexIndex, float distance) -> ConstraintPtr = 0;
+
         // Set global gravity applied to enabled movable bodies regardless of mass. Default is {0, 0, 0}
         // @gravity - direction of gravity, length is velocity gained per second. Y is ignored by XZ bodies
         //
