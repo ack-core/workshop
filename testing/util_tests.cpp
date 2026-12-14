@@ -1550,6 +1550,76 @@ namespace test {
         return true;
     }
 
+    bool util_space_map_ray_cell_size_test(const API &api) {
+        const core::SpaceMap::ObjectId count = 40;
+        core::SpaceMap maps[] = {core::SpaceMap(0.25f), core::SpaceMap(1.0f), core::SpaceMap(4.0f)};
+        std::vector<math::bound3f> boxes (count);
+        std::vector<bool> removed (count, false);
+        const auto center = [](core::SpaceMap::ObjectId i) {
+            return math::vector3f(float(i % 5) * 2.3f - 4.6f, float(i * 3 % 7) * 1.7f - 5.1f, float(i * 2 % 9) * 1.3f - 5.2f);
+        };
+        const auto place = [&](core::SpaceMap::ObjectId i, float size, bool add) {
+            const math::vector3f c = center(i);
+            const math::vector3f h = math::vector3f(0.5f, 0.3f, 0.4f) * size;
+            boxes[i] = {c.x - h.x, c.y - h.y, c.z - h.z, c.x + h.x, c.y + h.y, c.z + h.z};
+            for (auto &map : maps) {
+                add ? void(map.addObject(boxes[i])) : map.moveObject(i, boxes[i]);
+            }
+        };
+        const std::pair<math::vector3f, math::vector3f> rays[] = {
+            {{-3.7f, -2.1f, -4.3f}, {12.0f, 0.0f, 0.0f}}, {{0.0f, 0.0f, 0.0f}, {-12.0f, 0.0f, 0.0f}},
+            {{2.9f, 1.3f, 3.6f}, {0.0f, -12.0f, 0.0f}}, {{0.0f, 0.0f, 0.0f}, {0.0f, 12.0f, 0.0f}},
+            {{-1.1f, 0.0f, -6.0f}, {0.0f, 0.0f, 12.0f}}, {{2.3f, 3.4f, 5.0f}, {0.0f, 0.0f, -12.0f}},
+            {{-6.0f, -6.0f, 0.0f}, {12.0f, 12.0f, 0.0f}}, {{0.0f, 5.0f, -5.0f}, {0.0f, -10.0f, 10.0f}},
+            {{4.0f, -1.3f, -4.0f}, {-8.0f, 0.0f, 8.0f}}, {{-3.7f, -2.1f, -4.3f}, {7.0f, 3.0f, 5.0f}},
+            {{0.0f, 0.0f, 0.0f}, {-4.0f, 9.0f, -2.0f}}, {{2.9f, 1.3f, 3.6f}, {-3.0f, -5.0f, -11.0f}},
+            {center(7), {5.0f, -2.0f, 3.0f}}, {{-3.7f, 4.1f, 0.0f}, center(12) - math::vector3f(-3.7f, 4.1f, 0.0f)},
+        };
+        const auto check = [&] {
+            for (const auto &ray : rays) {
+                std::vector<core::SpaceMap::ObjectId> expected;
+                for (core::SpaceMap::ObjectId i = 0; i < count; i++) {
+                    if (!removed[i] && math::intersectSegmentBBox(ray.first, ray.second, boxes[i])) {
+                        expected.push_back(i);
+                    }
+                }
+                for (const auto &map : maps) {
+                    std::vector<core::SpaceMap::ObjectId> along;
+                    map.nearestObjectsAlongTheRay(ray.first, ray.second, [&along](core::SpaceMap::ObjectId id) { along.push_back(id); return false; });
+                    std::sort(along.begin(), along.end());
+                    if (along != expected) {
+                        api.platform->logMsg("[CHECK FAILED] ray %d, map %d", int(&ray - rays), int(&map - maps));
+                        return false;
+                    }
+                }
+            }
+            return true;
+        };
+
+        for (core::SpaceMap::ObjectId i = 0; i < count; i++) {
+            place(i, 0.1f + float(i % 8) * 0.84f, true);
+        }
+        EXPECT_TRUE(check());
+
+        for (core::SpaceMap::ObjectId i = 0; i < 8; i++) {
+            place(i, 6.0f - float(i % 8) * 0.84f, false);
+        }
+        for (const core::SpaceMap::ObjectId i : {9u, 21u, 33u}) {
+            removed[i] = true;
+            for (auto &map : maps) {
+                map.removeObject(i);
+            }
+        }
+        EXPECT_TRUE(check());
+
+        for (core::SpaceMap::ObjectId i = 0; i < 8; i++) {
+            place(i, 0.1f + float(i % 8) * 0.84f, false);
+        }
+        EXPECT_TRUE(check());
+
+        return true;
+    }
+
     bool util_random_source_test(const API &api) {
         util::RandomSource a (42, 7), b (42, 7), otherSeed (43, 7), otherSeq (42, 8);
         int seedDiffs = 0, seqDiffs = 0;
@@ -1747,6 +1817,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_ray_test);
         REGISTER_UNIT_TEST(util_space_map_diagonal_ray_test);
         REGISTER_UNIT_TEST(util_space_map_ray_check_result_test);
+        REGISTER_UNIT_TEST(util_space_map_ray_cell_size_test);
         REGISTER_UNIT_TEST(util_random_source_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_on_remove_test);
