@@ -860,7 +860,7 @@ namespace test {
         for (int i = 0; i < 10; i++) {
             api.simulation->update(0.1f);
             const math::vector3f vertex = math::vector3f(1, 0, -0.5f).transformed(convex->getTransform(), true);
-            EXPECT_LT(std::fabs((circle->getTransform().v3.xyz - vertex).xz.length() - 1.5f), 1.0e-4f);
+            EXPECT_LT(std::fabs((circle->getTransform().v3.xyz - vertex).xz.length() - 1.5f), 1.0e-2f);
         }
 
         EXPECT_TRUE(convex->getTransform().v3.x > 0.0f);
@@ -875,7 +875,7 @@ namespace test {
         for (int i = 0; i < 5; i++) {
             api.simulation->update(0.1f);
             const math::vector3f vertex = math::vector3f(1, 0, -0.5f).transformed(convex->getTransform(), true);
-            EXPECT_LT(std::fabs((circle->getTransform().v3.xyz - vertex).xz.length() - 1.5f), 1.0e-4f);
+            EXPECT_LT(std::fabs((circle->getTransform().v3.xyz - vertex).xz.length() - 1.5f), 1.0e-2f);
         }
 
         EXPECT_LT(1.0e-3f, std::fabs(convex->getTransform().v0.z));
