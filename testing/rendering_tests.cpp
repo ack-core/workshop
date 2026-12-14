@@ -3267,6 +3267,164 @@ namespace test {
 }
 
 namespace test {
+    class rendering_target_formats_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_target_formats_test>();
+        }
+        void init(const API &api) override {
+            // 8x8 targets are cleared, then their right half is overwritten by a quad
+            // 4x3 grid of cells checks cleared (left) and written (right) texels of each target texture: green if both match, red otherwise
+            //
+            const char *fillSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 1.0][1.0, 1.0][0.0, -1.0][1.0, -1.0]
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(2.5, -1.0, 0.125, 0.5);
+                }
+            )";
+            const char *fillMrtSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 1.0][1.0, 1.0][0.0, -1.0][1.0, -1.0]
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(1.5, -0.5, 0.0, 1.0);
+                    output_color[1] = float4(-2.0, 3.0, 0.0, 1.0);
+                    output_color[2] = float4(0.25, 8.0, 0.0, 1.0);
+                    output_color[3] = float4(-0.75, -4.0, 0.0, 1.0);
+                }
+            )";
+            const char *checkSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 0.0][0.4, 0.0][0.0, -0.4][0.4, -0.4]
+                }
+                const {
+                    offset : float4
+                    cleared : float4
+                    written : float4
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, 0.5, 1.0);
+                }
+                fssrc {
+                    float4 one = float4(1.0, 1.0, 1.0, 1.0);
+                    float err = _dot(_abs(_tex2d(0, float2(0.25, 0.5)) - const_cleared), one) + _dot(_abs(_tex2d(0, float2(0.75, 0.5)) - const_written), one);
+                    output_color[0] = _select(float4(1.0, 0.0, 0.0, 1.0), float4(0.0, 1.0, 0.0, 1.0), err < 0.01);
+                }
+            )";
+            _fillShader = api.rendering->createShader(fillSrc, foundation::InputLayout { .repeat = 4 });
+            _fillMrtShader = api.rendering->createShader(fillMrtSrc, foundation::InputLayout { .repeat = 4 });
+            _checkShader = api.rendering->createShader(checkSrc, foundation::InputLayout { .repeat = 4 });
+
+            for (std::uint32_t i = 0; i < 8; i++) {
+                _targets[i] = api.rendering->createRenderTarget(FORMATS[i], 1, 8, 8, false);
+            }
+            _mrtTarget = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RG16F, 4, 8, 8, false);
+        }
+        void updateAndDraw(const API &api) override {
+            const math::color clearColor = { 0.25f, 0.5f, 0.75f, 1.0f };
+            const math::vector4f r = { 0.25f, 0.0f, 0.0f, 1.0f };
+            const math::vector4f rg = { 0.25f, 0.5f, 0.0f, 1.0f };
+            const math::vector4f rgba = { 0.25f, 0.5f, 0.75f, 1.0f };
+            const Constants constants[12] = {
+                { { -0.95f, 0.95f, 0.0f, 0.0f }, r, { 1.0f, 0.0f, 0.0f, 1.0f } },
+                { { -0.45f, 0.95f, 0.0f, 0.0f }, r, { 2.5f, 0.0f, 0.0f, 1.0f } },
+                { { 0.05f, 0.95f, 0.0f, 0.0f }, r, { 2.5f, 0.0f, 0.0f, 1.0f } },
+                { { 0.55f, 0.95f, 0.0f, 0.0f }, rg, { 1.0f, 0.0f, 0.0f, 1.0f } },
+                { { -0.95f, 0.45f, 0.0f, 0.0f }, rg, { 2.5f, -1.0f, 0.0f, 1.0f } },
+                { { -0.45f, 0.45f, 0.0f, 0.0f }, rg, { 2.5f, -1.0f, 0.0f, 1.0f } },
+                { { 0.05f, 0.45f, 0.0f, 0.0f }, rgba, { 2.5f, -1.0f, 0.125f, 0.5f } },
+                { { 0.55f, 0.45f, 0.0f, 0.0f }, rgba, { 2.5f, -1.0f, 0.125f, 0.5f } },
+                { { -0.95f, -0.05f, 0.0f, 0.0f }, rg, { 1.5f, -0.5f, 0.0f, 1.0f } },
+                { { -0.45f, -0.05f, 0.0f, 0.0f }, rg, { -2.0f, 3.0f, 0.0f, 1.0f } },
+                { { 0.05f, -0.05f, 0.0f, 0.0f }, rg, { 0.25f, 8.0f, 0.0f, 1.0f } },
+                { { 0.55f, -0.05f, 0.0f, 0.0f }, rg, { -0.75f, -4.0f, 0.0f, 1.0f } },
+            };
+            for (std::uint32_t i = 0; i < 8; i++) {
+                api.rendering->forTarget(_targets[i], nullptr, clearColor, [&](foundation::RenderingInterface &rendering) {
+                    rendering.applyShader(_fillShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                    rendering.draw(1);
+                });
+            }
+            api.rendering->forTarget(_mrtTarget, nullptr, clearColor, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_fillMrtShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.draw(1);
+            });
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_checkShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+
+                for (std::uint32_t i = 0; i < 12; i++) {
+                    rendering.applyShaderConstants(&constants[i]);
+                    rendering.applyTextures({ { i < 8 ? _targets[i]->getTexture(0) : _mrtTarget->getTexture(i - 8), foundation::SamplerType::NEAREST } });
+                    rendering.draw(1);
+                }
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_fillShader, nullptr);
+            EXPECT_NOT_EQ(_fillMrtShader, nullptr);
+            EXPECT_NOT_EQ(_checkShader, nullptr);
+            EXPECT_EQ(_mrtTarget->getTextureCount(), 4);
+
+            auto targetIs = [this](std::uint32_t i) {
+                const foundation::RenderTargetPtr &t = _targets[i];
+                const foundation::RenderTexturePtr &tex = t->getTexture(0);
+                return t->getFormat() == FORMATS[i] && tex->getFormat() == FORMATS[i] && t->getWidth() == 8 && t->getHeight() == 8 && tex->getWidth() == 8 && tex->getHeight() == 8;
+            };
+            auto pixelIs = [frame](std::size_t x, std::size_t y, int g) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == 0 && p[1] == g && p[2] == 0 && p[3] == 255;
+            };
+
+            EXPECT_TRUE(targetIs(0));
+            EXPECT_TRUE(targetIs(1));
+            EXPECT_TRUE(targetIs(2));
+            EXPECT_TRUE(targetIs(3));
+            EXPECT_TRUE(targetIs(4));
+            EXPECT_TRUE(targetIs(5));
+            EXPECT_TRUE(targetIs(6));
+            EXPECT_TRUE(targetIs(7));
+            EXPECT_TRUE(pixelIs(64, 64, 255));     // R8UN
+            EXPECT_TRUE(pixelIs(192, 64, 255));    // R16F
+            EXPECT_TRUE(pixelIs(320, 64, 255));    // R32F
+            EXPECT_TRUE(pixelIs(448, 64, 255));    // RG8UN
+            EXPECT_TRUE(pixelIs(64, 192, 255));    // RG16F
+            EXPECT_TRUE(pixelIs(192, 192, 255));   // RG32F
+            EXPECT_TRUE(pixelIs(320, 192, 255));   // RGBA16F
+            EXPECT_TRUE(pixelIs(448, 192, 255));   // RGBA32F
+            EXPECT_TRUE(pixelIs(64, 320, 255));    // RG16F x4, texture 0
+            EXPECT_TRUE(pixelIs(192, 320, 255));   // RG16F x4, texture 1
+            EXPECT_TRUE(pixelIs(320, 320, 255));   // RG16F x4, texture 2
+            EXPECT_TRUE(pixelIs(448, 320, 255));   // RG16F x4, texture 3
+            EXPECT_TRUE(pixelIs(256, 448, 0));     // empty
+            return true;
+        }
+
+    private:
+        using F = foundation::RenderTextureFormat;
+        static constexpr F FORMATS[8] = { F::R8UN, F::R16F, F::R32F, F::RG8UN, F::RG16F, F::RG32F, F::RGBA16F, F::RGBA32F };
+        struct Constants {
+            math::vector4f offset;
+            math::vector4f cleared;
+            math::vector4f written;
+        };
+
+        foundation::RenderShaderPtr _fillShader;
+        foundation::RenderShaderPtr _fillMrtShader;
+        foundation::RenderShaderPtr _checkShader;
+        foundation::RenderTargetPtr _targets[8];
+        foundation::RenderTargetPtr _mrtTarget;
+    };
+}
+
+namespace test {
     void registerRenderingTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
@@ -3307,6 +3465,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_texture_bindings_state_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_const_block_typed_values_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_frame_vertex_statistics_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_target_formats_test);
 #ifndef PLATFORM_WASM
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
 #endif
