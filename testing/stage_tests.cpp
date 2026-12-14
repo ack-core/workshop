@@ -153,7 +153,7 @@ namespace test {
     }
 
     bool stage_anchor_target_rules_test(const API &api) {
-        api.platform->setSuppressOutput(true, false);
+        api.platform->setSuppressOutput(true, true);
         const float w = float(api.platform->getScreenWidth()) / api.platform->getScreenScale();
         const float h = float(api.platform->getScreenHeight()) / api.platform->getScreenScale();
         const math::vector4f box = math::vector4f(math::vector2f{1.0f, 2.0f}, math::vector2f{4.0f, 4.0f});
