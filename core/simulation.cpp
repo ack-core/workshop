@@ -729,7 +729,12 @@ namespace core {
             if (a.group && b.group && a.group != b.group) {
                 return false;
             }
-            a.group = b.group = a.group ? a.group : b.group ? b.group : ++_lastGroup;
+            std::uint32_t group = std::max(a.group, b.group);
+            if (group == 0) {
+                group = ++_lastGroup;
+            }
+            a.group = group;
+            b.group = group;
             return true;
         }
 
