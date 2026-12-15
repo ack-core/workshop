@@ -244,7 +244,8 @@ namespace core {
         foundation::RenderDataPtr voxels;
         std::vector<std::uint32_t> frameOffsets;
         std::uint32_t frameIndex = 0;
-        std::uint8_t effectId = 255;
+        std::optional<std::uint8_t> effectId;
+        math::vector3f effectArgs;
         util::Description description;
         math::bound3f bbox;
         MeshConstants constants;
@@ -276,9 +277,10 @@ namespace core {
         void setFrame(std::uint32_t index) override {
             frameIndex = std::min(index, std::uint32_t(frameOffsets.size()) - 1);
         }
-        void setEffect(std::uint8_t id) override {
+        void setEffect(const std::optional<std::uint8_t> &id, const math::vector3f &args) override {
             effectId = id;
-            constants.effect.x = float(id) / 255.0f;
+            effectArgs = args;
+            constants.effect.x = float(id.value_or(255)) / 255.0f;
         }
         std::uint32_t getFrameCount() const override {
             return std::uint32_t(frameOffsets.size());
@@ -695,15 +697,11 @@ namespace core {
         };
 
         const std::uint8_t effectId;
-        math::vector4f args;
+        const foundation::RenderShaderPtr shader;
 
     public:
-        MeshEffectImpl(std::uint8_t effectId) : effectId(effectId), args(0.0f, 0.0f, 0.0f, float(effectId) / 255.0f) {}
+        MeshEffectImpl(std::uint8_t effectId, const foundation::RenderShaderPtr &shader) : effectId(effectId), shader(shader) {}
         ~MeshEffectImpl() override {}
-
-        void setArgs(const math::vector3f &value) override {
-            args = math::vector4f(value, args.w);
-        }
     };
 
     //---
@@ -729,12 +727,14 @@ namespace core {
         auto addVegetation(const ByteDataPtr &map, const math::vector3i &margs, const util::Description &desc, const std::vector<std::pair<std::uint32_t, ByteDataPtr>> &vxm) -> VegetationPtr override;
         auto addParticles(const foundation::RenderTexturePtr &tx, const foundation::RenderTexturePtr &map, const util::Description &description) -> ParticlesPtr override;
         auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer) -> CustomMeshPtr override;
-        auto addMeshEffect(std::uint8_t effectId) -> MeshEffectPtr override;
+        auto addMeshEffect(std::uint8_t effectId, const char *shaderFunc) -> MeshEffectPtr override;
+
         auto getCameraPosition() const -> math::vector3f override;
         auto getCameraDirection() const -> math::vector3f override;
         auto getCameraRight() const -> math::vector3f override;
         auto getScreenCoordinates(const math::vector3f &worldPosition) const -> math::vector2f override;
         auto getWorldDirection(const math::vector2f &screenPosition, math::vector3f *outCamPosition) const -> math::vector3f override;
+        
         void updateAndDraw(float dtSec) override;
         
         void setLinesDrawingEnabled(bool enabled) override;
@@ -773,7 +773,6 @@ namespace core {
         foundation::RenderShaderPtr _groundMeshShader;
         foundation::RenderShaderPtr _vegetationShader;
         foundation::RenderShaderPtr _particlesShader;
-        foundation::RenderShaderPtr _meshEffectShader;
 
         foundation::RenderTargetPtr _gbuffer;
         foundation::RenderTargetPtr _img;
@@ -1176,7 +1175,7 @@ namespace {
             output_color[0] = _tex2d(0, input_uv);
         }
     )";
-    const char *g_meshEffectShaderSrc = R"(
+    const char *g_meshEffectShaderHeadSrc = R"(
         fixed {
             corner[4] : float2 = [0, 1][1, 1][0, 0][1, 0]
         }
@@ -1187,17 +1186,18 @@ namespace {
         inout {
             uv : float2
         }
-        fndef effect(float4 color, float1 cover, float3 args) -> float4 {
-            return _lerp(color, float4(1.0, 0.0, 0.0, 0.5), cover);
+        fndef cover(float2 uv) -> float1 {
+            return _step(_abs(_tex2d(1, uv).x - const_args.w), 0.5 / 255.0);
         }
+    )";
+    const char *g_meshEffectShaderTailSrc = R"(
         vssrc {
             float2 position = _lerp(const_rect.xy, const_rect.zw, fixed_corner[repeat_ID]);
             output_position = float4(position, 0.1, 1.0);
             output_uv = position * float2(0.5, -0.5) + float2(0.5, 0.5);
         }
         fssrc {
-            float1 cover = _step(_abs(_tex2d(1, input_uv).x - const_args.w), 0.5 / 255.0);
-            output_color[0] = effect(_tex2d(0, input_uv), cover, const_args.xyz);
+            output_color[0] = effect(_tex2d(0, input_uv), input_uv, const_args.xyz);
         }
     )";
 }
@@ -1264,8 +1264,12 @@ namespace core {
         return _boundingSpheres.emplace_back(std::make_shared<BoundingSphereImpl>(position, radius, rgba));
     }
     
-    SceneInterface::MeshEffectPtr SceneInterfaceImpl::addMeshEffect(std::uint8_t effectId) {
-        return _meshEffects.emplace_back(std::make_shared<MeshEffectImpl>(effectId));
+    SceneInterface::MeshEffectPtr SceneInterfaceImpl::addMeshEffect(std::uint8_t effectId, const char *shaderFunc) {
+        const std::string source = std::string(g_meshEffectShaderHeadSrc) + shaderFunc + g_meshEffectShaderTailSrc;
+        const foundation::RenderShaderPtr shader = _rendering->createShader(source.c_str(), foundation::InputLayout{
+            .repeat = 4
+        });
+        return _meshEffects.emplace_back(std::make_shared<MeshEffectImpl>(effectId, shader));
     }
 
     SceneInterface::BoundingBoxPtr SceneInterfaceImpl::addBoundingBox(const math::vector3f &position, const math::bound3f &bbox, const math::color &rgba) {
@@ -1387,9 +1391,6 @@ namespace core {
             _particlesShader = _rendering->createShader(g_particlesShaderSrc, foundation::InputLayout{
                 .repeat = 4
             });
-            _meshEffectShader = _rendering->createShader(g_meshEffectShaderSrc, foundation::InputLayout{
-                .repeat = 4
-            });
             _gbufferToImgShader = _rendering->createShader(g_gbufferToImgShaderSrc, foundation::InputLayout{
                 .repeat = 4
             });
@@ -1485,17 +1486,17 @@ namespace core {
             _rendering->forTarget(nullptr, _gbuffer->getDepth(), std::nullopt, [&](foundation::RenderingInterface &rendering) {
                 drawCustomMeshes(rendering, false, foundation::BlendType::MIXING);
 
-                rendering.applyShader(_meshEffectShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED);
-                rendering.applyTextures({
-                    {_img->getTexture(0), foundation::SamplerType::NEAREST},
-                    {_gbuffer->getTexture(1), foundation::SamplerType::NEAREST},
-                });
                 for (const auto &effect : _meshEffects) {
+                    rendering.applyShader(effect->shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED);
+                    rendering.applyTextures({
+                        {_img->getTexture(0), foundation::SamplerType::NEAREST},
+                        {_gbuffer->getTexture(1), foundation::SamplerType::NEAREST},
+                    });
                     for (const auto &voxelMesh : _voxelMeshes) {
                         if (voxelMesh->enabled && voxelMesh->effectId == effect->effectId) {
                             const MeshEffectImpl::Constants constants = {
                                 .rect = _getScreenRect(voxelMesh->bbox, voxelMesh->constants.transform),
-                                .args = effect->args
+                                .args = math::vector4f(voxelMesh->effectArgs, float(effect->effectId) / 255.0f)
                             };
                             if (constants.rect.x < constants.rect.z && constants.rect.y < constants.rect.w) {
                                 rendering.applyShaderConstants(&constants);

@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 namespace core {
     // Interface provides 3D-scene with camera and drawable objects. Scene keeps objects alive while user holds their pointers. 
@@ -59,7 +60,7 @@ namespace core {
             virtual void setTransform(const math::transform3f &trfm) = 0;
             virtual void setPosition(const math::vector3f &pos) = 0;
             virtual void setFrame(std::uint32_t index) = 0;
-            virtual void setEffect(std::uint8_t id) = 0;
+            virtual void setEffect(const std::optional<std::uint8_t> &id, const math::vector3f &args = {0.0f, 0.0f, 0.0f}) = 0;
             virtual auto getFrameCount() const -> std::uint32_t = 0;
             virtual auto getDescription() const -> const util::Description & = 0;
             virtual ~VoxelMesh() = default;
@@ -91,7 +92,6 @@ namespace core {
             virtual ~CustomMesh() = default;
         };
         struct MeshEffect {
-            virtual void setArgs(const math::vector3f &args) = 0;
             virtual ~MeshEffect() = default;
         };
 
@@ -194,10 +194,17 @@ namespace core {
         //
         virtual auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer) -> CustomMeshPtr = 0;
 
-        // Screen-space effect drawn before particles over voxel meshes with matching effect id (see VoxelMesh::setEffect)
-        // Quad covers 'bbmin'..'bbmax' bounds from voxel mesh description
+        // Screen-space effect drawn over voxel meshes with matching effect id (see VoxelMesh::setEffect)
+        // @shaderFunc  - shader function with strict signature fndef effect(float4 color, float2 uv, float3 args) -> float4 { ... }
+        //                color : screen color
+        //                uv    : screen uv. Texture slot 0 - screen color, slot 1 - effect id in .x
+        //                args  : from VoxelMesh::setEffect
+        // 
+        //                Other fndef blocks can be placed before it
+        //                Available function:
+        //                    cover(float2 uv) -> float1 : 1 when pixel at uv belongs to mesh, 0 otherwise
         //
-        virtual auto addMeshEffect(std::uint8_t effectId) -> MeshEffectPtr = 0;
+        virtual auto addMeshEffect(std::uint8_t effectId, const char *shaderFunc) -> MeshEffectPtr = 0;
 
         // Camera properties in world space
         //
