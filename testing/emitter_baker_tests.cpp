@@ -1296,6 +1296,103 @@ namespace test {
     };
 }
 
+namespace test {
+    class emitter_baker_converging_to_point_from_square_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<emitter_baker_converging_to_point_from_square_test>();
+        }
+        void init(const API &api) override {
+            // Start and end shapes have different types, particles are placed linearly in birth order
+            // Left: from a point to 10x10 square outline 10 units above: square spiral pyramid
+            // Middle: from 10x10 square outline to a point 10 units above: inverted pyramid with apex at the top
+            // Right: from disk outline (radius 6) tilted perpendicular to the diagonal offset (7, 7, 0) to axis-aligned 6x6 square outline
+            //
+            using ShapeType = core::EmitterBaker::ShapeType;
+            const core::EmitterBakerPtr fanning = makeShapeToShapeBaker(ShapeType::DISK, 0.0f, ShapeType::BOX, 10.0f, {0.0f, 10.0f, 0.0f});
+            const core::EmitterBakerPtr converging = makeShapeToShapeBaker(ShapeType::BOX, 10.0f, ShapeType::DISK, 0.0f, {0.0f, 10.0f, 0.0f});
+            const core::EmitterBakerPtr diagonal = makeShapeToShapeBaker(ShapeType::DISK, 12.0f, ShapeType::BOX, 6.0f, {7.0f, 7.0f, 0.0f});
+            const core::EmitterBakerPtr bakers[] = {fanning, converging, diagonal};
+            const float positions[] = {-12.0f, 0.0f, 10.0f};
+            const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
+            _boundsValid = [&] {
+                EXPECT_TRUE(fanning->getMaxXYZ().x > 4.0f);                             // fanning: ~4.4 in X near y = 8.8
+                EXPECT_TRUE(fanning->getMaxXYZ().x < 5.0f);                             // fanning: square isn't reached (9.8 of ~11..12 units path)
+                EXPECT_TRUE(fanning->getMinXYZ().z < -4.0f);                            // fanning: ~4.4 in Z near y = 8.8
+                EXPECT_TRUE(fanning->getMinXYZ().z > -5.0f);                            // fanning: square isn't reached
+                EXPECT_EQ_F(fanning->getMinXYZ().y, 0.0f);                              // fanning: starts from the point
+                EXPECT_TRUE(fanning->getMaxXYZ().y > 8.5f);                             // fanning: rises ~8.8
+                EXPECT_EQ_F(converging->getMaxXYZ().x, 5.0f);                           // converging: starts from the square in X
+                EXPECT_EQ_F(converging->getMinXYZ().z, -5.0f);                          // converging: starts from the square in Z
+                EXPECT_EQ_F(converging->getMinXYZ().y, 0.0f);                           // converging: starts at the ground
+                EXPECT_TRUE(converging->getMaxXYZ().y > 8.5f);                          // converging: rises ~8.8
+                EXPECT_TRUE(converging->getMaxXYZ().y < 10.0f);                         // converging: point isn't reached
+                EXPECT_TRUE(diagonal->getMaxXYZ().x > 6.0f);                            // diagonal: approaches the box around (7, 7) in X
+                EXPECT_TRUE(diagonal->getMaxXYZ().y > 6.0f);                            // diagonal: approaches the box around (7, 7) in Y
+                EXPECT_TRUE(diagonal->getMinXYZ().x > -4.5f);                           // diagonal: disk tilted around Z, x = -4.2
+                EXPECT_TRUE(diagonal->getMinXYZ().y > -4.5f);                           // diagonal: disk tilted around Z, y = -4.2
+                EXPECT_TRUE(diagonal->getMaxXYZ().x + diagonal->getMinXYZ().x > 2.0f);  // diagonal: skewed towards the offset in X
+                EXPECT_TRUE(diagonal->getMaxXYZ().y + diagonal->getMinXYZ().y > 1.5f);  // diagonal: skewed towards the offset in Y
+                EXPECT_TRUE(diagonal->getMaxXYZ().z > 5.5f);                            // diagonal: disk radius 6 along Z
+                EXPECT_TRUE(diagonal->getMinXYZ().z < -5.5f);                           // diagonal: disk radius 6 along Z
+                return true;
+            }();
+
+            api.scene->setCameraLookAt({0.0f, 20.0f, 48.0f}, {0.0f, 4.0f, 0.0f});
+
+            for (std::size_t i = 0; i < 3; i++) {
+                _particles[i] = api.scene->addParticles(texture, bakers[i]->getMap(api.rendering), bakers[i]->getDescription());
+                _particles[i]->setPosition({positions[i], 0.0f, 0.0f});
+                _particles[i]->setTimings(1.5f, 0.0f, {});
+            }
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return _boundsValid && outOfThresholdPixelCount <= 256;
+        }
+
+    private:
+        // Looped emitter: particles fly 10 units during 1 second from 'start' shape to 'end' shape at 'offset'
+        //
+        static auto makeShapeToShapeBaker(core::EmitterBaker::ShapeType startType, float startSize, core::EmitterBaker::ShapeType endType, float endSize, const math::vector3f &offset) -> core::EmitterBakerPtr {
+            auto shapeArgs = [](core::EmitterBaker::ShapeType type, float size) {
+                return type == core::EmitterBaker::ShapeType::BOX ? math::vector3f(size, 0.0f, size) : math::vector3f(size, 0.0f, 0.0f);
+            };
+
+            util::Description desc;
+            desc.setInteger("emissionTimeMs", 1000);
+            desc.setInteger("particleLifeTimeMs", 1000);
+            desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+            desc.setInteger("particlesToEmit", 200);
+            desc.setBool("looped", true);
+            desc.setInteger("randomSeed", 1);
+            desc.setInteger("startShapeType", std::int64_t(startType));
+            desc.setVector3f("startShapeArgs", shapeArgs(startType, startSize));
+            desc.setInteger("endShapeType", std::int64_t(endType));
+            desc.setVector3f("endShapeArgs", shapeArgs(endType, endSize));
+            desc.setVector3f("endShapeOffset", offset);
+            desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("emissionGraphData", "0 1 0");
+            desc.setString("widthGraphData", "0 0.3 0");
+            desc.setString("heightGraphData", "0 0.3 0");
+            desc.setString("speedGraphData", "0 10 0");
+            desc.setString("alphaGraphData", "0 1 0");
+
+            core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->refresh();
+            return baker;
+        }
+
+        bool _boundsValid = false;
+        core::SceneInterface::ParticlesPtr _particles[3];
+    };
+}
+
 // Screenshot tests are named by visual effect: emitter_baker_<motion>_from_<start shape>_test
 //
 namespace test {
@@ -1323,5 +1420,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_long_lived_from_point_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_oriented_from_point_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_burst_from_disk_test);
+        REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_converging_to_point_from_square_test);
     }
 }
