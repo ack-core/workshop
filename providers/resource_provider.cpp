@@ -607,6 +607,7 @@ namespace resource {
                                 }
                                 else {
                                     self->_platform->logError("[ResourceProviderImpl::getOrLoadVoxelMesh] '%s' is not a valid vxm file", path.data());
+                                    completion(nullptr, {}, {});
                                 }
                             }
                         }));
