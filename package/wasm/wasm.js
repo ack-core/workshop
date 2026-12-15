@@ -93,6 +93,7 @@ var resizeTimeoutHandler = null;
 var refreshCounter = 0;
 var uiEditor = { msgHandler: null, sendMsg: function(msg, data) {} };
 var keyCount = 0;
+var fileQueue = Promise.resolve();
 
 const keyboardMap = {
     KeyA: 0,  KeyB:  1, KeyC:  2, KeyD:  3, KeyE:  4, KeyF:  5, KeyG:  6, KeyH:  7, KeyI:  8, KeyJ:  9, KeyK: 10, KeyL: 11, KeyM: 12, KeyN: 13, KeyO: 14,
@@ -204,7 +205,7 @@ const imports = {
             const u16path = new Uint16Array(memory.buffer, block, pathLen);
             const path = String.fromCharCode(...u16path);
 
-            fetch(path, {cache: "no-store"}).then(response => {
+            fileQueue = fileQueue.then(() => fetch(path, {cache: "no-store"})).then(response => {
                 if (response.ok) {
                     return response.arrayBuffer();
                 }
@@ -229,7 +230,7 @@ const imports = {
             const path = String.fromCharCode(...u16path);
             
             if (editorRootDirectory) {
-                editorRootDirectory.getDirectoryHandle("resources").then(async handle => {
+                fileQueue = fileQueue.then(() => editorRootDirectory.getDirectoryHandle("resources")).then(async handle => {
                     const pathParts = path.split('/');
                     for (let i = 0; i < pathParts.length; i++) {
                         if (i == pathParts.length - 1) {
@@ -262,7 +263,7 @@ const imports = {
                 });
             }
             else {
-                instance.exports.fileSaved(block, pathLen, false);
+                fileQueue = fileQueue.then(() => instance.exports.fileSaved(block, pathLen, false));
             }
         },
         js_editorMsg: function(msg, msglen, data, dataLen) {
