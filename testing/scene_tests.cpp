@@ -1423,7 +1423,7 @@ namespace test {
             _textured = api.scene->addVegetation(texturedMap, {2, 2, 1}, util::Description::parse("textureRowSize : integer = 2"), texture);
             _textured->setTransform(transform);
             _textured->setPosition({-1.0f, 0.0f, -1.0f});
-            _voxel = api.scene->addVegetation(voxelMap, {2, 2, 1}, util::Description::parse("geometry : integer = 2"), vxm);
+            _voxel = api.scene->addVegetation(voxelMap, {2, 2, 3},util::Description::parse("geometry : integer = 2"), vxm);
             _voxel->setTransform(transform);
             _voxel->setPosition({2.0f, 0.0f, -1.0f});
         }
