@@ -741,7 +741,9 @@ namespace test {
         core::SceneInterface::LineSetPtr _lines;
         core::SceneInterface::BoundingBoxPtr _box;
     };
+}
 
+namespace test {
     class scene_wireframe_disabled_object_types_test : public scene_wireframe_object_types_test {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
