@@ -242,6 +242,9 @@ namespace test {
         using Args = foundation::PlatformPointerEventArgs;
         Args received {};
 
+        EXPECT_EQ(api.platform->getScreenWidth(), float(foundation::TESTING_RENDER_WIDTH));
+        EXPECT_EQ(api.platform->getScreenHeight(), float(foundation::TESTING_RENDER_HEIGHT));
+
         const foundation::EventHandlerToken receiver = api.platform->addPointerEventHandler([&](const Args &args) {
             received = args;
             return false;
@@ -276,9 +279,6 @@ namespace test {
     bool platform_pointer_window_edges_test(const API &api) {
         using Args = foundation::PlatformPointerEventArgs;
         Args received {};
-
-        EXPECT_EQ(api.platform->getScreenWidth(), float(foundation::TESTING_RENDER_WIDTH));
-        EXPECT_EQ(api.platform->getScreenHeight(), float(foundation::TESTING_RENDER_HEIGHT));
 
         const foundation::EventHandlerToken receiver = api.platform->addPointerEventHandler([&](const Args &args) {
             received = args;
