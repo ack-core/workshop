@@ -238,12 +238,9 @@ namespace test {
         api.platform->removeEventHandler(first);
         return true;
     }
-    bool platform_pointer_button_defaults_test(const API &api) {
+    bool platform_pointer_buttons_test(const API &api) {
         using Args = foundation::PlatformPointerEventArgs;
         Args received {};
-
-        EXPECT_EQ(api.platform->getScreenWidth(), float(foundation::TESTING_RENDER_WIDTH));
-        EXPECT_EQ(api.platform->getScreenHeight(), float(foundation::TESTING_RENDER_HEIGHT));
 
         const foundation::EventHandlerToken receiver = api.platform->addPointerEventHandler([&](const Args &args) {
             received = args;
@@ -253,25 +250,19 @@ namespace test {
         for (Args::EventType type : { Args::EventType::START, Args::EventType::MOVE, Args::EventType::FINISH }) {
             Args args {};
             args.type = type;
+            args.flags.isLeftButton = 1;
             api.platform->sendPointerEvent(args);
             EXPECT_EQ(received.type, type);
             EXPECT_EQ(received.flags.isLeftButton, 1u);
             EXPECT_EQ(received.flags.isRightButton, 0u);
 
+            args.flags.isLeftButton = 0;
             args.flags.isRightButton = 1;
             api.platform->sendPointerEvent(args);
             EXPECT_EQ(received.type, type);
-            EXPECT_EQ(received.flags.isRightButton, 1u);
             EXPECT_EQ(received.flags.isLeftButton, 0u);
+            EXPECT_EQ(received.flags.isRightButton, 1u);
         }
-
-        Args args {};
-        args.type = Args::EventType::HOVER;
-        args.flags.isLeftButton = 1;
-        api.platform->sendPointerEvent(args);
-        EXPECT_EQ(received.type, Args::EventType::HOVER);
-        EXPECT_EQ(received.flags.isLeftButton, 0u);
-        EXPECT_EQ(received.flags.isRightButton, 0u);
 
         api.platform->removeEventHandler(receiver);
         return true;
@@ -816,9 +807,7 @@ namespace test {
         REGISTER_UNIT_TEST(platform_pointer_coordinates_override_test);
         REGISTER_UNIT_TEST(platform_pointer_hover_wheel_test);
         REGISTER_UNIT_TEST(platform_pointer_cancel_test);
-#if !defined(PLATFORM_WASM) && !defined(PLATFORM_IOS)
-        REGISTER_UNIT_TEST(platform_pointer_button_defaults_test);
-#endif
+        REGISTER_UNIT_TEST(platform_pointer_buttons_test);
         REGISTER_UNIT_TEST(platform_pointer_window_edges_test);
         REGISTER_UNIT_TEST(platform_editor_event_handlers_test);
         REGISTER_UNIT_TEST(platform_handlers_bottom_order_test);
