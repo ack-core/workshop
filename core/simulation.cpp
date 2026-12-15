@@ -20,6 +20,7 @@ namespace core {
     public:
         const float invMass;
         math::transform3f transform;
+        std::uint32_t group = 0;
 
     public:
         DynamicBodyBaseXZ(float m) : invMass(m >= 1.0f ? 1.0f / m : 0.0f), transform(math::transform3f::identity()) {
@@ -83,7 +84,6 @@ namespace core {
     public:
         const float radius;
         SpaceMapXZ::ObjectId spaceId = SpaceMapXZ::INVALID_ID;
-        std::uint32_t group = 0;
 
     public:
         CircleXZImpl(const core::SceneInterfacePtr &scene, float m, float r) : DynamicBodyBaseXZ(m), radius(r) {
@@ -483,6 +483,53 @@ namespace core {
 }
 
 namespace core {
+    class CircleConvexConstraintXZImpl : public SimulationInterface::Constraint {
+    public:
+        const std::weak_ptr<CircleXZImpl> circle;
+        const std::weak_ptr<ConvexXZImpl> convex;
+        const std::size_t vertexIndex;
+        const float distance;
+
+    public:
+        CircleConvexConstraintXZImpl(const core::SceneInterfacePtr &scene, const std::shared_ptr<CircleXZImpl> &circle, const std::shared_ptr<ConvexXZImpl> &convex, std::size_t vertexIndex, float distance) : circle(circle), convex(convex), vertexIndex(vertexIndex), distance(distance) {
+            _visual = scene->addLineSet();
+        }
+        ~CircleConvexConstraintXZImpl() override {}
+
+        bool isExpired() const {
+            return circle.expired() || convex.expired();
+        }
+        void resolve() {
+            const std::shared_ptr<CircleXZImpl> c = circle.lock();
+            const std::shared_ptr<ConvexXZImpl> p = convex.lock();
+
+            if (c->enabled && p->enabled) {
+                const math::vector3f vertex = p->points[vertexIndex];
+                const math::vector3f d = c->transform.v3.xyz - vertex;
+                const float current = d.xz.length();
+
+                if (current > std::numeric_limits<float>::epsilon()) {
+                    CollisionInfo info;
+                    info.normal = math::vector3f(d.x / current, 0.0f, d.z / current);
+                    info.penetration = distance - current;
+                    resolveCollisionXZ(info, *p, *c, vertex);
+                }
+            }
+        }
+        void updateVisual() {
+            const std::shared_ptr<CircleXZImpl> c = circle.lock();
+            const std::shared_ptr<ConvexXZImpl> p = convex.lock();
+
+            _visual->setEnabled(c->enabled && p->enabled);
+            _visual->setLine(0, p->points[vertexIndex], c->transform.v3.xyz, {0.0f, 0.5f, 1.0f, 0.7f});
+        }
+
+    private:
+        core::SceneInterface::LineSetPtr _visual;
+    };
+}
+
+namespace core {
     class SimulationInterfaceImpl : public SimulationInterface {
     public:
         SimulationInterfaceImpl(const foundation::PlatformInterfacePtr &platform, const core::SceneInterfacePtr &scene) : _platform(platform), _scene(scene) {}
@@ -526,12 +573,30 @@ namespace core {
             const std::shared_ptr<CircleXZImpl> first = std::static_pointer_cast<CircleXZImpl>(a);
             const std::shared_ptr<CircleXZImpl> second = std::static_pointer_cast<CircleXZImpl>(b);
 
-            if (first->group && second->group && first->group != second->group) {
+            if (_joinGroups(*first, *second) == false) {
                 _platform->logError("[SimulationInterfaceImpl::addCircleCircleConstraintXZ] Bodies belong to different constraint groups");
                 return nullptr;
             }
-            first->group = second->group = first->group ? first->group : second->group ? second->group : ++_lastGroup;
             return _constraintsCircleCircleXZ.emplace_back(std::make_shared<CircleCircleConstraintXZImpl>(_scene, first, second, distance));
+        }
+
+        auto addCircleConvexConstraintXZ(const BodyPtr &circleBody, const BodyPtr &convexBody, std::size_t convexVertexIndex, float distance) -> ConstraintPtr override {
+            if (circleBody == nullptr || convexBody == nullptr || circleBody->getType() != ShapeType::CircleXZ || convexBody->getType() != ShapeType::ConvexXZ) {
+                _platform->logError("[SimulationInterfaceImpl::addCircleConvexConstraintXZ] Invalid bodies");
+                return nullptr;
+            }
+            const std::shared_ptr<CircleXZImpl> circle = std::static_pointer_cast<CircleXZImpl>(circleBody);
+            const std::shared_ptr<ConvexXZImpl> convex = std::static_pointer_cast<ConvexXZImpl>(convexBody);
+
+            if (convexVertexIndex >= convex->points.size()) {
+                _platform->logError("[SimulationInterfaceImpl::addCircleConvexConstraintXZ] Vertex index is out of range");
+                return nullptr;
+            }
+            if (_joinGroups(*circle, *convex) == false) {
+                _platform->logError("[SimulationInterfaceImpl::addCircleConvexConstraintXZ] Bodies belong to different constraint groups");
+                return nullptr;
+            }
+            return _constraintsCircleConvexXZ.emplace_back(std::make_shared<CircleConvexConstraintXZImpl>(_scene, circle, convex, convexVertexIndex, distance));
         }
 
         void setGravity(const math::vector3f &gravity) override {
@@ -552,8 +617,12 @@ namespace core {
             std::erase_if(_constraintsCircleCircleXZ, [](const std::shared_ptr<CircleCircleConstraintXZImpl> &constraint) {
                 return constraint->isExpired();
             });
+            util::cleanupUnused(_constraintsCircleConvexXZ);
+            std::erase_if(_constraintsCircleConvexXZ, [](const std::shared_ptr<CircleConvexConstraintXZImpl> &constraint) {
+                return constraint->isExpired();
+            });
 
-            _statistics = StatInfo {_circlesXZ.size(), _convexesXZ.size(), _obstaclesXZ.size(), _constraintsCircleCircleXZ.size()};
+            _statistics = StatInfo {_circlesXZ.size(), _convexesXZ.size(), _obstaclesXZ.size(), _constraintsCircleCircleXZ.size() + _constraintsCircleConvexXZ.size()};
 
             for (std::shared_ptr<CircleXZImpl> &obj : _circlesXZ) {
                 if (obj->enabled && obj->movable) {
@@ -567,6 +636,9 @@ namespace core {
             }
 
             for (std::shared_ptr<CircleCircleConstraintXZImpl> &constraint : _constraintsCircleCircleXZ) {
+                constraint->resolve();
+            }
+            for (std::shared_ptr<CircleConvexConstraintXZImpl> &constraint : _constraintsCircleConvexXZ) {
                 constraint->resolve();
             }
 
@@ -605,7 +677,7 @@ namespace core {
                     continue;
                 }
                 for (std::size_t c = 0; c < _circlesXZ.size(); c++) {
-                    if (_circlesXZ[c]->enabled) {
+                    if (_circlesXZ[c]->enabled && (convex.group == 0 || convex.group != _circlesXZ[c]->group)) {
                         _statistics.collisionChecksCount++;
                         if (checkCollisionCirclePolygonXZ(*_circlesXZ[c], convex.points, info, contact)) {
                             resolveCollisionXZ(info, convex, *_circlesXZ[c], contact);
@@ -643,10 +715,27 @@ namespace core {
             for (std::shared_ptr<CircleCircleConstraintXZImpl> &constraint : _constraintsCircleCircleXZ) {
                 constraint->updateVisual();
             }
+            for (std::shared_ptr<CircleConvexConstraintXZImpl> &constraint : _constraintsCircleConvexXZ) {
+                constraint->updateVisual();
+            }
         }
 
         auto getStatistics() const -> const StatInfo & override {
             return _statistics;
+        }
+
+    private:
+        bool _joinGroups(DynamicBodyBaseXZ &a, DynamicBodyBaseXZ &b) {
+            if (a.group && b.group && a.group != b.group) {
+                return false;
+            }
+            std::uint32_t group = std::max(a.group, b.group);
+            if (group == 0) {
+                group = ++_lastGroup;
+            }
+            a.group = group;
+            b.group = group;
+            return true;
         }
 
     private:
@@ -661,6 +750,7 @@ namespace core {
         std::vector<std::shared_ptr<ConvexXZImpl>> _convexesXZ;
         std::vector<std::shared_ptr<ObstaclePolygonXZImpl>> _obstaclesXZ;
         std::vector<std::shared_ptr<CircleCircleConstraintXZImpl>> _constraintsCircleCircleXZ;
+        std::vector<std::shared_ptr<CircleConvexConstraintXZImpl>> _constraintsCircleConvexXZ;
 
         SpaceMapXZ _circlesMap = SpaceMapXZ(1.0f);
         std::vector<CircleXZImpl *> _circlesBySpaceId;

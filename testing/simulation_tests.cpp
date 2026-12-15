@@ -840,6 +840,67 @@ namespace test {
         }
         return true;
     }
+
+    bool simulationCircleConvexConstraint(const API &api) {
+        api.platform->setSuppressOutput(false, true);
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 500});
+        core::SimulationInterface::BodyPtr circle = addTestCircle(api, {2.5f, 0, 499.5f}, {1, 0, 0});
+        core::SimulationInterface::BodyPtr otherA = addTestCircle(api, {0, 0, 510}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr otherB = addTestCircle(api, {2, 0, 510}, {0, 0, 0});
+        core::SimulationInterface::ConstraintPtr other = api.simulation->addCircleCircleConstraintXZ(otherA, otherB, 2.0f);
+        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addCircleConvexConstraintXZ(circle, convex, 1, 1.5f);
+        EXPECT_TRUE(constraint != nullptr);
+        EXPECT_TRUE(api.simulation->addCircleConvexConstraintXZ(convex, circle, 1, 1.5f) == nullptr);
+        EXPECT_TRUE(api.simulation->addCircleConvexConstraintXZ(circle, otherA, 1, 1.5f) == nullptr);
+        EXPECT_TRUE(api.simulation->addCircleConvexConstraintXZ(circle, addTestWall(api), 1, 1.5f) == nullptr);
+        EXPECT_TRUE(api.simulation->addCircleConvexConstraintXZ(circle, nullptr, 1, 1.5f) == nullptr);
+        EXPECT_TRUE(api.simulation->addCircleConvexConstraintXZ(circle, convex, 4, 1.5f) == nullptr);
+        EXPECT_TRUE(api.simulation->addCircleConvexConstraintXZ(otherA, convex, 1, 1.5f) == nullptr);
+
+        for (int i = 0; i < 10; i++) {
+            api.simulation->update(0.1f);
+            const math::vector3f vertex = math::vector3f(1, 0, -0.5f).transformed(convex->getTransform(), true);
+            EXPECT_LT(std::fabs((circle->getTransform().v3.xyz - vertex).xz.length() - 1.5f), 1.0e-2f);
+        }
+
+        EXPECT_TRUE(convex->getTransform().v3.x > 0.0f);
+        return true;
+    }
+
+    bool simulationCircleConvexConstraintRotation(const API &api) {
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 520});
+        core::SimulationInterface::BodyPtr circle = addTestCircle(api, {1, 0, 518}, {0, 0, -1});
+        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addCircleConvexConstraintXZ(circle, convex, 1, 1.5f);
+
+        for (int i = 0; i < 5; i++) {
+            api.simulation->update(0.1f);
+            const math::vector3f vertex = math::vector3f(1, 0, -0.5f).transformed(convex->getTransform(), true);
+            EXPECT_LT(std::fabs((circle->getTransform().v3.xyz - vertex).xz.length() - 1.5f), 1.0e-2f);
+        }
+
+        EXPECT_LT(1.0e-3f, std::fabs(convex->getTransform().v0.z));
+        EXPECT_TRUE(convex->getTransform().v3.z < 520.0f);
+        return true;
+    }
+
+    bool simulationCircleConvexConstraintReleased(const API &api) {
+        api.simulation->update(0.0f);
+        const std::size_t constraintsBefore = api.simulation->getStatistics().constraintsCount;
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 530});
+        core::SimulationInterface::BodyPtr circle = addTestCircle(api, {2.5f, 0, 529.5f}, {1, 0, 0});
+        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addCircleConvexConstraintXZ(circle, convex, 1, 1.5f);
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ(api.simulation->getStatistics().constraintsCount, constraintsBefore + 1);
+
+        constraint = nullptr;
+        const math::vector3f position = circle->getTransform().v3.xyz;
+        const math::vector3f velocity = circle->getVelocity();
+        api.simulation->update(1.0f);
+        EXPECT_EQ(api.simulation->getStatistics().constraintsCount, constraintsBefore);
+        EXPECT_LT((circle->getTransform().v3.xyz - position - velocity).length(), 1.0e-4f);
+        return true;
+    }
 }
 
 namespace test {
@@ -923,6 +984,9 @@ namespace test {
         REGISTER_UNIT_TEST(simulationCircleInsideObstaclePushout);
         REGISTER_UNIT_TEST(simulationCircleObstacleTransformStorage);
         REGISTER_UNIT_TEST(simulationConvexTransformStorage);
+        REGISTER_UNIT_TEST(simulationCircleConvexConstraint);
+        REGISTER_UNIT_TEST(simulationCircleConvexConstraintRotation);
+        REGISTER_UNIT_TEST(simulationCircleConvexConstraintReleased);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
