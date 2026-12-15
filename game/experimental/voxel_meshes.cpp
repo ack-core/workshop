@@ -19,7 +19,11 @@ namespace game {
         _api.resources->getOrLoadVoxelMesh("meshes/knight", [this](const foundation::RenderDataPtr &data, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) {
             _knight = _api.scene->addVoxelMesh(data, frameOffsets, desc);
             _knight->setPosition({ 0, 1, 0 });
+            _effectKnight = _api.scene->addVoxelMesh(data, frameOffsets, desc);
+            _effectKnight->setPosition({ 10, 1, 0 });
+            _effectKnight->setEffect(1);
         });
+        _knightEffect = _api.scene->addMeshEffect(1);
     }
 }
 

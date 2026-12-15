@@ -132,7 +132,7 @@ def generate_place(resroot: str, src_txt: str, src_texture: str, src_vg: str, ds
                     writer.write_array(f, pixels=data)
                 if vg_source_array[i].startswith("auxiliary/meshes"):
                     spath = vg_source_array[i] + ".vox"
-                    frames = make_vxm_data(f"{resroot}/{spath}", 1)
+                    frames, _ = make_vxm_data(f"{resroot}/{spath}", 1)
                     if frames:
                         f.write(struct.pack("<i", len(frames)))
                         for frame in range(0, len(frames)):

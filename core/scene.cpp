@@ -244,11 +244,17 @@ namespace core {
         foundation::RenderDataPtr voxels;
         std::vector<std::uint32_t> frameOffsets;
         std::uint32_t frameIndex = 0;
+        std::uint8_t effectId = 255;
         util::Description description;
+        math::bound3f bbox;
         MeshConstants constants;
 
     public:
-        VoxelMeshImpl(const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) : voxels(voxels), frameOffsets(frameOffsets), description(desc) {}
+        VoxelMeshImpl(const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) : voxels(voxels), frameOffsets(frameOffsets), description(desc) {
+            const math::vector3f bbmin = desc.getVector3f("bbmin", {});
+            const math::vector3f bbmax = desc.getVector3f("bbmax", {});
+            bbox = {bbmin.x, bbmin.y, bbmin.z, bbmax.x, bbmax.y, bbmax.z};
+        }
         ~VoxelMeshImpl() override {}
 
         std::uint32_t getFrameVoxelCount() const {
@@ -271,6 +277,7 @@ namespace core {
             frameIndex = std::min(index, std::uint32_t(frameOffsets.size()) - 1);
         }
         void setEffect(std::uint8_t id) override {
+            effectId = id;
             constants.effect.x = float(id) / 255.0f;
         }
         std::uint32_t getFrameCount() const override {
@@ -679,7 +686,18 @@ namespace core {
     };
 
     //---
-    
+
+    class MeshEffectImpl : public SceneInterface::MeshEffect {
+    public:
+        const std::uint8_t effectId;
+
+    public:
+        MeshEffectImpl(std::uint8_t effectId) : effectId(effectId) {}
+        ~MeshEffectImpl() override {}
+    };
+
+    //---
+
     class SceneInterfaceImpl : public SceneInterface {
     public:
         SceneInterfaceImpl(
@@ -701,6 +719,7 @@ namespace core {
         auto addVegetation(const ByteDataPtr &map, const math::vector3i &margs, const util::Description &desc, const std::vector<std::pair<std::uint32_t, ByteDataPtr>> &vxm) -> VegetationPtr override;
         auto addParticles(const foundation::RenderTexturePtr &tx, const foundation::RenderTexturePtr &map, const util::Description &description) -> ParticlesPtr override;
         auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer) -> CustomMeshPtr override;
+        auto addMeshEffect(std::uint8_t effectId) -> MeshEffectPtr override;
         auto getCameraPosition() const -> math::vector3f override;
         auto getCameraDirection() const -> math::vector3f override;
         auto getCameraRight() const -> math::vector3f override;
@@ -744,7 +763,8 @@ namespace core {
         foundation::RenderShaderPtr _groundMeshShader;
         foundation::RenderShaderPtr _vegetationShader;
         foundation::RenderShaderPtr _particlesShader;
-        
+        foundation::RenderShaderPtr _meshEffectShader;
+
         foundation::RenderTargetPtr _gbuffer;
         foundation::RenderTargetPtr _img;
 
@@ -760,6 +780,7 @@ namespace core {
         std::vector<std::shared_ptr<VegetationImpl>> _vegetations;
         std::vector<std::shared_ptr<ParticleEmitterImpl>> _particleEmitters;
         std::vector<std::shared_ptr<CustomMeshImpl>> _customMeshes;
+        std::vector<std::shared_ptr<MeshEffectImpl>> _meshEffects;
 
         StatInfo _statistics;
 
@@ -768,6 +789,9 @@ namespace core {
         bool _initialized = false;
         bool _lineDrawingEnabled = true;
         bool _wireframeEnabled = false;
+
+    private:
+        auto _getScreenRect(const math::bound3f &bbox, const math::transform3f &transform) const -> math::vector4f;
     };
     
     std::shared_ptr<SceneInterface> SceneInterface::instance(const foundation::PlatformInterfacePtr &platform, const foundation::RenderingInterfacePtr &rendering) {
@@ -1142,6 +1166,20 @@ namespace {
             output_color[0] = _tex2d(0, input_uv);
         }
     )";
+    const char *g_meshEffectShaderSrc = R"(
+        fixed {
+            corner[4] : float2 = [0, 1][1, 1][0, 0][1, 0]
+        }
+        const {
+            rect : float4
+        }
+        vssrc {
+            output_position = float4(_lerp(const_rect.xy, const_rect.zw, fixed_corner[repeat_ID]), 0.1, 1.0);
+        }
+        fssrc {
+            output_color[0] = float4(1.0, 0.0, 0.0, 0.5);
+        }
+    )";
 }
 
 namespace core {
@@ -1206,6 +1244,10 @@ namespace core {
         return _boundingSpheres.emplace_back(std::make_shared<BoundingSphereImpl>(position, radius, rgba));
     }
     
+    SceneInterface::MeshEffectPtr SceneInterfaceImpl::addMeshEffect(std::uint8_t effectId) {
+        return _meshEffects.emplace_back(std::make_shared<MeshEffectImpl>(effectId));
+    }
+
     SceneInterface::BoundingBoxPtr SceneInterfaceImpl::addBoundingBox(const math::vector3f &position, const math::bound3f &bbox, const math::color &rgba) {
         return _boundingBoxes.emplace_back(std::make_shared<BoundingBoxImpl>(position, bbox, rgba));
     }
@@ -1294,6 +1336,7 @@ namespace core {
         util::cleanupUnused(_vegetations);
         util::cleanupUnused(_particleEmitters);
         util::cleanupUnused(_customMeshes);
+        util::cleanupUnused(_meshEffects);
 
         _statistics = StatInfo {
             _arrows.size(),
@@ -1322,6 +1365,9 @@ namespace core {
             _groundMeshShader = _rendering->createShader(g_groundMeshShaderSrc, layouts::VTXNRMUV);
             _vegetationShader = _rendering->createShader(g_vegetationShaderSrc, layouts::VTXVEG);
             _particlesShader = _rendering->createShader(g_particlesShaderSrc, foundation::InputLayout{
+                .repeat = 4
+            });
+            _meshEffectShader = _rendering->createShader(g_meshEffectShaderSrc, foundation::InputLayout{
                 .repeat = 4
             });
             _gbufferToImgShader = _rendering->createShader(g_gbufferToImgShaderSrc, foundation::InputLayout{
@@ -1418,6 +1464,19 @@ namespace core {
             });
             _rendering->forTarget(nullptr, _gbuffer->getDepth(), std::nullopt, [&](foundation::RenderingInterface &rendering) {
                 drawCustomMeshes(rendering, false, foundation::BlendType::MIXING);
+
+                rendering.applyShader(_meshEffectShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED);
+                for (const auto &effect : _meshEffects) {
+                    for (const auto &voxelMesh : _voxelMeshes) {
+                        if (voxelMesh->enabled && voxelMesh->effectId == effect->effectId) {
+                            math::vector4f rect = _getScreenRect(voxelMesh->bbox, voxelMesh->constants.transform);
+                            if (rect.x < rect.z && rect.y < rect.w) {
+                                rendering.applyShaderConstants(&rect);
+                                rendering.draw();
+                            }
+                        }
+                    }
+                }
                 std::optional<bool> additiveBlend;
                 for (const auto &emitter : _particleEmitters) {
                     if (emitter->enabled) {
@@ -1488,6 +1547,24 @@ namespace core {
 
     auto SceneInterfaceImpl::getStatistics() const -> const StatInfo & {
         return _statistics;
+    }
+
+    math::vector4f SceneInterfaceImpl::_getScreenRect(const math::bound3f &bbox, const math::transform3f &transform) const {
+        math::vector4f result = {1.0f, 1.0f, -1.0f, -1.0f};
+
+        for (int i = 0; i < 8; i++) {
+            const math::vector4f corner = math::vector4f(i & 1 ? bbox.xmax : bbox.xmin, i & 2 ? bbox.ymax : bbox.ymin, i & 4 ? bbox.zmax : bbox.zmin, 1.0f);
+            const math::vector4f clip = corner.transformed(transform).transformed(_camera.stdVPMatrix);
+            if (clip.w <= std::numeric_limits<float>::epsilon()) {
+                return {-1.0f, -1.0f, 1.0f, 1.0f};
+            }
+            result.x = std::min(result.x, clip.x / clip.w);
+            result.y = std::min(result.y, clip.y / clip.w);
+            result.z = std::max(result.z, clip.x / clip.w);
+            result.w = std::max(result.w, clip.y / clip.w);
+        }
+
+        return {std::max(result.x, -1.0f), std::max(result.y, -1.0f), std::min(result.z, 1.0f), std::min(result.w, 1.0f)};
     }
 }
 

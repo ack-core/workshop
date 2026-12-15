@@ -22,9 +22,9 @@ VOX_READ_CHUNK_HEADER = 4
 
 GRD_READ_HEADER = 16
 
-def write_bbox(out: typing.BinaryIO, file: str, size: tuple, offset: tuple) -> None:
-    bmin = [-o - 0.5 for o in offset]
-    bmax = [s - o - 0.5 for s, o in zip(size, offset)]
+def write_bbox(out: typing.BinaryIO, file: str, bounds: tuple, offset: tuple) -> None:
+    bmin = [b - o - 0.5 for b, o in zip(bounds[:3], offset)]
+    bmax = [b - o - 0.5 for b, o in zip(bounds[3:], offset)]
     msg = "        {{\"{}\", {{ {}, {}, {}, {}, {}, {} }}}},\r\n".format(file, *bmin, *bmax)
     out.write(msg.encode("utf-8"))
 
@@ -88,15 +88,15 @@ def list_vxm(root: str, file: str, out: typing.BinaryIO) -> None:
                     print("---- Error: '{}' has no 'SIZE' block".format(fullpath))
                     return
 
-            write_bbox(out, file, (mx, my, mz), (0, 0, 0))
+            write_bbox(out, file, (0, 0, 0, mx, my, mz), (0, 0, 0))
 
         elif version == 0x7f:
-            size = struct.unpack("<iii", header[12:20] + f.read(4))
+            bounds = struct.unpack("<hhhhhh", header[12:20] + f.read(4))
             desc_len = struct.unpack("<i", f.read(4))[0]
             desc = f.read(desc_len).decode("utf-8", errors="ignore").rstrip("\0")
             match = re.search(r"offset\s*:\s*vector3f\s*=\s*(\S+)\s+(\S+)\s+(\S+)", desc)
             offset = tuple(int(float(v)) for v in match.groups()) if match else (0, 0, 0)
-            write_bbox(out, file, size, offset)
+            write_bbox(out, file, bounds, offset)
 
         else:
             print("---- Error: '{}' has unknown format".format(fullpath))
@@ -107,7 +107,7 @@ def list_grd(root: str, file: str, out: typing.BinaryIO) -> None:
 
     with open(fullpath, mode="rb") as f:
         f.read(GRD_READ_HEADER)
-        write_bbox(out, file, struct.unpack("<iii", f.read(12)), (0, 0, 0))
+        write_bbox(out, file, (0, 0, 0, *struct.unpack("<iii", f.read(12))), (0, 0, 0))
 
 def main(root: str, dst: str) -> None:
     type_items: dict[str, tuple[callable, str]] = {

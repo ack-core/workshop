@@ -90,6 +90,9 @@ namespace core {
             virtual void setShaderConstants(const void *constants) = 0;
             virtual ~CustomMesh() = default;
         };
+        struct MeshEffect {
+            virtual ~MeshEffect() = default;
+        };
 
         using ArrowsPtr = std::shared_ptr<Arrows>;
         using LineSetPtr = std::shared_ptr<LineSet>;
@@ -100,6 +103,7 @@ namespace core {
         using VegetationPtr = std::shared_ptr<Vegetation>;
         using ParticlesPtr = std::shared_ptr<Particles>;
         using CustomMeshPtr = std::shared_ptr<CustomMesh>;
+        using MeshEffectPtr = std::shared_ptr<MeshEffect>;
 
         struct StatInfo {
             std::size_t arrowsCount = 0;
@@ -150,7 +154,7 @@ namespace core {
         // Animated voxel model
         // @voxels       - voxels of all animation frames with VTXMVOX layout
         // @frameOffsets - first voxel index of every frame
-        // @desc         - model description. Center offset (pivot in voxels) is taken from it
+        // @desc         - model description. Center offset (pivot in voxels) and 'bbmin', 'bbmax' bounds are taken from it
         //
         virtual auto addVoxelMesh(const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets = {0}, const util::Description &desc = {}) -> VoxelMeshPtr = 0;
 
@@ -188,6 +192,11 @@ namespace core {
         //                    false: drawn straight to the screen with alpha blending and gbuffer depth
         //
         virtual auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer) -> CustomMeshPtr = 0;
+
+        // Screen-space effect drawn before particles over voxel meshes with matching effect id (see VoxelMesh::setEffect)
+        // Quad covers 'bbmin'..'bbmax' bounds from voxel mesh description
+        //
+        virtual auto addMeshEffect(std::uint8_t effectId) -> MeshEffectPtr = 0;
 
         // Camera properties in world space
         //

@@ -999,13 +999,21 @@ void formFSBlock(const std::string &fixed, const std::string &consts, const std:
     fsout += consts;
     fsout += inoutFS;
     fsout += transformCode(funcs);
+    int outputCount = 1;
+    for (int i = 1; i < 4; i++) {
+        if (cb.find("output_color[" + std::to_string(i) + "]") != std::string::npos) {
+            outputCount = i + 1;
+        }
+    }
+
+    std::string outputFields, outputValues;
+    for (int i = 0; i < outputCount; i++) {
+        outputFields += "    float4 c" + std::to_string(i) + " : SV_Target" + std::to_string(i) + ";\n";
+        outputValues += std::string(i ? ", " : "") + "output_color[" + std::to_string(i) + "]";
+    }
+
+    fsout += "struct _Output {\n" + outputFields + "};\n\n";
     fsout +=
-        "struct _Output {\n"
-        "    float4 c0 : SV_Target0;\n"
-        "    float4 c1 : SV_Target1;\n"
-        "    float4 c2 : SV_Target2;\n"
-        "    float4 c3 : SV_Target3;\n"
-        "};\n\n"
         "_Output main(_InOut input) {\n"
         "    float2 fragment_coord = input.position.xy / frame_rtBounds.xy;\n"
         "    float4 output_color[4] = {(float4)0, (float4)0, (float4)0, (float4)0};\n\n";
@@ -1015,7 +1023,7 @@ void formFSBlock(const std::string &fixed, const std::string &consts, const std:
     shaderUtils::replace(codeBlock, "input_", "input.", SEPARATORS);
     fsout += codeBlock;
 
-    fsout += "\n    _Output _out = {output_color[0], output_color[1], output_color[2], output_color[3]};\n";
+    fsout += "\n    _Output _out = {" + outputValues + "};\n";
     fsout += "    return _out;\n}\n\n";
 }
 
