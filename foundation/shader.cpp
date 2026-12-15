@@ -819,6 +819,9 @@ std::string transformCode(const std::string &src) {
     shaderUtils::replace(result, "_discard()", "discard", SEPARATORS);
     shaderUtils::replace(result, "output_", "output.", SEPARATORS);
     shaderUtils::replace(result, "input_", "input.", SEPARATORS);
+    shaderUtils::replace(result, "float1", "float", SEPARATORS, SEPARATORS);
+    shaderUtils::replace(result, "int1", "int", SEPARATORS, SEPARATORS);
+    shaderUtils::replace(result, "uint1", "uint", SEPARATORS, SEPARATORS);
     return result;
 }
 // withSemantics == true: 'inout' struct members with interpolation semantics
@@ -1021,6 +1024,9 @@ void formFSBlock(const std::string &fixed, const std::string &consts, const std:
     std::string codeBlock = cb;
     shaderUtils::replace(codeBlock, "_discard()", "discard", SEPARATORS);
     shaderUtils::replace(codeBlock, "input_", "input.", SEPARATORS);
+    shaderUtils::replace(codeBlock, "float1", "float", SEPARATORS, SEPARATORS);
+    shaderUtils::replace(codeBlock, "int1", "int", SEPARATORS, SEPARATORS);
+    shaderUtils::replace(codeBlock, "uint1", "uint", SEPARATORS, SEPARATORS);
     fsout += codeBlock;
 
     fsout += "\n    _Output _out = {" + outputValues + "};\n";

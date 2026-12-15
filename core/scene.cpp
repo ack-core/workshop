@@ -689,11 +689,21 @@ namespace core {
 
     class MeshEffectImpl : public SceneInterface::MeshEffect {
     public:
+        struct Constants {
+            math::vector4f rect;
+            math::vector4f args;
+        };
+
         const std::uint8_t effectId;
+        math::vector4f args;
 
     public:
-        MeshEffectImpl(std::uint8_t effectId) : effectId(effectId) {}
+        MeshEffectImpl(std::uint8_t effectId) : effectId(effectId), args(0.0f, 0.0f, 0.0f, float(effectId) / 255.0f) {}
         ~MeshEffectImpl() override {}
+
+        void setArgs(const math::vector3f &value) override {
+            args = math::vector4f(value, args.w);
+        }
     };
 
     //---
@@ -1172,12 +1182,22 @@ namespace {
         }
         const {
             rect : float4
+            args : float4
+        }
+        inout {
+            uv : float2
+        }
+        fndef effect(float4 color, float1 cover, float3 args) -> float4 {
+            return _lerp(color, float4(1.0, 0.0, 0.0, 0.5), cover);
         }
         vssrc {
-            output_position = float4(_lerp(const_rect.xy, const_rect.zw, fixed_corner[repeat_ID]), 0.1, 1.0);
+            float2 position = _lerp(const_rect.xy, const_rect.zw, fixed_corner[repeat_ID]);
+            output_position = float4(position, 0.1, 1.0);
+            output_uv = position * float2(0.5, -0.5) + float2(0.5, 0.5);
         }
         fssrc {
-            output_color[0] = float4(1.0, 0.0, 0.0, 0.5);
+            float1 cover = _step(_abs(_tex2d(1, input_uv).x - const_args.w), 0.5 / 255.0);
+            output_color[0] = effect(_tex2d(0, input_uv), cover, const_args.xyz);
         }
     )";
 }
@@ -1466,12 +1486,19 @@ namespace core {
                 drawCustomMeshes(rendering, false, foundation::BlendType::MIXING);
 
                 rendering.applyShader(_meshEffectShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({
+                    {_img->getTexture(0), foundation::SamplerType::NEAREST},
+                    {_gbuffer->getTexture(1), foundation::SamplerType::NEAREST},
+                });
                 for (const auto &effect : _meshEffects) {
                     for (const auto &voxelMesh : _voxelMeshes) {
                         if (voxelMesh->enabled && voxelMesh->effectId == effect->effectId) {
-                            math::vector4f rect = _getScreenRect(voxelMesh->bbox, voxelMesh->constants.transform);
-                            if (rect.x < rect.z && rect.y < rect.w) {
-                                rendering.applyShaderConstants(&rect);
+                            const MeshEffectImpl::Constants constants = {
+                                .rect = _getScreenRect(voxelMesh->bbox, voxelMesh->constants.transform),
+                                .args = effect->args
+                            };
+                            if (constants.rect.x < constants.rect.z && constants.rect.y < constants.rect.w) {
+                                rendering.applyShaderConstants(&constants);
                                 rendering.draw();
                             }
                         }

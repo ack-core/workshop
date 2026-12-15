@@ -91,6 +91,7 @@ namespace core {
             virtual ~CustomMesh() = default;
         };
         struct MeshEffect {
+            virtual void setArgs(const math::vector3f &args) = 0;
             virtual ~MeshEffect() = default;
         };
 
