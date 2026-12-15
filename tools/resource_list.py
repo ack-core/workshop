@@ -93,7 +93,7 @@ def list_vxm(root: str, file: str, out: typing.BinaryIO) -> None:
         elif version == 0x7f:
             size = struct.unpack("<iii", header[12:20] + f.read(4))
             desc_len = struct.unpack("<i", f.read(4))[0]
-            desc = f.read(desc_len).decode("utf-8", errors="ignore")
+            desc = f.read(desc_len).decode("utf-8", errors="ignore").rstrip("\0")
             match = re.search(r"offset\s*:\s*vector3f\s*=\s*(\S+)\s+(\S+)\s+(\S+)", desc)
             offset = tuple(int(float(v)) for v in match.groups()) if match else (0, 0, 0)
             write_bbox(out, file, size, offset)
