@@ -112,10 +112,10 @@ def make_vxm_data(src: str, opt: int):
                     frame_bounds[i] = (sx, sy, sz)
                 else:
                     print("------ Error: '{}' has no 'XYZI' block".format(src))
-                    return []
+                    return [], None
             else:
                 print("------ Error: '{}' has no 'SIZE' block".format(src))
-                return []
+                return [], None
 
         result = []
         for i in range(0, frame_count):
@@ -124,8 +124,8 @@ def make_vxm_data(src: str, opt: int):
             count, data = optimize(voxels, frame_bounds[i][0], frame_bounds[i][1], frame_bounds[i][2], opt)
             result.append((count, data))
 
-        return result
-    return []
+        return result, (mx, my, mz)
+    return [], None
 
 def convert_vox(src: str, cfg: str, dst: str, opt: int):
     print("---- ", src)
@@ -139,13 +139,13 @@ def convert_vox(src: str, cfg: str, dst: str, opt: int):
     os.makedirs(os.path.dirname(dst), exist_ok=True)
 
 
-    vxm_data = make_vxm_data(src, opt)
+    vxm_data, size = make_vxm_data(src, opt)
     if vxm_data:
         with open(dst, mode="wb") as dst_file:
             frame_count = len(vxm_data)
 
             dst_file.write(b'VOX \x7f\0\0\0\0\0\0\0')
-            dst_file.write(struct.pack("<iii", 1, 1, 1))
+            dst_file.write(struct.pack("<iii", *size))
 
             # description
             dst_file.write(struct.pack("<i", len(cfgstring) + 1))

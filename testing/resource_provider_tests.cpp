@@ -249,9 +249,12 @@ namespace test {
             EXPECT_EQ(_frameOffsets[1], 1);
             EXPECT_EQ(_config, 3);
             EXPECT_NOT_EQ(_info, nullptr);
-            EXPECT_EQ(_info->sizeX, 2);
-            EXPECT_EQ(_info->sizeY, 3);
-            EXPECT_EQ(_info->sizeZ, 4);
+            EXPECT_EQ(_info->bbox.xmin, -1.5f);
+            EXPECT_EQ(_info->bbox.ymin, -0.5f);
+            EXPECT_EQ(_info->bbox.zmin, -2.5f);
+            EXPECT_EQ(_info->bbox.xmax, 0.5f);
+            EXPECT_EQ(_info->bbox.ymax, 2.5f);
+            EXPECT_EQ(_info->bbox.zmax, 1.5f);
             EXPECT_EQ(_first, _second);
             EXPECT_TRUE(_missingLoaded);
             EXPECT_TRUE(_missingEmpty);
@@ -396,9 +399,12 @@ namespace test {
         }
         bool testResult(const API &api) override {
             EXPECT_NOT_EQ(_info, nullptr);
-            EXPECT_EQ(_info->sizeX, 2);
-            EXPECT_EQ(_info->sizeY, 1);
-            EXPECT_EQ(_info->sizeZ, 3);
+            EXPECT_EQ(_info->bbox.xmin, -0.5f);
+            EXPECT_EQ(_info->bbox.ymin, -0.5f);
+            EXPECT_EQ(_info->bbox.zmin, -0.5f);
+            EXPECT_EQ(_info->bbox.xmax, 1.5f);
+            EXPECT_EQ(_info->bbox.ymax, 0.5f);
+            EXPECT_EQ(_info->bbox.zmax, 2.5f);
             EXPECT_EQ(api.resourceProvider->getGroundInfo("resource_provider_tests/missing_ground"), nullptr);
             EXPECT_NOT_EQ(_mesh, nullptr);
             EXPECT_EQ(_mesh->getVertexCount(), 4);
