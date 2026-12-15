@@ -22,6 +22,10 @@ namespace game {
             _effectKnight = _api.scene->addVoxelMesh(data, frameOffsets, desc);
             _effectKnight->setPosition({ 10, 1, 0 });
             _effectKnight->setEffect(1, {0.8f, 6.0f, 0.0f});
+            _flameKnight = _api.scene->addVoxelMesh(data, frameOffsets, desc);
+            _flameKnight->setPosition({ 0, 1, 10 });
+            _wavesKnight = _api.scene->addVoxelMesh(data, frameOffsets, desc);
+            _wavesKnight->setPosition({ 0, 1, -10 });
         });
         _knightEffect = _api.scene->addMeshEffect(1, R"(
             fndef effect(float4 color, float2 uv, float3 args) -> float4 {
@@ -32,9 +36,37 @@ namespace game {
                 near += cover(uv + d) + cover(uv - d);
                 near += cover(uv + float2(d.x, -d.y)) + cover(uv + float2(-d.x, d.y));
                 float1 halo = _min(near * 0.25, 1.0) * (1.0 - cover(uv));
-                return _lerp(color, float4(1.0, 0.0, 0.0, 1.0), halo * args.x);
+                return _lerp(float4(color.rgb, 0), float4(1.0, 0.0, 0.0, 1.0), halo * args.x);
             }
         )");
+        _flameEffect = _api.scene->addMeshEffect(2, R"(
+            fndef effect(float4 color, float2 uv, float3 args) -> float4 {
+                float2 p = uv * frame_rtBounds.xy;
+                float1 h = args.y * (0.7 + 0.2 * _sin(p.x * 0.4 + args.x * 7.0) + 0.1 * _sin(p.x * 1.1 - args.x * 11.0));
+                float1 sway = 0.5 * _sin(p.y * 0.15 + args.x * 4.0);
+                float2 s = float2(sway, 0.25 * h) / frame_rtBounds.xy;
+                float1 flame = 0.4 * cover(uv + s) + 0.3 * cover(uv + 2.0 * s) + 0.2 * cover(uv + 3.0 * s) + 0.1 * cover(uv + 4.0 * s);
+                flame *= 1.0 - cover(uv);
+                float4 fire = _lerp(float4(1.0, 0.1, 0.0, 1.0), float4(1.0, 0.9, 0.2, 1.0), flame);
+                return _lerp(float4(color.rgb, 0), fire, flame);
+            }
+        )");
+        _wavesEffect = _api.scene->addMeshEffect(3, R"(
+            fndef effect(float4 color, float2 uv, float3 args) -> float4 {
+                float1 wave = _smooth(0.7, 1.0, _frac(wpos(uv).y * args.y - args.x * args.z)) * cover(uv);
+                return _lerp(float4(color.rgb, 0), float4(0.2, 1.0, 0.3, 1.0), wave * 0.8);
+            }
+        )");
+    }
+
+    void VoxelMeshesContext::update(float dtSec) {
+        _time += dtSec;
+        if (_flameKnight) {
+            _flameKnight->setEffect(2, {_time, 24.0f, 0.0f});
+        }
+        if (_wavesKnight) {
+            _wavesKnight->setEffect(3, {_time, 0.5f, 2.5f});
+        }
     }
 }
 

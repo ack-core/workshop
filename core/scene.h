@@ -197,12 +197,14 @@ namespace core {
         // Screen-space effect drawn over voxel meshes with matching effect id (see VoxelMesh::setEffect)
         // @shaderFunc  - shader function with strict signature fndef effect(float4 color, float2 uv, float3 args) -> float4 { ... }
         //                color : screen color
-        //                uv    : screen uv. Texture slot 0 - screen color, slot 1 - effect id in .x
+        //                uv    : screen uv. Texture slots: 0 - screen color, 1 - effect id in .r, 2 - gbuffer normal in .rgb, 3 - depth in .r
         //                args  : from VoxelMesh::setEffect
-        // 
+        //
         //                Other fndef blocks can be placed before it
-        //                Available function:
+        //                Available functions:
         //                    cover(float2 uv) -> float1 : 1 when pixel at uv belongs to mesh, 0 otherwise
+        //                    wpos(float2 uv) -> float3  : world position at uv
+        //                    normal(float2 uv) -> float3 : world normal at uv
         //
         virtual auto addMeshEffect(std::uint8_t effectId, const char *shaderFunc) -> MeshEffectPtr = 0;
 

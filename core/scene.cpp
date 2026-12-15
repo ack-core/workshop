@@ -1189,6 +1189,14 @@ namespace {
         fndef cover(float2 uv) -> float1 {
             return _step(_abs(_tex2d(1, uv).x - const_args.w), 0.5 / 255.0);
         }
+        fndef wpos(float2 uv) -> float3 {
+            float4 clipSpacePos = float4(uv * float2(2.0, -2.0) - float2(1.0, -1.0), _tex2d(3, uv).r, 1.0);
+            float4 result = _transform(clipSpacePos, frame_invVPMatrix);
+            return result.xyz / result.w;
+        }
+        fndef normal(float2 uv) -> float3 {
+            return _norm(float3(2.0, 2.0, 2.0) * _tex2d(2, uv).rgb - float3(1.0, 1.0, 1.0));
+        }
     )";
     const char *g_meshEffectShaderTailSrc = R"(
         vssrc {
@@ -1485,12 +1493,15 @@ namespace core {
             });
             _rendering->forTarget(nullptr, _gbuffer->getDepth(), std::nullopt, [&](foundation::RenderingInterface &rendering) {
                 drawCustomMeshes(rendering, false, foundation::BlendType::MIXING);
-
+            });
+            _rendering->forTarget(nullptr, nullptr, std::nullopt, [&](foundation::RenderingInterface &rendering) {
                 for (const auto &effect : _meshEffects) {
                     rendering.applyShader(effect->shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED);
                     rendering.applyTextures({
                         {_img->getTexture(0), foundation::SamplerType::NEAREST},
                         {_gbuffer->getTexture(1), foundation::SamplerType::NEAREST},
+                        {_gbuffer->getTexture(0), foundation::SamplerType::NEAREST},
+                        {_gbuffer->getDepth(), foundation::SamplerType::NEAREST},
                     });
                     for (const auto &voxelMesh : _voxelMeshes) {
                         if (voxelMesh->enabled && voxelMesh->effectId == effect->effectId) {
@@ -1505,6 +1516,8 @@ namespace core {
                         }
                     }
                 }
+            });
+            _rendering->forTarget(nullptr, _gbuffer->getDepth(), std::nullopt, [&](foundation::RenderingInterface &rendering) {
                 std::optional<bool> additiveBlend;
                 for (const auto &emitter : _particleEmitters) {
                     if (emitter->enabled) {

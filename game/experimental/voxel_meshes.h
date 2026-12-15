@@ -8,7 +8,7 @@ namespace game {
         ~VoxelMeshesContext() override {}
 
         void init() override {}
-        void update(float dtSec) override {}
+        void update(float dtSec) override;
 
     private:
         const API _api;
@@ -19,6 +19,11 @@ namespace game {
         core::SceneInterface::VoxelMeshPtr _knight;
         core::SceneInterface::VoxelMeshPtr _effectKnight;
         core::SceneInterface::MeshEffectPtr _knightEffect;
+        core::SceneInterface::VoxelMeshPtr _flameKnight;
+        core::SceneInterface::MeshEffectPtr _flameEffect;
+        core::SceneInterface::VoxelMeshPtr _wavesKnight;
+        core::SceneInterface::MeshEffectPtr _wavesEffect;
+        float _time = 0.0f;
     };
 }
 
