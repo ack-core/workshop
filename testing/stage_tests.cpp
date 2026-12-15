@@ -193,6 +193,92 @@ namespace test {
         return true;
     }
 
+    bool stage_anchor_mixed_test(const API &api) {
+        const math::vector4f box = math::vector4f(math::vector2f{2.0f, 3.0f}, math::vector2f{11.0f, 7.0f});
+        const math::vector4f negative = math::vector4f(math::vector2f{-2.0f, -3.0f}, math::vector2f{11.0f, 7.0f});
+
+        ui::CropPtr parent = api.stage->addCrop(nullptr, {.offsetAndSize = {40.0f, 30.0f, 60.0f, 40.0f}});
+        ui::TextBlockPtr topRS = api.stage->addTextBlock(parent, {.anchor = ui::Anchor::TOP_RIGHTSIDE, .offsetAndSize = box});
+        ui::TextBlockPtr middleLS = api.stage->addTextBlock(parent, {.anchor = ui::Anchor::MIDDLE_LEFTSIDE, .offsetAndSize = box});
+        ui::TextBlockPtr bottomSC = api.stage->addTextBlock(parent, {.anchor = ui::Anchor::BOTTOMSIDE_CENTER, .offsetAndSize = box});
+        ui::TextBlockPtr topSR = api.stage->addTextBlock(parent, {.anchor = ui::Anchor::TOPSIDE_RIGHT, .offsetAndSize = box});
+        ui::TextBlockPtr bottomLS = api.stage->addTextBlock(parent, {.anchor = ui::Anchor::BOTTOM_LEFTSIDE, .offsetAndSize = box});
+        ui::TextBlockPtr topSRNeg = api.stage->addTextBlock(parent, {.anchor = ui::Anchor::TOPSIDE_RIGHT, .offsetAndSize = negative});
+        ui::TextBlockPtr middleLSNeg = api.stage->addTextBlock(parent, {.anchor = ui::Anchor::MIDDLE_LEFTSIDE, .offsetAndSize = negative});
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ_F(topRS->getPosition().x, 102.0f);        // outside right edge, offset away
+        EXPECT_EQ_F(topRS->getPosition().y, 33.0f);         // top: offset from top
+        EXPECT_EQ_F(middleLS->getPosition().x, 27.0f);      // outside left edge, offset away
+        EXPECT_EQ_F(middleLS->getPosition().y, 49.0f);      // middle floored for odd remainder
+        EXPECT_EQ_F(bottomSC->getPosition().x, 66.0f);      // center floored for odd remainder
+        EXPECT_EQ_F(bottomSC->getPosition().y, 73.0f);      // outside bottom edge, offset away
+        EXPECT_EQ_F(topSR->getPosition().x, 87.0f);         // right: offset from right
+        EXPECT_EQ_F(topSR->getPosition().y, 20.0f);         // outside top edge, offset away
+        EXPECT_EQ_F(bottomLS->getPosition().x, 27.0f);      // outside left edge, offset away
+        EXPECT_EQ_F(bottomLS->getPosition().y, 60.0f);      // bottom: offset from bottom
+        EXPECT_EQ_F(topSRNeg->getPosition().x, 91.0f);      // negative offset moves past right
+        EXPECT_EQ_F(topSRNeg->getPosition().y, 26.0f);      // negative offset moves inside top edge
+        EXPECT_EQ_F(middleLSNeg->getPosition().x, 31.0f);   // negative offset moves inside left edge
+        EXPECT_EQ_F(middleLSNeg->getPosition().y, 43.0f);   // negative offset moves middle up
+        return true;
+    }
+
+    bool stage_anchor_target_rules_test(const API &api) {
+        api.platform->setSuppressOutput(true, true);
+        const float w = float(api.platform->getScreenWidth()) / api.platform->getScreenScale();
+        const float h = float(api.platform->getScreenHeight()) / api.platform->getScreenScale();
+        const math::vector4f box = math::vector4f(math::vector2f{1.0f, 2.0f}, math::vector2f{4.0f, 4.0f});
+
+        ui::CropPtr parent = api.stage->addCrop(nullptr, {.offsetAndSize = {40.0f, 30.0f, 60.0f, 40.0f}});
+        ui::CropPtr other = api.stage->addCrop(nullptr, {.offsetAndSize = {120.0f, 30.0f, 20.0f, 20.0f}});
+        ui::TextBlockPtr top = api.stage->addTextBlock(nullptr, {.offsetAndSize = box});
+        ui::TextBlockPtr follower = api.stage->addTextBlock(nullptr, {.offsetAndSize = box});
+        ui::TextBlockPtr b = api.stage->addTextBlock(parent, {.anchor = ui::Anchor::MIDDLE_CENTER, .offsetAndSize = box});
+        ui::TextBlockPtr a = api.stage->addTextBlock(parent, {.offsetAndSize = box});
+        ui::TextBlockPtr cousin = api.stage->addTextBlock(other, {.offsetAndSize = box});
+        follower->setAnchor(top, ui::Anchor::BOTTOMSIDE_RIGHTSIDE);
+        a->setAnchor(b, ui::Anchor::BOTTOMSIDE_LEFT);
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ_F(a->getPosition().x, 70.0f);             // left of sibling target
+        EXPECT_EQ_F(a->getPosition().y, 56.0f);             // below sibling target
+        EXPECT_EQ_F(follower->getPosition().x, 6.0f);       // right side of top level target
+        EXPECT_EQ_F(follower->getPosition().y, 8.0f);       // bottom side of top level target
+
+        a->setAnchor(top, ui::Anchor::TOP_RIGHTSIDE);
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ_F(a->getPosition().x, 74.0f);             // top level target rejected, new anchor applied to sibling
+        EXPECT_EQ_F(a->getPosition().y, 52.0f);             // top level target rejected, new anchor applied to sibling
+
+        a->setAnchor(cousin, ui::Anchor::BOTTOM_RIGHT);
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ_F(a->getPosition().x, 68.0f);             // cousin target rejected, new anchor applied to sibling
+        EXPECT_EQ_F(a->getPosition().y, 48.0f);             // cousin target rejected, new anchor applied to sibling
+
+        b->setAnchor(a, ui::Anchor::TOP_LEFT);
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ_F(b->getPosition().x, 41.0f);             // cyclic target rejected, new anchor applied to parent
+        EXPECT_EQ_F(b->getPosition().y, 32.0f);             // cyclic target rejected, new anchor applied to parent
+        EXPECT_EQ_F(a->getPosition().x, 40.0f);             // still follows sibling
+        EXPECT_EQ_F(a->getPosition().y, 30.0f);             // still follows sibling
+
+        a->setAnchor(nullptr, ui::Anchor::MIDDLE_LEFTSIDE);
+        top = nullptr;
+        api.stage->updateAndDraw(0.0f);
+        follower->setAnchorOffset({7.0f, 8.0f});
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ_F(a->getPosition().x, 35.0f);             // back to parent rect
+        EXPECT_EQ_F(a->getPosition().y, 50.0f);             // back to parent rect
+        EXPECT_EQ_F(follower->getPosition().x, w + 7.0f);   // released target, relative to screen
+        EXPECT_EQ_F(follower->getPosition().y, h + 8.0f);   // released target, relative to screen
+        return true;
+    }
+
     bool stage_anchor_follows_resize_test(const API &api) {
         const math::vector2f size = {4.0f, 2.0f};
 
@@ -1962,6 +2048,8 @@ namespace test {
         REGISTER_UNIT_TEST(stage_statistics_test);
         REGISTER_UNIT_TEST(stage_child_lifetime_test);
         REGISTER_UNIT_TEST(stage_anchor_test);
+        REGISTER_UNIT_TEST(stage_anchor_mixed_test);
+        REGISTER_UNIT_TEST(stage_anchor_target_rules_test);
         REGISTER_UNIT_TEST(stage_anchor_follows_resize_test);
         REGISTER_UNIT_TEST(stage_clear_test);
         REGISTER_UNIT_TEST(stage_interactor_action_handler_test);
