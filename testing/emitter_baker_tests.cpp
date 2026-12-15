@@ -1296,67 +1296,6 @@ namespace test {
     };
 }
 
-namespace {
-    // Looped emitter: particles fly 10 units during 1 second from 'start' shape to 'end' shape at 'offset'
-    //
-    core::EmitterBakerPtr makeShapeToShapeBaker(core::EmitterBaker::ShapeType startType, float startSize, core::EmitterBaker::ShapeType endType, float endSize, const math::vector3f &offset) {
-        auto shapeArgs = [](core::EmitterBaker::ShapeType type, float size) {
-            return type == core::EmitterBaker::ShapeType::BOX ? math::vector3f(size, 0.0f, size) : math::vector3f(size, 0.0f, 0.0f);
-        };
-
-        util::Description desc;
-        desc.setInteger("emissionTimeMs", 1000);
-        desc.setInteger("particleLifeTimeMs", 1000);
-        desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
-        desc.setInteger("particlesToEmit", 200);
-        desc.setBool("looped", true);
-        desc.setInteger("randomSeed", 1);
-        desc.setInteger("startShapeType", std::int64_t(startType));
-        desc.setVector3f("startShapeArgs", shapeArgs(startType, startSize));
-        desc.setInteger("endShapeType", std::int64_t(endType));
-        desc.setVector3f("endShapeArgs", shapeArgs(endType, endSize));
-        desc.setVector3f("endShapeOffset", offset);
-        desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
-        desc.setInteger("particleOrientation", 1);
-        desc.setString("emissionGraphData", "0 1 0");
-        desc.setString("widthGraphData", "0 0.3 0");
-        desc.setString("heightGraphData", "0 0.3 0");
-        desc.setString("speedGraphData", "0 10 0");
-        desc.setString("alphaGraphData", "0 1 0");
-
-        core::EmitterBakerPtr baker = core::makeEmitterBaker();
-        baker->setParameters(desc);
-        baker->refresh();
-        return baker;
-    }
-
-    // Particles pass 9.8 units of ~11..12 units long paths: fanning reaches ~4.4 in X/Z near y = 8.8, converging starts at 5 and rises ~8.8
-    // Diagonal emitter starts from the disk tilted around Z (z = +-6, x = -y = +-4.2) and is skewed towards the box around (7, 7)
-    //
-    bool checkConvergingBounds(const test::API &api, const core::EmitterBaker &fanning, const core::EmitterBaker &converging, const core::EmitterBaker &diagonal) {
-        EXPECT_TRUE(fanning.getMaxXYZ().x > 4.0f);
-        EXPECT_TRUE(fanning.getMaxXYZ().x < 5.0f);
-        EXPECT_TRUE(fanning.getMinXYZ().z < -4.0f);
-        EXPECT_TRUE(fanning.getMinXYZ().z > -5.0f);
-        EXPECT_EQ_F(fanning.getMinXYZ().y, 0.0f);
-        EXPECT_TRUE(fanning.getMaxXYZ().y > 8.5f);
-        EXPECT_EQ_F(converging.getMaxXYZ().x, 5.0f);
-        EXPECT_EQ_F(converging.getMinXYZ().z, -5.0f);
-        EXPECT_EQ_F(converging.getMinXYZ().y, 0.0f);
-        EXPECT_TRUE(converging.getMaxXYZ().y > 8.5f);
-        EXPECT_TRUE(converging.getMaxXYZ().y < 10.0f);
-        EXPECT_TRUE(diagonal.getMaxXYZ().x > 6.0f);
-        EXPECT_TRUE(diagonal.getMaxXYZ().y > 6.0f);
-        EXPECT_TRUE(diagonal.getMinXYZ().x > -4.5f);
-        EXPECT_TRUE(diagonal.getMinXYZ().y > -4.5f);
-        EXPECT_TRUE(diagonal.getMaxXYZ().x + diagonal.getMinXYZ().x > 2.0f);
-        EXPECT_TRUE(diagonal.getMaxXYZ().y + diagonal.getMinXYZ().y > 1.5f);
-        EXPECT_TRUE(diagonal.getMaxXYZ().z > 5.5f);
-        EXPECT_TRUE(diagonal.getMinXYZ().z < -5.5f);
-        return true;
-    }
-}
-
 namespace test {
     class emitter_baker_converging_to_point_from_square_test : public ScreenshotTestInterface {
     public:
@@ -1395,6 +1334,65 @@ namespace test {
         }
 
     private:
+        // Looped emitter: particles fly 10 units during 1 second from 'start' shape to 'end' shape at 'offset'
+        //
+        static auto makeShapeToShapeBaker(core::EmitterBaker::ShapeType startType, float startSize, core::EmitterBaker::ShapeType endType, float endSize, const math::vector3f &offset) -> core::EmitterBakerPtr {
+            auto shapeArgs = [](core::EmitterBaker::ShapeType type, float size) {
+                return type == core::EmitterBaker::ShapeType::BOX ? math::vector3f(size, 0.0f, size) : math::vector3f(size, 0.0f, 0.0f);
+            };
+
+            util::Description desc;
+            desc.setInteger("emissionTimeMs", 1000);
+            desc.setInteger("particleLifeTimeMs", 1000);
+            desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+            desc.setInteger("particlesToEmit", 200);
+            desc.setBool("looped", true);
+            desc.setInteger("randomSeed", 1);
+            desc.setInteger("startShapeType", std::int64_t(startType));
+            desc.setVector3f("startShapeArgs", shapeArgs(startType, startSize));
+            desc.setInteger("endShapeType", std::int64_t(endType));
+            desc.setVector3f("endShapeArgs", shapeArgs(endType, endSize));
+            desc.setVector3f("endShapeOffset", offset);
+            desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("emissionGraphData", "0 1 0");
+            desc.setString("widthGraphData", "0 0.3 0");
+            desc.setString("heightGraphData", "0 0.3 0");
+            desc.setString("speedGraphData", "0 10 0");
+            desc.setString("alphaGraphData", "0 1 0");
+
+            core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->refresh();
+            return baker;
+        }
+
+        // Particles pass 9.8 units of ~11..12 units long paths: fanning reaches ~4.4 in X/Z near y = 8.8, converging starts at 5 and rises ~8.8
+        // Diagonal emitter starts from the disk tilted around Z (z = +-6, x = -y = +-4.2) and is skewed towards the box around (7, 7)
+        //
+        static bool checkConvergingBounds(const API &api, const core::EmitterBaker &fanning, const core::EmitterBaker &converging, const core::EmitterBaker &diagonal) {
+            EXPECT_TRUE(fanning.getMaxXYZ().x > 4.0f);
+            EXPECT_TRUE(fanning.getMaxXYZ().x < 5.0f);
+            EXPECT_TRUE(fanning.getMinXYZ().z < -4.0f);
+            EXPECT_TRUE(fanning.getMinXYZ().z > -5.0f);
+            EXPECT_EQ_F(fanning.getMinXYZ().y, 0.0f);
+            EXPECT_TRUE(fanning.getMaxXYZ().y > 8.5f);
+            EXPECT_EQ_F(converging.getMaxXYZ().x, 5.0f);
+            EXPECT_EQ_F(converging.getMinXYZ().z, -5.0f);
+            EXPECT_EQ_F(converging.getMinXYZ().y, 0.0f);
+            EXPECT_TRUE(converging.getMaxXYZ().y > 8.5f);
+            EXPECT_TRUE(converging.getMaxXYZ().y < 10.0f);
+            EXPECT_TRUE(diagonal.getMaxXYZ().x > 6.0f);
+            EXPECT_TRUE(diagonal.getMaxXYZ().y > 6.0f);
+            EXPECT_TRUE(diagonal.getMinXYZ().x > -4.5f);
+            EXPECT_TRUE(diagonal.getMinXYZ().y > -4.5f);
+            EXPECT_TRUE(diagonal.getMaxXYZ().x + diagonal.getMinXYZ().x > 2.0f);
+            EXPECT_TRUE(diagonal.getMaxXYZ().y + diagonal.getMinXYZ().y > 1.5f);
+            EXPECT_TRUE(diagonal.getMaxXYZ().z > 5.5f);
+            EXPECT_TRUE(diagonal.getMinXYZ().z < -5.5f);
+            return true;
+        }
+
         bool _boundsValid = false;
         core::SceneInterface::ParticlesPtr _particles[3];
     };
