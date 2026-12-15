@@ -1314,7 +1314,7 @@ namespace test {
             const math::transform3f transform = math::transform3f({0.0f, 0.0f, 1.0f}, 0.5f).scaled({2.0f, 1.0f, 1.0f}).translated({9.0f, 9.0f, 0.0f});
 
             util::Description desc;
-            desc.setInteger("particlesToEmit", 20);
+            desc.setInteger("particlesToEmit", 5);
             desc.setBool("looped", true);
             desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 3.0f, 0.0f));
             desc.setInteger("particleOrientation", 1);
@@ -1347,7 +1347,7 @@ namespace test {
             _sphere->setTransform(transform);
             _sphere->setPosition({-3.0f, -1.5f, 0.0f});
             _particles = api.scene->addParticles(texture, baker->getMap(api.rendering), baker->getDescription());
-            _particles->setTransform(math::transform3f({0.0f, 0.0f, 1.0f}, -0.5f * MATH_PI).translated({9.0f, 9.0f, 0.0f}));
+            _particles->setTransform(transform);
             _particles->setPosition({0.0f, -1.5f, 0.0f});
             _particles->setTimings(1.5f, 0.0f, {});
         }
