@@ -397,6 +397,83 @@ namespace test {
         api.platform->removeEventHandler(editorRemover);
         return true;
     }
+    bool platform_handler_tokens_test(const API &api) {
+        std::string calls;
+        const std::size_t initial = api.platform->getStatistics().eventHandlersCount;
+        const foundation::EventHandlerToken keyboard = api.platform->addKeyboardEventHandler([&](const foundation::PlatformKeyboardEventArgs &) { calls += "K"; return false; }, true);
+        const foundation::EventHandlerToken pointer = api.platform->addPointerEventHandler([&](const foundation::PlatformPointerEventArgs &) { calls += "P"; return false; }, true);
+        const foundation::EventHandlerToken editor = api.platform->addEditorEventHandler([&](const std::string &, const std::string &) { calls += "E"; return false; }, true);
+        const foundation::EventHandlerToken resize = api.platform->addResizeHandler([] {});
+        const std::size_t added = api.platform->getStatistics().eventHandlersCount;
+
+        EXPECT_NOT_EQ(keyboard, pointer);
+        EXPECT_NOT_EQ(keyboard, editor);
+        EXPECT_NOT_EQ(keyboard, resize);
+        EXPECT_NOT_EQ(pointer, editor);
+        EXPECT_NOT_EQ(pointer, resize);
+        EXPECT_NOT_EQ(editor, resize);
+
+        foundation::PlatformPointerEventArgs pointerArgs {};
+        pointerArgs.type = foundation::PlatformPointerEventArgs::EventType::START;
+        const auto sendAll = [&] {
+            calls.clear();
+            api.platform->sendKeyboardEvent(foundation::PlatformKeyboardEventArgs { foundation::PlatformKeyboardEventArgs::EventType::PRESS, foundation::Key::K });
+            api.platform->sendPointerEvent(pointerArgs);
+            api.platform->editorLoopbackMsg("m", "d");
+        };
+
+        api.platform->removeEventHandler(foundation::INVALID_EVENT_TOKEN);
+        EXPECT_EQ(api.platform->getStatistics().eventHandlersCount, added);
+        sendAll();
+        EXPECT_EQ(calls, "KPE");
+
+        api.platform->removeEventHandler(keyboard);
+        EXPECT_EQ(api.platform->getStatistics().eventHandlersCount, added - 1);
+        sendAll();
+        EXPECT_EQ(calls, "PE");
+
+        api.platform->removeEventHandler(keyboard);
+        EXPECT_EQ(api.platform->getStatistics().eventHandlersCount, added - 1);
+        sendAll();
+        EXPECT_EQ(calls, "PE");
+
+        calls.clear();
+        api.platform->sendEditorMsg("test.unknown", "d");
+        EXPECT_TRUE(calls.empty());
+
+        api.platform->removeEventHandler(pointer);
+        api.platform->removeEventHandler(editor);
+        api.platform->removeEventHandler(resize);
+        EXPECT_EQ(api.platform->getStatistics().eventHandlersCount, initial);
+        return true;
+    }
+    bool platform_add_handler_during_dispatch_test(const API &api) {
+        using Args = foundation::PlatformKeyboardEventArgs;
+        std::string calls;
+        foundation::EventHandlerToken added = foundation::INVALID_EVENT_TOKEN;
+
+        const foundation::EventHandlerToken adder = api.platform->addKeyboardEventHandler([&](const Args &) {
+            calls += "A";
+            if (added == foundation::INVALID_EVENT_TOKEN) {
+                added = api.platform->addKeyboardEventHandler([&](const Args &) { calls += "N"; return false; }, true);
+            }
+            return false;
+        }, true);
+        const std::size_t initial = api.platform->getStatistics().eventHandlersCount;
+
+        api.platform->sendKeyboardEvent(Args { Args::EventType::PRESS, foundation::Key::K });
+        EXPECT_EQ(calls, "A");
+        EXPECT_NOT_EQ(added, foundation::INVALID_EVENT_TOKEN);
+        EXPECT_EQ(api.platform->getStatistics().eventHandlersCount, initial + 1);
+
+        calls.clear();
+        api.platform->sendKeyboardEvent(Args { Args::EventType::RELEASE, foundation::Key::K });
+        EXPECT_EQ(calls, "NA");
+
+        api.platform->removeEventHandler(added);
+        api.platform->removeEventHandler(adder);
+        return true;
+    }
 }
 
 namespace test {
@@ -754,6 +831,8 @@ namespace test {
         REGISTER_UNIT_TEST(platform_event_handlers_count_test);
         REGISTER_UNIT_TEST(platform_remove_handler_during_dispatch_test);
         REGISTER_UNIT_TEST(platform_remove_pointer_editor_handler_during_dispatch_test);
+        REGISTER_UNIT_TEST(platform_handler_tokens_test);
+        REGISTER_UNIT_TEST(platform_add_handler_during_dispatch_test);
         REGISTER_STEP_TEST(platform_file_loading_test);
         REGISTER_STEP_TEST(platform_file_save_and_loading_chain_test);
         REGISTER_STEP_TEST(platform_file_overwrite_and_multiple_loading_test);
