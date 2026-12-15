@@ -1315,7 +1315,28 @@ namespace test {
             const core::EmitterBakerPtr bakers[] = {fanning, converging, diagonal};
             const float positions[] = {-12.0f, 0.0f, 10.0f};
             const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
-            _boundsValid = checkConvergingBounds(api, *fanning, *converging, *diagonal);
+            _boundsValid = [&] {
+                EXPECT_TRUE(fanning->getMaxXYZ().x > 4.0f);                             // fanning: ~4.4 in X near y = 8.8
+                EXPECT_TRUE(fanning->getMaxXYZ().x < 5.0f);                             // fanning: square isn't reached (9.8 of ~11..12 units path)
+                EXPECT_TRUE(fanning->getMinXYZ().z < -4.0f);                            // fanning: ~4.4 in Z near y = 8.8
+                EXPECT_TRUE(fanning->getMinXYZ().z > -5.0f);                            // fanning: square isn't reached
+                EXPECT_EQ_F(fanning->getMinXYZ().y, 0.0f);                              // fanning: starts from the point
+                EXPECT_TRUE(fanning->getMaxXYZ().y > 8.5f);                             // fanning: rises ~8.8
+                EXPECT_EQ_F(converging->getMaxXYZ().x, 5.0f);                           // converging: starts from the square in X
+                EXPECT_EQ_F(converging->getMinXYZ().z, -5.0f);                          // converging: starts from the square in Z
+                EXPECT_EQ_F(converging->getMinXYZ().y, 0.0f);                           // converging: starts at the ground
+                EXPECT_TRUE(converging->getMaxXYZ().y > 8.5f);                          // converging: rises ~8.8
+                EXPECT_TRUE(converging->getMaxXYZ().y < 10.0f);                         // converging: point isn't reached
+                EXPECT_TRUE(diagonal->getMaxXYZ().x > 6.0f);                            // diagonal: approaches the box around (7, 7) in X
+                EXPECT_TRUE(diagonal->getMaxXYZ().y > 6.0f);                            // diagonal: approaches the box around (7, 7) in Y
+                EXPECT_TRUE(diagonal->getMinXYZ().x > -4.5f);                           // diagonal: disk tilted around Z, x = -4.2
+                EXPECT_TRUE(diagonal->getMinXYZ().y > -4.5f);                           // diagonal: disk tilted around Z, y = -4.2
+                EXPECT_TRUE(diagonal->getMaxXYZ().x + diagonal->getMinXYZ().x > 2.0f);  // diagonal: skewed towards the offset in X
+                EXPECT_TRUE(diagonal->getMaxXYZ().y + diagonal->getMinXYZ().y > 1.5f);  // diagonal: skewed towards the offset in Y
+                EXPECT_TRUE(diagonal->getMaxXYZ().z > 5.5f);                            // diagonal: disk radius 6 along Z
+                EXPECT_TRUE(diagonal->getMinXYZ().z < -5.5f);                           // diagonal: disk radius 6 along Z
+                return true;
+            }();
 
             api.scene->setCameraLookAt({0.0f, 20.0f, 48.0f}, {0.0f, 4.0f, 0.0f});
 
@@ -1365,32 +1386,6 @@ namespace test {
             baker->setParameters(desc);
             baker->refresh();
             return baker;
-        }
-
-        // Particles pass 9.8 units of ~11..12 units long paths: fanning reaches ~4.4 in X/Z near y = 8.8, converging starts at 5 and rises ~8.8
-        // Diagonal emitter starts from the disk tilted around Z (z = +-6, x = -y = +-4.2) and is skewed towards the box around (7, 7)
-        //
-        static bool checkConvergingBounds(const API &api, const core::EmitterBaker &fanning, const core::EmitterBaker &converging, const core::EmitterBaker &diagonal) {
-            EXPECT_TRUE(fanning.getMaxXYZ().x > 4.0f);
-            EXPECT_TRUE(fanning.getMaxXYZ().x < 5.0f);
-            EXPECT_TRUE(fanning.getMinXYZ().z < -4.0f);
-            EXPECT_TRUE(fanning.getMinXYZ().z > -5.0f);
-            EXPECT_EQ_F(fanning.getMinXYZ().y, 0.0f);
-            EXPECT_TRUE(fanning.getMaxXYZ().y > 8.5f);
-            EXPECT_EQ_F(converging.getMaxXYZ().x, 5.0f);
-            EXPECT_EQ_F(converging.getMinXYZ().z, -5.0f);
-            EXPECT_EQ_F(converging.getMinXYZ().y, 0.0f);
-            EXPECT_TRUE(converging.getMaxXYZ().y > 8.5f);
-            EXPECT_TRUE(converging.getMaxXYZ().y < 10.0f);
-            EXPECT_TRUE(diagonal.getMaxXYZ().x > 6.0f);
-            EXPECT_TRUE(diagonal.getMaxXYZ().y > 6.0f);
-            EXPECT_TRUE(diagonal.getMinXYZ().x > -4.5f);
-            EXPECT_TRUE(diagonal.getMinXYZ().y > -4.5f);
-            EXPECT_TRUE(diagonal.getMaxXYZ().x + diagonal.getMinXYZ().x > 2.0f);
-            EXPECT_TRUE(diagonal.getMaxXYZ().y + diagonal.getMinXYZ().y > 1.5f);
-            EXPECT_TRUE(diagonal.getMaxXYZ().z > 5.5f);
-            EXPECT_TRUE(diagonal.getMinXYZ().z < -5.5f);
-            return true;
         }
 
         bool _boundsValid = false;
