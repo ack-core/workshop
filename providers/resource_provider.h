@@ -16,15 +16,11 @@ namespace resource {
     };
     
     struct MeshInfo {
-        std::uint32_t sizeX;
-        std::uint32_t sizeY;
-        std::uint32_t sizeZ;
+        math::bound3f bbox;
     };
-    
+
     struct GroundInfo {
-        std::uint32_t sizeX;
-        std::uint32_t sizeY;
-        std::uint32_t sizeZ;
+        math::bound3f bbox;
     };
 
     struct GroundMapDescription {
