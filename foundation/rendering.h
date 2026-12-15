@@ -182,7 +182,7 @@ namespace foundation {
         //         output_position = _transform(float4(vertex_position, 1.0), frame_stdVPMatrix);
         //     }
         //     fssrc {                                           - fragment shader has float4 'output_color[4]' variable. Max four render targets
-        //         output_color[0] = input_varName0;             - fragment shader and fndef called from it have float4 '_fragcoord' variable:
+        //         output_color[0] = input_varName0;             - fragment shader and fndef called from it have float4 '_fragcoord()' function:
         //                                                         xy - position in range 0.0 <= x, y <= 1.0, z - depth, w - 1 / clip w
         //     }
         // s--------------------------------------

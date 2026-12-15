@@ -396,7 +396,7 @@ namespace test {
     }
 
     bool shader_fndef_block_test(const API& api) {
-        // 'fndef' functions are callable from vertex, fragment and other 'fndef' code, '_fragcoord' is readable in functions called from fragment code
+        // 'fndef' functions are callable from vertex, fragment and other 'fndef' code, '_fragcoord()' is callable in functions called from fragment code
         //
         const char* shaderSrc0 = R"(
             fixed {
@@ -409,7 +409,7 @@ namespace test {
                 return float4(fixed_quad[index], depth, 1.0);
             }
             fndef getColor(float3 rgb) -> float4 {
-                return float4(rgb * const_color.rgb * _fragcoord.z, _fragcoord.w);
+                return float4(rgb * const_color.rgb * _fragcoord().z, _fragcoord().w);
             }
             fndef getGray(float1 value) -> float4 {
                 return getColor(float3(value, value, value));
@@ -470,7 +470,7 @@ namespace test {
                 output_normal = b;
             }
             fssrc {
-                float4 color = _tex2d(1, input_uv) * _tex2d(3, _fragcoord.xy);
+                float4 color = _tex2d(1, input_uv) * _tex2d(3, _fragcoord().xy);
                 float3 n = _norm(_cross(input_normal, float3(1.0, 0.0, 0.0)));
                 if (_dot(n, float3(0.0, 1.0, 0.0)) < 0.0) {
                     _discard();
@@ -499,7 +499,7 @@ namespace test {
                 output_uv = output_position.xy;
             }
             fssrc [tex2d cube] {
-                output_color[0] = _tex2d(0, input_uv) + _texcube(1, float3(input_uv, 1.0)) + _tex2d(3, _fragcoord.xy);
+                output_color[0] = _tex2d(0, input_uv) + _texcube(1, float3(input_uv, 1.0)) + _tex2d(3, _fragcoord().xy);
             }
         )";
         const char* shaderSrc1 = R"(
@@ -507,7 +507,7 @@ namespace test {
                 output_position = float4(0.0, 0.0, 0.5, 1.0);
             }
             fssrc [cube] {
-                output_color[0] = _texcube(0, float3(0.0, 0.0, 1.0)) * _tex2d(1, _fragcoord.xy);
+                output_color[0] = _texcube(0, float3(0.0, 0.0, 1.0)) * _tex2d(1, _fragcoord().xy);
             }
         )";
         const char* shaderSrc2 = R"(
@@ -515,7 +515,7 @@ namespace test {
                 output_position = float4(0.0, 0.0, 0.5, 1.0);
             }
             fssrc [] {
-                output_color[0] = _tex2d(0, _fragcoord.xy);
+                output_color[0] = _tex2d(0, _fragcoord().xy);
             }
         )";
         const char* badShaderSrc0 = R"(
@@ -523,7 +523,7 @@ namespace test {
                 output_position = float4(0.0, 0.0, 0.5, 1.0);
             }
             fssrc [tex2d tex3d] {
-                output_color[0] = _tex2d(0, _fragcoord.xy);
+                output_color[0] = _tex2d(0, _fragcoord().xy);
             }
         )";
         const char* badShaderSrc1 = R"(
@@ -531,7 +531,7 @@ namespace test {
                 output_position = float4(0.0, 0.0, 0.5, 1.0);
             }
             fssrc [tex2d cube tex2d cube tex2d] {
-                output_color[0] = _tex2d(0, _fragcoord.xy);
+                output_color[0] = _tex2d(0, _fragcoord().xy);
             }
         )";
         const foundation::InputLayout layout = foundation::InputLayout {
@@ -561,7 +561,7 @@ namespace test {
                 output_position = p + frame_cameraPosition + frame_cameraDirection + frame_rtBounds;
             }
             fssrc {
-                float4 p = float4(_fragcoord.xy, 0.5, 1.0);
+                float4 p = float4(_fragcoord().xy, 0.5, 1.0);
                 p = _transform(p, frame_plmVPMatrix) + _transform(p, frame_stdVPMatrix) + _transform(p, frame_invVPMatrix);
                 output_color[0] = p + frame_cameraPosition + frame_cameraDirection + frame_rtBounds;
             }
@@ -639,7 +639,7 @@ namespace test {
             fssrc {
                 output_color[0] = float4(1.0, 0.0, 0.0, 1.0);
                 output_color[1] = float4(0.0, 1.0, 0.0, 1.0);
-                output_color[2] = float4(_fragcoord.xy, 0.0, 1.0);
+                output_color[2] = float4(_fragcoord().xy, 0.0, 1.0);
                 output_color[3] = output_color[0] + output_color[1];
             }
         )";
@@ -650,7 +650,7 @@ namespace test {
             fssrc {
                 output_color[0].rgb = float3(1.0, 0.5, 0.25);
                 output_color[0].a = 1.0;
-                output_color[1].xy = _fragcoord.xy;
+                output_color[1].xy = _fragcoord().xy;
                 output_color[1].zw = float2(0.0, 1.0);
                 output_color[2].r = output_color[0].g;
                 output_color[2].gba = output_color[1].xzw;

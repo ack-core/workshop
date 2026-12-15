@@ -1947,7 +1947,7 @@ namespace test {
                     output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, 0.5, 1.0);
                 }
                 fssrc {
-                    output_color[0] = _tex2d(0, _fragcoord.xy);
+                    output_color[0] = _tex2d(0, _fragcoord().xy);
                 }
             )";
             _fillShader = api.rendering->createShader(fillSrc, foundation::InputLayout { .repeat = 4 });
@@ -2944,7 +2944,7 @@ namespace test {
                     output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
                 }
                 fssrc {
-                    int cell = int(_fragcoord.x * 16.0);
+                    int cell = int(_fragcoord().x * 16.0);
                     float d = 1.0;
                     if (cell == 0) d = _frac(-1.25) - 0.75;
                     if (cell == 1) d = _len(_step(0.5, float2(0.3, 0.7)) - float2(0.0, 1.0));
@@ -3079,7 +3079,7 @@ namespace test {
             return std::make_unique<rendering_shader_fragcoord_test>();
         }
         void init(const API &api) override {
-            // Fullscreen quad with clip w = 2 and depth 0.5 read by 'coord': rg is _fragcoord.xy, blue is depth on the left half and w on the right half
+            // Fullscreen quad with clip w = 2 and depth 0.5 read by 'coord': rg is _fragcoord().xy, blue is depth on the left half and w on the right half
             //
             const char *shaderSrc = R"(
                 fixed {
@@ -3089,7 +3089,7 @@ namespace test {
                     depth : float4
                 }
                 fndef coord() -> float4 {
-                    return _fragcoord;
+                    return _fragcoord();
                 }
                 vssrc {
                     output_position = float4(fixed_quad[repeat_ID], const_depth.x, 2.0);
