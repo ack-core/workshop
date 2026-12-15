@@ -232,15 +232,20 @@ namespace core {
     };
         
     //---
-    
+
+    struct MeshConstants {
+        math::transform3f transform = math::transform3f::identity();
+        math::vector4f effect = {1.0f, 0.0f, 0.0f, 0.0f};
+    };
+
     class VoxelMeshImpl : public SceneInterface::VoxelMesh {
     public:
         bool enabled = true;
         foundation::RenderDataPtr voxels;
         std::vector<std::uint32_t> frameOffsets;
         std::uint32_t frameIndex = 0;
-        math::transform3f transform = math::transform3f::identity();
         util::Description description;
+        MeshConstants constants;
 
     public:
         VoxelMeshImpl(const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) : voxels(voxels), frameOffsets(frameOffsets), description(desc) {}
@@ -252,18 +257,21 @@ namespace core {
         }
 
         void setPosition(const math::vector3f &pos) override {
-            transform.m41 = pos.x;
-            transform.m42 = pos.y;
-            transform.m43 = pos.z;
+            constants.transform.m41 = pos.x;
+            constants.transform.m42 = pos.y;
+            constants.transform.m43 = pos.z;
         }
         void setEnabled(bool value) override {
             enabled = value;
         }
         void setTransform(const math::transform3f &trfm) override {
-            transform = trfm;
+            constants.transform = trfm;
         }
         void setFrame(std::uint32_t index) override {
             frameIndex = std::min(index, std::uint32_t(frameOffsets.size()) - 1);
+        }
+        void setEffect(std::uint8_t id) override {
+            constants.effect.x = float(id) / 255.0f;
         }
         std::uint32_t getFrameCount() const override {
             return std::uint32_t(frameOffsets.size());
@@ -316,7 +324,7 @@ namespace core {
         bool isVoxelMesh = false;
         foundation::RenderDataPtr mesh;
         foundation::RenderTexturePtr texture;
-        math::transform3f transform = math::transform3f::identity();
+        MeshConstants constants;
 
     public:
         VegetationImpl(const foundation::RenderingInterfacePtr &rendering, const ByteDataPtr &map, const math::vector3i &margs, const util::Description &desc, const foundation::RenderTexturePtr &tx)
@@ -484,16 +492,16 @@ namespace core {
             isVoxelMesh = true;
         }
         ~VegetationImpl() override {}
-        
+
     public:
         void setEnabled(bool value) override {
             enabled = value;
         }
         void setTransform(const math::transform3f &trfm) override {
-            transform = trfm;
+            constants.transform = trfm;
         }
         void setPosition(const math::vector3f &position) override {
-            transform = math::transform3f::identity().translated(position);
+            constants.transform = math::transform3f::identity().translated(position);
         }
     };
 
@@ -886,6 +894,7 @@ namespace {
         }
         const {
             modelTransform : matrix4
+            effect : float4
         }
         inout {
             normalc : float4
@@ -908,6 +917,7 @@ namespace {
         }
         fssrc {
             output_color[0] = input_normalc;
+            output_color[1] = float4(const_effect.x, 0.0, 0.0, 0.0);
         }
     )";
     const char *g_groundMeshShaderSrc = R"(
@@ -926,6 +936,7 @@ namespace {
         fssrc {
             float paletteIndex = _tex2d(0, input_uv).r; //
             output_color[0] = float4(input_nrm * 0.5 + 0.5, paletteIndex);
+            output_color[1] = float4(1.0, 0.0, 0.0, 0.0);
         }
     )";
     const char *g_vegetationShaderSrc = R"(
@@ -945,6 +956,7 @@ namespace {
                 _discard();
             }
             output_color[0] = float4(0.5, 1.0, 0.5, paletteIndex);
+            output_color[1] = float4(1.0, 0.0, 0.0, 0.0);
         }
     )";
     const char *g_particlesShaderSrc = R"(
@@ -1322,7 +1334,7 @@ namespace core {
             auto createTargets = [this]() {
                 const std::uint32_t w = std::uint32_t(_rendering->getBackBufferSize().x);
                 const std::uint32_t h = std::uint32_t(_rendering->getBackBufferSize().y);
-                _gbuffer = _rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, w, h, true);
+                _gbuffer = _rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 2, w, h, true);
                 _img = _rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, w, h, false);
             };
             createTargets();
@@ -1363,7 +1375,7 @@ namespace core {
                 rendering.applyShader(_vegetationShader, foundation::RenderTopology::TRIANGLES, foundation::BlendType::DISABLED, foundation::DepthBehavior::TEST_AND_WRITE);
                 for (const auto &vegetation : _vegetations) {
                     if (vegetation->enabled && vegetation->isVoxelMesh == false) {
-                        rendering.applyShaderConstants(&vegetation->transform);
+                        rendering.applyShaderConstants(&vegetation->constants.transform);
                         rendering.applyTextures({
                             {vegetation->texture, foundation::SamplerType::NEAREST}
                         });
@@ -1374,13 +1386,13 @@ namespace core {
                 rendering.applyShader(_voxelMeshShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::TEST_AND_WRITE);
                 for (const auto &voxelMesh : _voxelMeshes) {
                     if (voxelMesh->enabled && voxelMesh->voxels) {
-                        rendering.applyShaderConstants(&voxelMesh->transform);
+                        rendering.applyShaderConstants(&voxelMesh->constants);
                         rendering.draw(voxelMesh->voxels, 1, voxelMesh->frameOffsets[voxelMesh->frameIndex], voxelMesh->getFrameVoxelCount());
                     }
                 }
                 for (const auto &vegetation : _vegetations) {
                     if (vegetation->enabled && vegetation->isVoxelMesh == true) {
-                        rendering.applyShaderConstants(&vegetation->transform);
+                        rendering.applyShaderConstants(&vegetation->constants);
                         rendering.draw(vegetation->mesh);
                     }
                 }

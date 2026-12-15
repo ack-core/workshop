@@ -59,6 +59,7 @@ namespace core {
             virtual void setTransform(const math::transform3f &trfm) = 0;
             virtual void setPosition(const math::vector3f &pos) = 0;
             virtual void setFrame(std::uint32_t index) = 0;
+            virtual void setEffect(std::uint8_t id) = 0;
             virtual auto getFrameCount() const -> std::uint32_t = 0;
             virtual auto getDescription() const -> const util::Description & = 0;
             virtual ~VoxelMesh() = default;
@@ -183,6 +184,7 @@ namespace core {
         // @layout          - vertex layout of geometry
         // @shaderSource    - shader with optional 'const' block, data is copied by setShaderConstants
         // @renderToGBuffer - true: drawn into gbuffer and lit like voxel meshes. Shader must write float4(normal * 0.5 + 0.5, paletteIndex / 255.0) to output_color[0]
+        //                          and float4(effectId / 255.0, 0, 0, 0) to output_color[1], effectId = 255 by default
         //                    false: drawn straight to the screen with alpha blending and gbuffer depth
         //
         virtual auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer) -> CustomMeshPtr = 0;
