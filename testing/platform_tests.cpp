@@ -287,6 +287,7 @@ namespace test {
 
         Args args {};
         args.type = Args::EventType::START;
+        args.pointerID = 0;
         args.flags.isLeftButton = 1;
         api.platform->sendPointerEvent(args);
         EXPECT_EQ(received.pointerID, 0u);
