@@ -238,6 +238,64 @@ namespace test {
         api.platform->removeEventHandler(first);
         return true;
     }
+    bool platform_pointer_buttons_test(const API &api) {
+        using Args = foundation::PlatformPointerEventArgs;
+        Args received {};
+
+        const foundation::EventHandlerToken receiver = api.platform->addPointerEventHandler([&](const Args &args) {
+            received = args;
+            return false;
+        }, true);
+
+        for (Args::EventType type : { Args::EventType::START, Args::EventType::MOVE, Args::EventType::FINISH }) {
+            Args args {};
+            args.type = type;
+            args.flags.isLeftButton = 1;
+            api.platform->sendPointerEvent(args);
+            EXPECT_EQ(received.type, type);
+            EXPECT_EQ(received.flags.isLeftButton, 1u);
+            EXPECT_EQ(received.flags.isRightButton, 0u);
+
+            args.flags.isLeftButton = 0;
+            args.flags.isRightButton = 1;
+            api.platform->sendPointerEvent(args);
+            EXPECT_EQ(received.type, type);
+            EXPECT_EQ(received.flags.isLeftButton, 0u);
+            EXPECT_EQ(received.flags.isRightButton, 1u);
+        }
+
+        api.platform->removeEventHandler(receiver);
+        return true;
+    }
+    bool platform_pointer_window_edges_test(const API &api) {
+        using Args = foundation::PlatformPointerEventArgs;
+        Args received {};
+
+        const foundation::EventHandlerToken receiver = api.platform->addPointerEventHandler([&](const Args &args) {
+            received = args;
+            return false;
+        }, true);
+
+        Args args {};
+        args.type = Args::EventType::START;
+        args.pointerID = 0;
+        args.flags.isLeftButton = 1;
+        api.platform->sendPointerEvent(args);
+        EXPECT_EQ(received.pointerID, 0u);
+        EXPECT_EQ(received.coordinateX, 0.0f);
+        EXPECT_EQ(received.coordinateY, 0.0f);
+
+        args.type = Args::EventType::FINISH;
+        args.coordinateX = float(foundation::TESTING_RENDER_WIDTH - 1);
+        args.coordinateY = float(foundation::TESTING_RENDER_HEIGHT - 1);
+        api.platform->sendPointerEvent(args);
+        EXPECT_EQ(received.pointerID, 0u);
+        EXPECT_EQ(received.coordinateX, float(foundation::TESTING_RENDER_WIDTH - 1));
+        EXPECT_EQ(received.coordinateY, float(foundation::TESTING_RENDER_HEIGHT - 1));
+
+        api.platform->removeEventHandler(receiver);
+        return true;
+    }
     bool platform_editor_event_handlers_test(const API &api) {
         std::string calls;
         bool consume = false;
@@ -826,6 +884,8 @@ namespace test {
         REGISTER_UNIT_TEST(platform_pointer_coordinates_override_test);
         REGISTER_UNIT_TEST(platform_pointer_hover_wheel_test);
         REGISTER_UNIT_TEST(platform_pointer_cancel_test);
+        REGISTER_UNIT_TEST(platform_pointer_buttons_test);
+        REGISTER_UNIT_TEST(platform_pointer_window_edges_test);
         REGISTER_UNIT_TEST(platform_editor_event_handlers_test);
         REGISTER_UNIT_TEST(platform_handlers_bottom_order_test);
         REGISTER_UNIT_TEST(platform_event_handlers_count_test);
