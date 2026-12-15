@@ -803,7 +803,6 @@ static const std::string SHADER_DEFINES =
     "#define _smooth(a, b, k) smoothstep((a), (b), (k))\n"
     "#define _min(a, b) min((a), (b))\n"
     "#define _max(a, b) max((a), (b))\n"
-    "#define _fragcoord() _fc\n"
     "\n"
     "cbuffer _FrameData : register(b0) {\n"
     "    float4x4 frame_plmVPMatrix;\n"
@@ -823,6 +822,7 @@ std::string transformCode(const std::string &src) {
     std::string result = src;
     // fxc doesn't support macros with empty parameter list
     shaderUtils::replace(result, "_discard()", "discard", SEPARATORS);
+    shaderUtils::replace(result, "_fragcoord()", "_fc", SEPARATORS);
     shaderUtils::replace(result, "output_", "output.", SEPARATORS);
     shaderUtils::replace(result, "input_", "input.", SEPARATORS);
     shaderUtils::replace(result, "float1", "float", SEPARATORS, SEPARATORS);
@@ -1029,6 +1029,7 @@ void formFSBlock(const std::string &fixed, const std::string &consts, const std:
 
     std::string codeBlock = cb;
     shaderUtils::replace(codeBlock, "_discard()", "discard", SEPARATORS);
+    shaderUtils::replace(codeBlock, "_fragcoord()", "_fc", SEPARATORS);
     shaderUtils::replace(codeBlock, "input_", "input.", SEPARATORS);
     shaderUtils::replace(codeBlock, "float1", "float", SEPARATORS, SEPARATORS);
     shaderUtils::replace(codeBlock, "int1", "int", SEPARATORS, SEPARATORS);
