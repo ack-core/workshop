@@ -613,6 +613,148 @@ namespace test {
 }
 
 namespace test {
+    class scene_wireframe_object_types_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_wireframe_object_types_test>();
+        }
+        ~scene_wireframe_object_types_test() override {
+            _scene->setWireframeEnabled(false);
+        }
+        void init(const API &api) override {
+            struct Vertex {
+                math::vector3f position, normal;
+                math::vector2f uv;
+            };
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const char *shaderSrc = R"(
+                const {
+                    modelTransform : matrix4
+                    color : float4
+                }
+                vssrc {
+                    output_position = _transform(float4(vertex_position.xyz, 1.0), _transform(const_modelTransform, frame_plmVPMatrix));
+                }
+                fssrc {
+                    output_color[0] = const_color;
+                }
+            )";
+            const foundation::InputLayout layout = foundation::InputLayout {
+                .attributes = {
+                    {"position", foundation::InputAttributeFormat::FLOAT3},
+                }
+            };
+            const float quad[] = {
+                -1.0f, -1.0f, 0.0f,   1.0f, -1.0f, 0.0f,   -1.0f, 1.0f, 0.0f,
+                 1.0f, -1.0f, 0.0f,   1.0f,  1.0f, 0.0f,   -1.0f, 1.0f, 0.0f,
+            };
+            const Vertex ground[] = {
+                {{-1.0f, 0.0f, -1.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f}},
+                {{-1.0f, 0.0f,  1.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 1.0f}},
+                {{ 1.0f, 0.0f, -1.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
+                {{ 1.0f, 0.0f, -1.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
+                {{-1.0f, 0.0f,  1.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 1.0f}},
+                {{ 1.0f, 0.0f,  1.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 1.0f}},
+            };
+            const Voxel trunk[] = {
+                {0, 0, 0, 40, 0x3f, 1, 1, 1, 0},
+                {0, 1, 0, 40, 0x3f, 1, 1, 1, 0},
+            };
+            const std::uint8_t cells[] = {
+                1, 1, 0, 0,   255, 255, 0, 0,
+                255, 255, 0, 0,   1, 1, 0, 0,
+            };
+            const std::uint8_t indexes[] = {10, 40, 57, 120};
+            const std::uint32_t white = 0xffffffff;
+            const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::R8UN, 2, 2, {indexes});
+            std::vector<std::pair<std::uint32_t, ByteDataPtr>> vxm;
+            vxm.emplace_back(2, std::make_unique<std::uint8_t[]>(sizeof(trunk)));
+            std::memcpy(vxm[0].second.get(), trunk, sizeof(trunk));
+            ByteDataPtr map = std::make_unique<std::uint8_t[]>(sizeof(cells));
+            std::memcpy(map.get(), cells, sizeof(cells));
+
+            _scene = api.scene;
+            _scene->setWireframeEnabled(true);
+            _scene->setLinesDrawingEnabled(true);
+            _scene->setCameraLookAt({0.0f, 8.0f, 12.0f}, {0.0f, 0.0f, 0.0f});
+            _ground = _scene->addGroundMesh(api.rendering->createData(layouts::VTXNRMUV, ground, 6), texture);
+            _ground->setPosition({-4.5f, 0.0f, -2.0f});
+            _texturedVegetation = _scene->addVegetation(map, {2, 2, 1}, util::Description::parse("textureRowSize : integer = 2"), texture);
+            _texturedVegetation->setPosition({-2.5f, 0.0f, -3.0f});
+            _voxelVegetation = _scene->addVegetation(map, {2, 2, 1}, util::Description::parse("geometry : integer = 2"), vxm);
+            _voxelVegetation->setPosition({0.5f, 0.0f, -3.0f});
+            _gbufferQuad = addQuad(api, shaderSrc, layout, quad, true, {4.5f, 1.0f, -2.0f}, {0.5f, 0.5f, 1.0f, 10.0f / 255.0f});
+            _screenQuad = addQuad(api, shaderSrc, layout, quad, false, {-4.5f, 1.0f, 2.0f}, {0.0f, 1.0f, 0.0f, 1.0f});
+
+            util::Description desc;
+            desc.setInteger("particlesToEmit", 10);
+            desc.setBool("looped", true);
+            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 0.0f, 0.0f));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("widthGraphData", "0 2 0");
+            desc.setString("heightGraphData", "0 2 0");
+            desc.setString("speedGraphData", "0 0 0");
+            const core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->refresh();
+            _particles = _scene->addParticles(api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, {&white}), baker->getMap(api.rendering), baker->getDescription());
+            _particles->setPosition({-1.5f, 1.0f, 2.0f});
+            _particles->setTimings(1.5f, 0.0f, {});
+
+            _lines = _scene->addLineSet();
+            _lines->fillAsClosedPolygon({{0.5f, 0.0f, 2.0f}, {2.5f, 0.0f, 2.0f}, {1.5f, 2.0f, 2.0f}}, {1.0f, 1.0f, 0.0f, 1.0f});
+            _box = _scene->addBoundingBox({4.5f, 1.0f, 2.0f}, {-1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 0.0f, 1.0f, 1.0f});
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    protected:
+        core::SceneInterfacePtr _scene;
+
+    private:
+        static auto addQuad(const API &api, const char *shaderSrc, const foundation::InputLayout &layout, const float *quad, bool gbuffer, const math::vector3f &position, const math::color &color) -> core::SceneInterface::CustomMeshPtr {
+            const struct {
+                math::transform3f transform;
+                math::color color;
+            } constants = {math::transform3f::identity().translated(position), color};
+            core::SceneInterface::CustomMeshPtr result = api.scene->addCustomMesh(layout, shaderSrc, gbuffer);
+            result->setGeometry(foundation::RenderTopology::TRIANGLES, quad, 6);
+            result->setShaderConstants(&constants);
+            return result;
+        }
+
+        core::SceneInterface::GroundMeshPtr _ground;
+        core::SceneInterface::VegetationPtr _texturedVegetation;
+        core::SceneInterface::VegetationPtr _voxelVegetation;
+        core::SceneInterface::CustomMeshPtr _gbufferQuad;
+        core::SceneInterface::CustomMeshPtr _screenQuad;
+        core::SceneInterface::ParticlesPtr _particles;
+        core::SceneInterface::LineSetPtr _lines;
+        core::SceneInterface::BoundingBoxPtr _box;
+    };
+
+    class scene_wireframe_disabled_object_types_test : public scene_wireframe_object_types_test {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_wireframe_disabled_object_types_test>();
+        }
+        void updateAndDraw(const API &api) override {
+            _scene->setWireframeEnabled(false);
+            api.scene->updateAndDraw(0.0f);
+        }
+    };
+}
+
+namespace test {
     class scene_bounding_shapes_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -1880,7 +2022,9 @@ namespace test {
 #ifndef PLATFORM_WASM
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_mesh_wireframe_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_mesh_face_mask_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_object_types_test);
 #endif
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_disabled_object_types_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_bounding_shapes_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_environment_fog_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_arrows_and_line_set_test);
