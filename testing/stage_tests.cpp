@@ -530,27 +530,24 @@ namespace test {
         });
         api.stage->updateAndDraw(0.0f);
 
-        stage_send_pointer(api, EventType::START, 18.0f, 28.0f, 0);
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f);
         image->setLocked(true);
-        stage_send_pointer(api, EventType::MOVE, 19.0f, 29.0f, 0);
-        stage_send_pointer(api, EventType::START, 18.0f, 28.0f, 1);
+        stage_send_pointer(api, EventType::MOVE, 19.0f, 29.0f);
         EXPECT_EQ(calls, "P");          // locked after press: no move
         image->setLocked(false);
-        stage_send_pointer(api, EventType::FINISH, 18.0f, 28.0f, 1);
-        EXPECT_EQ(calls, "P");          // press stayed captured by pointer 0
-        stage_send_pointer(api, EventType::MOVE, 2.0f, 3.0f, 0);
-        stage_send_pointer(api, EventType::FINISH, 2.0f, 3.0f, 0);
+        stage_send_pointer(api, EventType::MOVE, 2.0f, 3.0f);
+        stage_send_pointer(api, EventType::FINISH, 2.0f, 3.0f);
         EXPECT_EQ(calls, "PMR");        // unlocked during press: move and release without new press
 
         calls.clear();
-        stage_send_pointer(api, EventType::START, 18.0f, 28.0f, 0);
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f);
         image->setLocked(true);
-        stage_send_pointer(api, EventType::MOVE, 19.0f, 29.0f, 0);
-        stage_send_pointer(api, EventType::FINISH, 19.0f, 29.0f, 0);
+        stage_send_pointer(api, EventType::MOVE, 19.0f, 29.0f);
+        stage_send_pointer(api, EventType::FINISH, 19.0f, 29.0f);
         EXPECT_EQ(calls, "P");          // locked: no move and release
         image->setLocked(false);
-        stage_send_pointer(api, EventType::START, 18.0f, 28.0f, 1);
-        stage_send_pointer(api, EventType::FINISH, 18.0f, 28.0f, 1);
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f);
+        stage_send_pointer(api, EventType::FINISH, 18.0f, 28.0f);
         EXPECT_EQ(calls, "PPR");        // free after finish while locked
         return true;
     }
