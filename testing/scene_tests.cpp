@@ -1444,6 +1444,150 @@ namespace test {
 }
 
 namespace test {
+    class scene_set_position_after_transform_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_set_position_after_transform_test>();
+        }
+        void init(const API &api) override {
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const Voxel voxel = {0, 0, 0, 10, 0x3f, 1, 1, 1, 0};
+            const math::transform3f transform = math::transform3f({0.0f, 0.0f, 1.0f}, 0.5f).scaled({2.0f, 1.0f, 1.0f}).translated({9.0f, 9.0f, 0.0f});
+
+            util::Description desc;
+            desc.setInteger("particlesToEmit", 5);
+            desc.setBool("looped", true);
+            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 3.0f, 0.0f));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("widthGraphData", "0 0.2 0");
+            desc.setString("heightGraphData", "0 0.2 0");
+            desc.setString("speedGraphData", "0 3 0");
+
+            const core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->refresh();
+
+            const std::uint32_t white = 0xffffffff;
+            const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, {&white});
+
+            api.scene->setLinesDrawingEnabled(true);
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _mesh = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1));
+            _mesh->setTransform(transform);
+            _mesh->setPosition({-3.0f, 1.0f, 0.0f});
+            _arrows = api.scene->addArrows();
+            _arrows->setArrow(0, {0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f});
+            _arrows->setArrow(1, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 1.0f});
+            _arrows->setTransform(transform);
+            _arrows->setPosition({0.0f, 1.0f, 0.0f});
+            _lines = api.scene->addLineSet();
+            _lines->fillAsCircle(32, 0.5f, {1.0f, 1.0f, 0.0f, 1.0f});
+            _lines->setTransform(transform);
+            _lines->setPosition({3.0f, 1.5f, 0.0f});
+            _sphere = api.scene->addBoundingSphere({0.0f, 0.0f, 0.0f}, 0.5f, {1.0f, 0.0f, 1.0f, 1.0f});
+            _sphere->setTransform(transform);
+            _sphere->setPosition({-3.0f, -1.5f, 0.0f});
+            _particles = api.scene->addParticles(texture, baker->getMap(api.rendering), baker->getDescription());
+            _particles->setTransform(transform);
+            _particles->setPosition({0.0f, -1.5f, 0.0f});
+            _particles->setTimings(1.5f, 0.0f, {});
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        core::SceneInterface::VoxelMeshPtr _mesh;
+        core::SceneInterface::ArrowsPtr _arrows;
+        core::SceneInterface::LineSetPtr _lines;
+        core::SceneInterface::BoundingSpherePtr _sphere;
+        core::SceneInterface::ParticlesPtr _particles;
+    };
+}
+
+namespace test {
+    class scene_set_position_resets_transform_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_set_position_resets_transform_test>();
+        }
+        void init(const API &api) override {
+            struct Vertex {
+                math::vector3f position, normal;
+                math::vector2f uv;
+            };
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const Vertex vertexes[] = {
+                {{-1.0f, 0.0f, -1.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f}},
+                {{-1.0f, 0.0f,  1.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 1.0f}},
+                {{ 1.0f, 0.0f, -1.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
+                {{ 1.0f, 0.0f, -1.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
+                {{-1.0f, 0.0f,  1.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 1.0f}},
+                {{ 1.0f, 0.0f,  1.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 1.0f}},
+            };
+            const std::uint8_t indexes[] = {
+                10, 40,
+                57, 120,
+            };
+            const std::uint8_t texturedCells[] = {
+                1, 1, 0, 0,   255, 255, 0, 0,
+                255, 255, 0, 0,   1, 2, 0, 0,
+            };
+            const std::uint8_t voxelCells[] = {
+                0, 3, 0, 0,   0, 255, 0, 0,
+                0, 255, 0, 0,   0, 3, 0, 0,
+            };
+            const Voxel stone = {0, 0, 0, 40, 0x3f, 1, 1, 1, 0};
+            const math::transform3f transform = math::transform3f({0.0f, 0.0f, 1.0f}, 0.5f).scaled({2.0f, 1.0f, 1.0f}).translated({9.0f, 9.0f, 0.0f});
+
+            ByteDataPtr texturedMap = std::make_unique<std::uint8_t[]>(sizeof(texturedCells));
+            std::memcpy(texturedMap.get(), texturedCells, sizeof(texturedCells));
+            ByteDataPtr voxelMap = std::make_unique<std::uint8_t[]>(sizeof(voxelCells));
+            std::memcpy(voxelMap.get(), voxelCells, sizeof(voxelCells));
+            std::vector<std::pair<std::uint32_t, ByteDataPtr>> vxm;
+            vxm.emplace_back(1, std::make_unique<std::uint8_t[]>(sizeof(stone)));
+            std::memcpy(vxm[0].second.get(), &stone, sizeof(stone));
+            const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::R8UN, 2, 2, {indexes});
+
+            api.scene->setCameraLookAt({0.0f, 8.0f, 6.0f}, {0.0f, 0.0f, 0.0f});
+            _ground = api.scene->addGroundMesh(api.rendering->createData(layouts::VTXNRMUV, vertexes, 6), texture);
+            _ground->setTransform(transform);
+            _ground->setPosition({-3.0f, 0.0f, 0.0f});
+            _textured = api.scene->addVegetation(texturedMap, {2, 2, 1}, util::Description::parse("textureRowSize : integer = 2"), texture);
+            _textured->setTransform(transform);
+            _textured->setPosition({-1.0f, 0.0f, -1.0f});
+            _voxel = api.scene->addVegetation(voxelMap, {2, 2, 3},util::Description::parse("geometry : integer = 2"), vxm);
+            _voxel->setTransform(transform);
+            _voxel->setPosition({2.0f, 0.0f, -1.0f});
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        core::SceneInterface::GroundMeshPtr _ground;
+        core::SceneInterface::VegetationPtr _textured;
+        core::SceneInterface::VegetationPtr _voxel;
+    };
+}
+
+namespace test {
     class scene_custom_mesh_depth_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -2042,5 +2186,7 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_lines_drawing_disabled_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_lines_drawing_reenabled_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_objects_runtime_changes_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_set_position_after_transform_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_set_position_resets_transform_test);
     }
 }
