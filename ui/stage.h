@@ -265,6 +265,11 @@ namespace ui {
         //
         virtual auto getElementByName(const char *name) -> std::shared_ptr<Element> = 0;
 
+        // Remove element added from template (with its subtree) by its full name 'root.child.subchild'
+        // @return        - false if there is no such element
+        //
+        virtual bool removeElementByName(const char *name) = 0;
+
         // Keep extension wrapper alive as long as parent of its inner element
         //
         virtual void registerWrapper(const std::shared_ptr<Element> &wrapper) = 0;

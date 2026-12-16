@@ -892,6 +892,33 @@ namespace test {
         api.stage->clear();
         return true;
     }
+
+    bool stage_template_remove_test(const API &api) {
+        stage_set_prefabs(api);
+        api.stage->addTemplate(nullptr, "stage_tests/template");
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_FALSE(api.stage->removeElementByName("root.unknown"));                       // no such element
+        EXPECT_TRUE(api.stage->removeElementByName("root.panel"));                          // child removed
+        api.stage->updateAndDraw(0.0f);
+        EXPECT_EQ(api.stage->getElementByName("root.panel"), nullptr);                      // child not found
+        EXPECT_EQ(api.stage->getElementByName("root.panel.icon"), nullptr);                 // subtree not found
+        EXPECT_NOT_EQ(api.stage->getElementByName("root.clip"), nullptr);                   // sibling kept
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 2);                        // root and clip left
+
+        EXPECT_TRUE(api.stage->removeElementByName("root"));                                // root removed
+        api.stage->updateAndDraw(0.0f);
+        EXPECT_EQ(api.stage->getElementByName("root"), nullptr);                            // root not found
+        EXPECT_EQ(api.stage->getElementByName("root.clip"), nullptr);                       // subtree not found
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 0);                        // all released
+        EXPECT_EQ(api.stage->getStatistics().topLevelElementsCount, 0);                     // all released
+        EXPECT_FALSE(api.stage->removeElementByName("root"));                               // already removed
+
+        EXPECT_NOT_EQ(api.stage->addTemplate(nullptr, "stage_tests/template"), nullptr);    // re-added after remove
+        EXPECT_NOT_EQ(api.stage->getElementByName("root.panel.icon"), nullptr);             // re-added after remove
+        api.stage->clear();
+        return true;
+    }
 }
 
 namespace test {
@@ -2068,6 +2095,7 @@ namespace test {
         REGISTER_UNIT_TEST(stage_template_test);
         REGISTER_UNIT_TEST(stage_template_errors_test);
         REGISTER_UNIT_TEST(stage_template_lifetime_test);
+        REGISTER_UNIT_TEST(stage_template_remove_test);
         REGISTER_STEP_TEST(stage_pivot_screen_world_position_test);
         REGISTER_STEP_TEST(stage_img_button_extension_test);
         REGISTER_STEP_TEST(stage_text_line_empty_size_test);
