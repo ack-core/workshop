@@ -1,7 +1,4 @@
 
-// TODO:
-// + ImageSector
-
 #pragma once
 #include "foundation/platform.h"
 #include "foundation/rendering.h"
@@ -172,8 +169,8 @@ namespace ui {
             const Anchor anchor = Anchor::TOP_LEFT;
             const math::vector4f offsetAndSize = math::vector4f(0.0f);
             const char* texture = "";
-            const foundation::InputLayout &layout;  // vertex layout of custom geometry
-            const char *shaderSource = "";          // see RenderingInterface::createShader
+            const foundation::InputLayout &layout;     // vertex layout of custom geometry
+            const char *shaderSource = "";             // see RenderingInterface::createShader
         };
         struct Img9SliceParams {
             const Anchor anchor = Anchor::TOP_LEFT;
@@ -181,7 +178,7 @@ namespace ui {
             const char *texture = "";
             const math::vector2f activeAreaOffsetAndRadius = math::vector2f(0.0f);
             const math::vector3f sliceArgs = math::vector3f(0, 0, 0);
-            const FillType fill = FillType::STRETCH; // how center part is drawn
+            const FillType fill = FillType::STRETCH;   // how center part is drawn
         };
         struct TextLineParams {
             const Anchor anchor = Anchor::TOP_LEFT;

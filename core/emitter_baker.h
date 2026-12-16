@@ -14,9 +14,9 @@ namespace core {
     class EmitterBaker {
     public:
         enum class ShapeType {
-            DISK = 1, // args: radius
-            BOX,      // args: x-size, y-size, z-size
-            MESH      // args: unused
+            DISK = 1,     // args: radius
+            BOX,          // args: x-size, y-size, z-size
+            MESH          // args: unused
         };
         enum class ShapeDistribution {
             RANDOM = 1,   // a random point from start shape to a random point of the end shape
