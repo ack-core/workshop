@@ -818,7 +818,7 @@ namespace test {
                 output_position = toScreen(shade(float3(0.0, 1.0, 0.0), float3(0.0, 0.0, 1.0))) + getTexel(float2(0.5, 0.5));
             }
             fssrc {
-                output_color[0] = getTexel(fragment_coord) + toScreen(shade(float3(1.0, 0.0, 0.0), float3(0.0, 0.0, 1.0)));
+                output_color[0] = getTexel(_fragcoord().xy) + toScreen(shade(float3(1.0, 0.0, 0.0), float3(0.0, 0.0, 1.0)));
             }
         )";
         const foundation::InputLayout layout = foundation::InputLayout {
@@ -853,7 +853,7 @@ namespace test {
                 output_position = float4(0.0, 0.0, 0.5, 1.0);
             }
             fssrc [tex2d cube] {
-                float4 color = getReflection(float3(fragment_coord, 1.0));
+                float4 color = getReflection(float3(_fragcoord().xy, 1.0));
                 clipAlpha(color.a);
                 output_color[0] = color;
             }
