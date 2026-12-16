@@ -2685,6 +2685,249 @@ namespace test {
 }
 
 namespace test {
+    class rendering_wireframe_state_scope_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_wireframe_state_scope_test>();
+        }
+        void init(const API &api) override {
+            // Shapes by rect in pixels of the current target: strip quad and its first triangle
+            //
+            const std::string shaderSrc = R"(
+                const {
+                    rect : float4
+                    color : float4
+                }
+                vssrc {
+                    float2 pixel = const_rect.xy + fixed_corner[repeat_ID] * const_rect.zw;
+                    output_position = float4(pixel * float2(2.0, -2.0) / frame_rtBounds.xy + float2(-1.0, 1.0), 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = const_color;
+                }
+            )";
+            const char *blitSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-1.0, 0.0][0.0, 0.0][-1.0, -1.0][0.0, -1.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                    output_uv = fixed_uv[repeat_ID];
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, input_uv);
+                }
+            )";
+            const std::string quad = "fixed { corner[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0] }";
+            const std::string triangle = "fixed { corner[3] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0] }";
+            _quad = api.rendering->createShader((quad + shaderSrc).c_str(), foundation::InputLayout { .repeat = 4 });
+            _triangle = api.rendering->createShader((triangle + shaderSrc).c_str(), foundation::InputLayout { .repeat = 3 });
+            _blit = api.rendering->createShader(blitSrc, foundation::InputLayout { .repeat = 4 });
+            _target = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, 128, 128, false);
+        }
+        void updateAndDraw(const API &api) override {
+            const foundation::RenderTopology strip = foundation::RenderTopology::TRIANGLESTRIP;
+            const math::color black = { 0.0f, 0.0f, 0.0f, 1.0f };
+            const Constants red = { { 16.0f, 16.0f, 96.0f, 96.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } };
+            const Constants green = { { 288.0f, 32.0f, 192.0f, 192.0f }, { 0.0f, 1.0f, 0.0f, 1.0f } };
+            const Constants blue = { { 32.0f, 32.0f, 192.0f, 192.0f }, { 0.0f, 0.0f, 1.0f, 1.0f } };
+            const Constants blueMoved = { { 288.0f, 288.0f, 192.0f, 192.0f }, { 0.0f, 0.0f, 1.0f, 1.0f } };
+            const auto draw = [](foundation::RenderingInterface &rendering, const foundation::RenderShaderPtr &shader, foundation::RenderTopology topology, const Constants &constants) {
+                rendering.applyShader(shader, topology, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&constants);
+                rendering.draw(1);
+            };
+
+            api.rendering->forTarget(_target, nullptr, black, [&](foundation::RenderingInterface &rendering) {
+                rendering.setWireframeEnabled(true);
+                draw(rendering, _quad, strip, red);
+            });
+            api.rendering->forTarget(nullptr, nullptr, black, [&](foundation::RenderingInterface &rendering) {
+                draw(rendering, _quad, strip, blue);
+                draw(rendering, _triangle, foundation::RenderTopology::TRIANGLES, green);
+            });
+            _firstFrame = api.rendering->presentFrame();
+            api.rendering->forTarget(nullptr, nullptr, black, [&](foundation::RenderingInterface &rendering) {
+                draw(rendering, _quad, strip, blue);
+                rendering.setWireframeEnabled(false);
+                draw(rendering, _quad, strip, blueMoved);
+                rendering.applyShader(_blit, strip, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _target->getTexture(0), foundation::SamplerType::NEAREST } });
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_quad, nullptr);
+            EXPECT_NOT_EQ(_triangle, nullptr);
+            EXPECT_NOT_EQ(_blit, nullptr);
+            EXPECT_NOT_EQ(_target, nullptr);
+            EXPECT_NOT_EQ(_firstFrame, nullptr);
+
+            const std::uint8_t *first = _firstFrame.get();
+            auto isPixel = [](const std::uint8_t *frame, std::size_t x, std::size_t y, int r, int g, int b) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == g && p[2] == b && p[3] == 255;
+            };
+            auto nearPixel = [&](const std::uint8_t *frame, std::size_t x, std::size_t y, int r, int g, int b) {
+                for (std::size_t i = y - 1; i <= y + 1; i++) {
+                    for (std::size_t c = x - 1; c <= x + 1; c++) {
+                        if (isPixel(frame, c, i, r, g, b)) return true;
+                    }
+                }
+                return false;
+            };
+
+            EXPECT_TRUE(nearPixel(first, 128, 32, 0, 0, 255));     // 1st frame, pass after target: blue top edge
+            EXPECT_TRUE(isPixel(first, 80, 80, 0, 0, 0));          // 1st frame, pass after target: blue 1st triangle interior
+            EXPECT_TRUE(isPixel(first, 180, 180, 0, 0, 0));        // 1st frame, pass after target: blue 2nd triangle interior
+            EXPECT_TRUE(nearPixel(first, 384, 32, 0, 255, 0));     // 1st frame, shader switch: green top edge
+            EXPECT_TRUE(nearPixel(first, 288, 128, 0, 255, 0));    // 1st frame, shader switch: green left edge
+            EXPECT_TRUE(isPixel(first, 330, 80, 0, 0, 0));         // 1st frame, shader switch: green interior
+            EXPECT_TRUE(nearPixel(frame, 128, 32, 0, 0, 255));     // 2nd frame: blue top edge
+            EXPECT_TRUE(isPixel(frame, 80, 80, 0, 0, 0));          // 2nd frame: blue 1st triangle interior
+            EXPECT_TRUE(isPixel(frame, 180, 180, 0, 0, 0));        // 2nd frame: blue 2nd triangle interior
+            EXPECT_TRUE(isPixel(frame, 330, 330, 0, 0, 255));      // 2nd frame, disabled: blue 1st triangle filled
+            EXPECT_TRUE(isPixel(frame, 430, 430, 0, 0, 255));      // 2nd frame, disabled: blue 2nd triangle filled
+            EXPECT_TRUE(isPixel(frame, 384, 32, 0, 0, 0));         // 2nd frame: no green
+            EXPECT_TRUE(nearPixel(frame, 128, 288, 255, 0, 0));    // target blit: red top edge
+            EXPECT_TRUE(nearPixel(frame, 32, 384, 255, 0, 0));     // target blit: red left edge
+            EXPECT_TRUE(isPixel(frame, 80, 336, 0, 0, 0));         // target blit: red 1st triangle interior
+            EXPECT_TRUE(isPixel(frame, 180, 436, 0, 0, 0));        // target blit: red 2nd triangle interior
+            return true;
+        }
+
+    private:
+        struct Constants {
+            math::vector4f rect;
+            math::vector4f color;
+        };
+
+        foundation::RenderShaderPtr _quad;
+        foundation::RenderShaderPtr _triangle;
+        foundation::RenderShaderPtr _blit;
+        foundation::RenderTargetPtr _target;
+        std::unique_ptr<std::uint8_t[]> _firstFrame;
+    };
+}
+
+namespace test {
+    class rendering_wireframe_draw_paths_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_wireframe_draw_paths_test>();
+        }
+        void init(const API &api) override {
+            // Instances shifted right by instance_ID
+            //
+            const char *shaderSrc = R"(
+                const {
+                    color : float4
+                }
+                vssrc {
+                    output_position = float4(vertex_position + float2(0.6 * float(instance_ID), 0.0), 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = const_color;
+                }
+            )";
+            const float triangle[] = { -0.9f, 0.9f, -0.5f, 0.9f, -0.9f, 0.5f };
+            const float quad[] = { -0.9f, 0.3f, -0.5f, 0.3f, -0.9f, -0.1f, -0.5f, -0.1f };
+            const std::uint32_t indexes[9] = { 0, 1, 3, 0, 1, 2, 2, 1, 3 };
+            _shader = api.rendering->createShader(shaderSrc, _layout);
+            _triangle = api.rendering->createData(_layout, triangle, 3);
+            _quad = api.rendering->createData(_layout, quad, 4, indexes, 9);
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                const math::vector4f red = { 1.0f, 0.0f, 0.0f, 1.0f };
+                const math::vector4f green = { 0.0f, 1.0f, 0.0f, 1.0f };
+                const math::vector4f blue = { 0.0f, 0.0f, 1.0f, 1.0f };
+                const math::vector4f magenta = { 1.0f, 0.0f, 1.0f, 1.0f };
+                const math::vector4f white = { 1.0f, 1.0f, 1.0f, 1.0f };
+                const math::vector4f yellow = { 1.0f, 1.0f, 0.0f, 1.0f };
+                const float quad[] = { 0.1f, 0.3f, 0.5f, 0.3f, 0.1f, -0.1f, 0.5f, -0.1f };
+                const std::uint32_t indexes[6] = { 0, 1, 2, 2, 1, 3 };
+                const float strip[] = { -0.9f, -0.3f, -0.3f, -0.3f, -0.3f, -0.9f };
+                const float points[] = { 0.251953125f, -0.751953125f, 0.501953125f, -0.751953125f, 0.751953125f, -0.751953125f };
+                const auto apply = [&](foundation::RenderTopology topology, const math::vector4f &color) {
+                    rendering.applyShader(_shader, topology, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                    rendering.applyShaderConstants(&color);
+                };
+
+                rendering.setWireframeEnabled(true);
+                apply(foundation::RenderTopology::TRIANGLES, green);
+                rendering.draw(_triangle, 3);
+                apply(foundation::RenderTopology::TRIANGLES, red);
+                rendering.draw(_triangle);
+                apply(foundation::RenderTopology::TRIANGLES, magenta);
+                rendering.draw(_quad, 1, 3, 6);
+                apply(foundation::RenderTopology::TRIANGLES, blue);
+                rendering.draw(quad, 4, indexes, 6);
+                apply(foundation::RenderTopology::LINESTRIP, white);
+                rendering.draw(strip, 3);
+                apply(foundation::RenderTopology::POINTS, yellow);
+                rendering.draw(points, 3);
+                rendering.setWireframeEnabled(false);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+            EXPECT_NOT_EQ(_triangle, nullptr);
+            EXPECT_NOT_EQ(_quad, nullptr);
+
+            auto isPixel = [frame](std::size_t x, std::size_t y, int r, int g, int b) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == g && p[2] == b && p[3] == 255;
+            };
+            auto nearPixel = [&](std::size_t x, std::size_t y, int r, int g, int b) {
+                for (std::size_t i = y - 1; i <= y + 1; i++) {
+                    for (std::size_t c = x - 1; c <= x + 1; c++) {
+                        if (isPixel(c, i, r, g, b)) return true;
+                    }
+                }
+                return false;
+            };
+
+            EXPECT_TRUE(nearPixel(77, 26, 255, 0, 0));        // data triangle: top edge
+            EXPECT_TRUE(isPixel(45, 45, 0, 0, 0));            // data triangle: interior
+            EXPECT_TRUE(nearPixel(230, 26, 0, 255, 0));       // instance 1: top edge
+            EXPECT_TRUE(isPixel(199, 45, 0, 0, 0));           // instance 1: interior
+            EXPECT_TRUE(nearPixel(384, 26, 0, 255, 0));       // instance 2: top edge
+            EXPECT_TRUE(isPixel(353, 45, 0, 0, 0));           // instance 2: interior
+            EXPECT_TRUE(nearPixel(77, 179, 255, 0, 255));     // indexed range: top edge
+            EXPECT_TRUE(nearPixel(102, 205, 255, 0, 255));    // indexed range: diagonal of drawn triangles
+            EXPECT_TRUE(isPixel(51, 205, 0, 0, 0));           // indexed range: 1st triangle interior, skipped triangle diagonal
+            EXPECT_TRUE(isPixel(102, 256, 0, 0, 0));          // indexed range: 2nd triangle interior
+            EXPECT_TRUE(nearPixel(332, 179, 0, 0, 255));      // dynamic indexed: top edge
+            EXPECT_TRUE(isPixel(300, 200, 0, 0, 0));          // dynamic indexed: 1st triangle interior
+            EXPECT_TRUE(isPixel(365, 262, 0, 0, 0));          // dynamic indexed: 2nd triangle interior
+            EXPECT_TRUE(nearPixel(100, 333, 255, 255, 255));  // line strip: 1st segment
+            EXPECT_TRUE(nearPixel(179, 409, 255, 255, 255));  // line strip: 2nd segment
+            EXPECT_TRUE(isPixel(102, 409, 0, 0, 0));          // line strip: no closing segment
+            EXPECT_TRUE(isPixel(320, 448, 255, 255, 0));      // points: 1st
+            EXPECT_TRUE(isPixel(384, 448, 255, 255, 0));      // points: 2nd
+            EXPECT_TRUE(isPixel(321, 448, 0, 0, 0));          // points: right of 1st
+            return true;
+        }
+
+    private:
+        const foundation::InputLayout _layout = foundation::InputLayout {
+            .attributes = {
+                {"position", foundation::InputAttributeFormat::FLOAT2},
+            }
+        };
+
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderDataPtr _triangle;
+        foundation::RenderDataPtr _quad;
+    };
+}
+
+namespace test {
     class rendering_shader_builtin_results_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -3468,6 +3711,8 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_target_formats_test);
 #ifndef PLATFORM_WASM
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_state_scope_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_draw_paths_test);
 #endif
         REGISTER_SCREENSHOT_TEST("rendering_tests", rendering_4x4_linear_texture_test);
     }
