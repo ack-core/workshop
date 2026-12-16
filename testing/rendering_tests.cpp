@@ -1947,7 +1947,7 @@ namespace test {
                     output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, 0.5, 1.0);
                 }
                 fssrc {
-                    output_color[0] = _tex2d(0, fragment_coord);
+                    output_color[0] = _tex2d(0, _fragcoord().xy);
                 }
             )";
             _fillShader = api.rendering->createShader(fillSrc, foundation::InputLayout { .repeat = 4 });
@@ -2944,7 +2944,7 @@ namespace test {
                     output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
                 }
                 fssrc {
-                    int cell = int(fragment_coord.x * 16.0);
+                    int cell = int(_fragcoord().x * 16.0);
                     float d = 1.0;
                     if (cell == 0) d = _frac(-1.25) - 0.75;
                     if (cell == 1) d = _len(_step(0.5, float2(0.3, 0.7)) - float2(0.0, 1.0));
@@ -3068,6 +3068,74 @@ namespace test {
         }
 
     private:
+        foundation::RenderShaderPtr _shader;
+    };
+}
+
+namespace test {
+    class rendering_shader_fragcoord_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_shader_fragcoord_test>();
+        }
+        void init(const API &api) override {
+            // Fullscreen quad with clip w = 2 and depth 0.5 read by 'coord': rg is _fragcoord().xy, blue is depth on the left half and w on the right half
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-2.0, 2.0][2.0, 2.0][-2.0, -2.0][2.0, -2.0]
+                }
+                const {
+                    depth : float4
+                }
+                fndef coord() -> float4 {
+                    return _fragcoord();
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], const_depth.x, 2.0);
+                }
+                fssrc {
+                    float4 c = coord();
+                    output_color[0] = float4(c.xy, _select(c.z, c.w * 0.5, c.x > 0.5), 1.0);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                const math::vector4f depth = { 2.0f * (CLIP_Z_MIN + 0.5f * (1.0f - CLIP_Z_MIN)), 0.0f, 0.0f, 0.0f };
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&depth);
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+
+            auto pixelIs = [frame](std::size_t x, std::size_t y, int b) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                const int r = int(255.0f * (float(x) + 0.5f) / float(foundation::TESTING_RENDER_WIDTH) + 0.5f);
+                const int g = int(255.0f * (float(y) + 0.5f) / float(foundation::TESTING_RENDER_HEIGHT) + 0.5f);
+                return std::abs(p[0] - r) <= 2 && std::abs(p[1] - g) <= 2 && std::abs(p[2] - b) <= 2 && p[3] == 255;
+            };
+
+            const std::size_t w = foundation::TESTING_RENDER_WIDTH;
+            const std::size_t h = foundation::TESTING_RENDER_HEIGHT;
+
+            EXPECT_TRUE(pixelIs(w / 4, h / 4, 128));            // left top: depth 0.5
+            EXPECT_TRUE(pixelIs(w / 4, h * 3 / 4, 128));        // left bottom: depth 0.5
+            EXPECT_TRUE(pixelIs(w * 3 / 4, h / 4, 64));         // right top: 1 / clip w = 0.5
+            EXPECT_TRUE(pixelIs(w * 3 / 4, h * 3 / 4, 64));     // right bottom: 1 / clip w = 0.5
+            return true;
+        }
+
+    private:
+#ifdef PLATFORM_WASM
+        static constexpr float CLIP_Z_MIN = -1.0f;
+#else
+        static constexpr float CLIP_Z_MIN = 0.0f;
+#endif
+
         foundation::RenderShaderPtr _shader;
     };
 }
@@ -3704,6 +3772,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_culling_rect_pass_scope_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_builtin_results_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_fndef_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_shader_fragcoord_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_draw_without_shader_state_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_texture_bindings_state_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_const_block_typed_values_test);
