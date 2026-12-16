@@ -414,6 +414,21 @@ namespace {
         
         return variables;
     }
+    void formTextureSlots(const bool *textureCube, const std::string &extra, std::string &args, std::string &fn) {
+        std::string types, textures, samplers;
+
+        for (std::uint32_t i = 0; i < foundation::RenderingInterface::MAX_TEXTURES; i++) {
+            const std::string index = std::to_string(i);
+            const std::string type = textureCube[i] ? "texturecube<float>" : "texture2d<float>";
+            args += indent + "sampler _sampler" + index + " [[sampler(" + index + ")]],\n";
+            args += indent + type + " _texture" + index + " [[texture(" + index + ")]],\n";
+            types += (i ? ", " : "") + type;
+            textures += ", _texture" + index;
+            samplers += ", _sampler" + index;
+        }
+
+        fn = indent + "_FN<" + types + "> _fn {framedata, constants" + textures + samplers + extra + "};\n";
+    }
     void formVSBlock(const foundation::InputLayout &layout, const std::string &fixed, const std::string &consts, const std::string &inoutVS, const std::string &funcs, const std::string &cb, const std::string &fdefs, std::string &vsout) {
         vsout =
             "#include <metal_stdlib>\n"
@@ -457,20 +472,21 @@ namespace {
         vsout += consts;
         vsout += inoutVS;
 
-        vsout +=
-            "template<typename _T0, typename _T1, typename _T2, typename _T3> struct _FN {\n    "
-            "constant const _FrameData &framedata;\n    "
-            "constant const _Constants &constants;\n    "
-            "thread const _T0 &_texture0;\n    "
-            "thread const _T1 &_texture1;\n    "
-            "thread const _T2 &_texture2;\n    "
-            "thread const _T3 &_texture3;\n    "
-            "thread const sampler &_sampler0;\n    "
-            "thread const sampler &_sampler1;\n    "
-            "thread const sampler &_sampler2;\n    "
-            "thread const sampler &_sampler3;\n    "
-            "float4 _fc;\n\n";
-        
+        std::string templateArgs, textures, samplers;
+
+        for (std::uint32_t i = 0; i < foundation::RenderingInterface::MAX_TEXTURES; i++) {
+            const std::string index = std::to_string(i);
+            templateArgs += std::string(i ? ", " : "") + "typename _T" + index;
+            textures += indent + "thread const _T" + index + " &_texture" + index + ";\n";
+            samplers += indent + "thread const sampler &_sampler" + index + ";\n";
+        }
+
+        vsout += "template<" + templateArgs + "> struct _FN {\n";
+        vsout += indent + "constant const _FrameData &framedata;\n";
+        vsout += indent + "constant const _Constants &constants;\n";
+        vsout += textures + samplers;
+        vsout += indent + "float4 _fc;\n\n";
+
         vsout += transformCode(funcs);
         vsout += "};\n";
         vsout += fdefs;
@@ -485,24 +501,21 @@ namespace {
         else {
             vsout += "    unsigned int _v_ID [[vertex_id]],\n    unsigned int _i_ID [[instance_id]],\n";
         }
-        
+
+        const bool textureCube[foundation::RenderingInterface::MAX_TEXTURES] = {};
+        std::string textureArgs, textureFn;
+        formTextureSlots(textureCube, "", textureArgs, textureFn);
+
+        vsout += textureArgs;
         vsout +=
             "    constant _FrameData &framedata [[buffer(0)]],\n"
             "    constant _Constants &constants [[buffer(1)]],\n"
             "    device const _VSVertexIn *vertices [[buffer(2)]],\n"
             "    constant uint &_instanceCount [[buffer(";
-            
+
         vsout += std::to_string(VS_INPUT_INSTANCE_COUNT);
-        vsout += ")]],\n"
-            "    sampler _sampler0 [[sampler(0)]],\n"
-            "    sampler _sampler1 [[sampler(1)]],\n"
-            "    sampler _sampler2 [[sampler(2)]],\n"
-            "    sampler _sampler3 [[sampler(3)]],\n"
-            "    texture2d<float> _texture0 [[texture(0)]],\n"
-            "    texture2d<float> _texture1 [[texture(1)]],\n"
-            "    texture2d<float> _texture2 [[texture(2)]],\n"
-            "    texture2d<float> _texture3 [[texture(3)]])\n{\n";
-        
+        vsout += ")]])\n{\n";
+
         if (layout.repeat > 1) {
             vsout += "    const int repeat_ID = _r_ID;\n";
             vsout += "    const int vertex_ID = _i_ID / _instanceCount;\n";
@@ -515,13 +528,15 @@ namespace {
         }
         
         vsout += variables;
-        vsout += "    _FN<texture2d<float>, texture2d<float>, texture2d<float>, texture2d<float>> _fn {framedata, constants, _texture0, _texture1, _texture2, _texture3, _sampler0, _sampler1, _sampler2, _sampler3};\n    _InOut output;\n    output.pointSize = 1.0;\n\n";
+        vsout += textureFn;
+        vsout += "    _InOut output;\n    output.pointSize = 1.0;\n\n";
         vsout += transformCode(cb);
         vsout += "\n    (void)repeat_ID; (void)vertex_ID; (void)instance_ID;(void)_fn;\n";
         vsout += "    return output;\n}\n\n";
     }
     void formFSBlock(const std::string &fixed, const std::string &consts, const std::string &inoutFS, const std::string &funcs, const std::string &cb, const std::string &fdefs, const bool *textureCube, std::string &fsout) {
-        std::string textureTypes[4];
+        std::string textureArgs, textureFn;
+        formTextureSlots(textureCube, ", _fc", textureArgs, textureFn);
 
         fsout +=
             "struct _Output {\n"
@@ -530,22 +545,14 @@ namespace {
             "    float4 c2[[color(2)]];\n"
             "    float4 c3[[color(3)]];\n"
             "};\n\n"
-            "fragment _Output main_fragment(\n    "
-            "_InOut input [[stage_in]],\n    "
-            "sampler _sampler0 [[sampler(0)]],\n    "
-            "sampler _sampler1 [[sampler(1)]],\n    "
-            "sampler _sampler2 [[sampler(2)]],\n    "
-            "sampler _sampler3 [[sampler(3)]],\n";
+            "fragment _Output main_fragment(\n"
+            "    _InOut input [[stage_in]],\n";
 
-        for (int i = 0; i < 4; i++) {
-            textureTypes[i] = textureCube[i] ? "texturecube<float>" : "texture2d<float>";
-            fsout += "    " + textureTypes[i] + " _texture" + std::to_string(i) + " [[texture(" + std::to_string(i) + ")]],\n";
-        }
-
+        fsout += textureArgs;
         fsout += "    constant _FrameData &framedata [[buffer(0)]],\n";
         fsout += "    constant _Constants &constants [[buffer(1)]])\n{\n";
         fsout += "    const float4 _fc = float4(input.position.xy / framedata.rtBounds.xy, input.position.zw);\n";
-        fsout += "    float4 output_color[4] = {};\n    _FN<" + textureTypes[0] + ", " + textureTypes[1] + ", " + textureTypes[2] + ", " + textureTypes[3] + "> _fn {framedata, constants, _texture0, _texture1, _texture2, _texture3, _sampler0, _sampler1, _sampler2, _sampler3, _fc};\n\n";
+        fsout += "    float4 output_color[4] = {};\n" + textureFn + "\n";
         
         std::string codeBlock = cb;
         transformTypes(codeBlock);
@@ -724,7 +731,7 @@ void formVSBlock(const foundation::InputLayout &layout, const std::string &fixed
     vsout += "#define _texcube(i, a) vec4(0.0)\n";
     vsout += "#define _discard()\n";
     vsout += "#define output_position gl_Position\n\n";
-    vsout += "uniform sampler2D _samplers[4];\n\n";
+    vsout += "uniform sampler2D _samplers[" + std::to_string(foundation::RenderingInterface::MAX_TEXTURES) + "];\n\n";
     vsout += fixed;
     vsout += consts;
     vsout += transformCode(funcs);
@@ -762,7 +769,7 @@ void formFSBlock(const std::string &fixed, const std::string &consts, const std:
     fsout = SHADER_DEFINES;
     fsout += "#define _discard() discard\n";
 
-    for (int i = 0; i < 4; i++) {
+    for (std::uint32_t i = 0; i < foundation::RenderingInterface::MAX_TEXTURES; i++) {
         const std::string index = std::to_string(i);
         fsout += std::string("uniform ") + (textureCube[i] ? "samplerCube" : "sampler2D") + " _sampler" + index + ";\n";
         (textureCube[i] ? texcube : tex2d) += indent + "if (i == " + index + ") return texture(_sampler" + index + ", a);\n";
@@ -814,10 +821,6 @@ static const std::string SHADER_DEFINES =
     "    float4 frame_cameraDirection;\n"
     "    float4 frame_rtBounds;\n"
     "};\n\n"
-    "SamplerState _sampler0 : register(s0);\n"
-    "SamplerState _sampler1 : register(s1);\n"
-    "SamplerState _sampler2 : register(s2);\n"
-    "SamplerState _sampler3 : register(s3);\n\n"
     "static float4 _fc;\n\n";
 
 std::string transformCode(const std::string &src) {
@@ -831,6 +834,17 @@ std::string transformCode(const std::string &src) {
     shaderUtils::replace(result, "int1", "int", SEPARATORS, SEPARATORS);
     shaderUtils::replace(result, "uint1", "uint", SEPARATORS, SEPARATORS);
     return result;
+}
+std::string formTextureSlots(const bool *textureCube) {
+    std::string result;
+
+    for (std::uint32_t i = 0; i < foundation::RenderingInterface::MAX_TEXTURES; i++) {
+        const std::string index = std::to_string(i);
+        result += std::string(textureCube[i] ? "TextureCube" : "Texture2D") + " _texture" + index + " : register(t" + index + ");\n";
+        result += "SamplerState _sampler" + index + " : register(s" + index + ");\n";
+    }
+
+    return result + "\n";
 }
 // withSemantics == true: 'inout' struct members with interpolation semantics
 std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, const std::string &prefix, bool withSemantics) {
@@ -944,11 +958,8 @@ void formVSBlock(const foundation::InputLayout &layout, const std::string &fixed
     vsout = SHADER_DEFINES;
     vsout += "#define _tex2d(i, a) _texture##i.SampleLevel(_sampler##i, a, 0)\n";
     vsout += "#define _texcube(i, a) float4(0.0, 0.0, 0.0, 0.0)\n\n";
-    vsout +=
-        "Texture2D _texture0 : register(t0);\n"
-        "Texture2D _texture1 : register(t1);\n"
-        "Texture2D _texture2 : register(t2);\n"
-        "Texture2D _texture3 : register(t3);\n\n";
+    const bool textureCube[foundation::RenderingInterface::MAX_TEXTURES] = {};
+    vsout += formTextureSlots(textureCube);
     vsout += fixed;
     vsout += consts;
     vsout += inoutVS;
@@ -1001,12 +1012,7 @@ void formFSBlock(const std::string &fixed, const std::string &consts, const std:
     fsout = SHADER_DEFINES;
     fsout += "#define _tex2d(i, a) _texture##i.Sample(_sampler##i, a)\n";
     fsout += "#define _texcube(i, a) _texture##i.Sample(_sampler##i, a)\n\n";
-
-    for (int i = 0; i < 4; i++) {
-        fsout += std::string(textureCube[i] ? "TextureCube" : "Texture2D") + " _texture" + std::to_string(i) + " : register(t" + std::to_string(i) + ");\n";
-    }
-
-    fsout += "\n";
+    fsout += formTextureSlots(textureCube);
     fsout += fixed;
     fsout += consts;
     fsout += inoutFS;
@@ -1168,11 +1174,11 @@ namespace foundation {
 
                     util::strstream typesInput(typesList.data(), typesList.length());
                     std::string typeName;
-                    bool textureCube[4] = {};
-                    int typeCount = 0;
+                    bool textureCube[foundation::RenderingInterface::MAX_TEXTURES] = {};
+                    std::uint32_t typeCount = 0;
 
                     while (error.empty() && typesInput >> typeName) {
-                        if (typeCount < 4 && (typeName == "tex2d" || typeName == "cube")) {
+                        if (typeCount < foundation::RenderingInterface::MAX_TEXTURES && (typeName == "tex2d" || typeName == "cube")) {
                             textureCube[typeCount++] = typeName == "cube";
                         }
                         else {

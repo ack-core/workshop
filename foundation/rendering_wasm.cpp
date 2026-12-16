@@ -40,7 +40,6 @@ namespace {
         GL_TRIANGLE_STRIP
     };
     
-    static const std::uint32_t MAX_TEXTURES = 4;
     static const std::uint32_t FRAME_CONST_BINDING_INDEX = 0;
     static const std::uint32_t DRAW_CONST_BINDING_INDEX = 1;
     static const std::uint32_t VERTEX_IN_BINDING_START = 2;

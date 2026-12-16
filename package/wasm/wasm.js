@@ -48,6 +48,7 @@ const DYNAMIC_IBUFFER_MAX = 1024 * 1024 * 3;
 
 const FRAME_CONST_BINDING_INDEX = 0;
 const DRAW_CONST_BINDING_INDEX = 1;
+const TEXTURE_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7];
 const POINTER_DOWN = 1;
 const POINTER_MOVE = 2;
 const POINTER_HOVER = 3;
@@ -305,7 +306,7 @@ const imports = {
                     }
                     
                     program.uniformSamplersLocation = glcontext.getUniformLocation(program, "_samplers");
-                    program.uniformSamplerLocations = [0, 1, 2, 3].map(i => glcontext.getUniformLocation(program, "_sampler" + i));
+                    program.uniformSamplerLocations = TEXTURE_SLOTS.map(i =>glcontext.getUniformLocation(program, "_sampler" + i));
                     program.uniformInstanceCountLocation = glcontext.getUniformLocation(program, "_instance_count");
 
                     glcontext.useProgram(program);
@@ -496,7 +497,7 @@ const imports = {
                 const depthTexture = gltextures[depth]
                 glcontext.framebufferTexture2D(glcontext.FRAMEBUFFER, glcontext.DEPTH_ATTACHMENT, glcontext.TEXTURE_2D, depthTexture, 0);
 
-                for (let i = 0; i < 4; i++) {
+                for (const i of TEXTURE_SLOTS) {
                     glcontext.activeTexture(glcontext.TEXTURE0 + i);
                     glcontext.bindTexture(glcontext.TEXTURE_2D, null);
                 }
@@ -523,7 +524,7 @@ const imports = {
 
             glcontext.useProgram(program);
             if (program.uniformSamplersLocation) {
-                glcontext.uniform1iv(program.uniformSamplersLocation, [0, 1, 2, 3])
+                glcontext.uniform1iv(program.uniformSamplersLocation, TEXTURE_SLOTS)
             }
             program.uniformSamplerLocations.forEach((location, i) => location && glcontext.uniform1i(location, i));
             uniformInstanceCountLocation = program.uniformInstanceCountLocation;
