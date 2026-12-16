@@ -695,7 +695,7 @@ namespace core {
                 for (std::size_t c = 0; c < _obstaclesXZ.size(); c++) {
                     if (_obstaclesXZ[c]->enabled && convex.movable) {
                         _statistics.collisionChecksCount++;
-                        if (checkCollisionPolygonPolygonXZ(_obstaclesXZ[c]->points, convex.points, info, contact)) {
+                        for (int k = 0; k < 4 && checkCollisionPolygonPolygonXZ(_obstaclesXZ[c]->points, convex.points, info, contact); k++) {
                             convex.push(info.normal * info.penetration, contact);
                         }
                     }

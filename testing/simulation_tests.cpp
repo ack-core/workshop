@@ -782,16 +782,20 @@ namespace test {
         const float yaw = getTestYaw(convex);
         convex->setVelocity({1, 0, 0});
         bool rotated = false;
+        float maxCornerX = 0.0f;
 
+        api.simulation->setGravity({1, 0, 0});
         for (int i = 0; i < 100; i++) {
             api.simulation->update(0.1f);
             rotated = rotated || std::fabs(getTestYaw(convex) - yaw) > 1.0e-3f;
             for (const math::vector3f &corner : {math::vector3f(-1, 0, -0.5f), math::vector3f(1, 0, -0.5f), math::vector3f(1, 0, 0.5f), math::vector3f(-1, 0, 0.5f)}) {
-                EXPECT_LT(corner.transformed(convex->getTransform(), true).x, 2.0f + 1.0e-3f);
+                maxCornerX = std::max(maxCornerX, corner.transformed(convex->getTransform(), true).x);
             }
         }
+        api.simulation->setGravity({0, 0, 0});
 
         EXPECT_TRUE(rotated);
+        EXPECT_LT(maxCornerX, 2.0f + 1.0e-3f);
         EXPECT_LT(std::fabs(std::fabs(convex->getTransform().v0.x) - 1.0f), 1.0e-3f);
         EXPECT_LT(std::fabs(convex->getTransform().v3.x - 1.0f), 1.0e-3f);
         return true;
