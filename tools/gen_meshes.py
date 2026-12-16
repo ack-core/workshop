@@ -6,7 +6,7 @@ Format:
 4 bytes  - 'VOX '
 1 uint32 - 127 (0x7f)
 1 uint32 - flags (0x0)
-3 uint32 - size (x, y, z)
+6 int16  - bounds of non-empty voxels (min x, y, z inclusive, max x, y, z exclusive)
 1 uint32 - N
 N uint8  - description as string + zero at the end
 1 uint32 - frame count
@@ -118,13 +118,18 @@ def make_vxm_data(src: str, opt: int):
                 return [], None
 
         result = []
+        bmin = [mx, my, mz]
+        bmax = [0, 0, 0]
         for i in range(0, frame_count):
             voxels = [tuple(frame_data[i][c * 4:c * 4 + 4]) for c in range(0, frame_size[i])]
             voxels = [(e[1], e[2], e[0], 7 - (256 - e[3]) % 8 + ((256 - e[3]) // 8) * 8) for e in voxels]
+            for v in voxels:
+                bmin = [min(bmin[k], v[k]) for k in range(3)]
+                bmax = [max(bmax[k], v[k] + 1) for k in range(3)]
             count, data = optimize(voxels, frame_bounds[i][0], frame_bounds[i][1], frame_bounds[i][2], opt)
             result.append((count, data))
 
-        return result, (mx, my, mz)
+        return result, (*bmin, *bmax)
     return [], None
 
 def convert_vox(src: str, cfg: str, dst: str, opt: int):
@@ -139,13 +144,13 @@ def convert_vox(src: str, cfg: str, dst: str, opt: int):
     os.makedirs(os.path.dirname(dst), exist_ok=True)
 
 
-    vxm_data, size = make_vxm_data(src, opt)
+    vxm_data, bounds = make_vxm_data(src, opt)
     if vxm_data:
         with open(dst, mode="wb") as dst_file:
             frame_count = len(vxm_data)
 
             dst_file.write(b'VOX \x7f\0\0\0\0\0\0\0')
-            dst_file.write(struct.pack("<iii", *size))
+            dst_file.write(struct.pack("<hhhhhh", *bounds))
 
             # description
             dst_file.write(struct.pack("<i", len(cfgstring) + 1))

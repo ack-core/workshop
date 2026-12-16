@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 namespace core {
     // Interface provides 3D-scene with camera and drawable objects. Scene keeps objects alive while user holds their pointers. 
@@ -59,6 +60,7 @@ namespace core {
             virtual void setTransform(const math::transform3f &trfm) = 0;
             virtual void setPosition(const math::vector3f &pos) = 0;
             virtual void setFrame(std::uint32_t index) = 0;
+            virtual void setEffect(const std::optional<std::uint8_t> &id, const math::vector3f &args = {0.0f, 0.0f, 0.0f}) = 0;
             virtual auto getFrameCount() const -> std::uint32_t = 0;
             virtual auto getDescription() const -> const util::Description & = 0;
             virtual ~VoxelMesh() = default;
@@ -89,6 +91,9 @@ namespace core {
             virtual void setShaderConstants(const void *constants) = 0;
             virtual ~CustomMesh() = default;
         };
+        struct MeshEffect {
+            virtual ~MeshEffect() = default;
+        };
 
         using ArrowsPtr = std::shared_ptr<Arrows>;
         using LineSetPtr = std::shared_ptr<LineSet>;
@@ -99,6 +104,7 @@ namespace core {
         using VegetationPtr = std::shared_ptr<Vegetation>;
         using ParticlesPtr = std::shared_ptr<Particles>;
         using CustomMeshPtr = std::shared_ptr<CustomMesh>;
+        using MeshEffectPtr = std::shared_ptr<MeshEffect>;
 
         struct StatInfo {
             std::size_t arrowsCount = 0;
@@ -149,7 +155,7 @@ namespace core {
         // Animated voxel model
         // @voxels       - voxels of all animation frames with VTXMVOX layout
         // @frameOffsets - first voxel index of every frame
-        // @desc         - model description. Center offset (pivot in voxels) is taken from it
+        // @desc         - model description. Center offset (pivot in voxels) and 'bbmin', 'bbmax' bounds are taken from it
         //
         virtual auto addVoxelMesh(const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets = {0}, const util::Description &desc = {}) -> VoxelMeshPtr = 0;
 
@@ -183,9 +189,25 @@ namespace core {
         // @layout          - vertex layout of geometry
         // @shaderSource    - shader with optional 'const' block, data is copied by setShaderConstants
         // @renderToGBuffer - true: drawn into gbuffer and lit like voxel meshes. Shader must write float4(normal * 0.5 + 0.5, paletteIndex / 255.0) to output_color[0]
+        //                          and float4(255.0, 0, 0, 0) to output_color[1]
         //                    false: drawn straight to the screen with alpha blending and gbuffer depth
         //
         virtual auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer) -> CustomMeshPtr = 0;
+
+        // Screen-space effect drawn over voxel meshes with matching effect id (see VoxelMesh::setEffect)
+        // @shaderFunc  - shader function with strict signature fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 { ... }
+        //                color    : screen color
+        //                uv       : screen uv. Texture slots: 0 - screen color, 1 - effect id in .r, 2 - gbuffer normal in .rgb, 3 - depth in .r
+        //                uvCenter : mesh position in screen uv
+        //                args     : .xyz from VoxelMesh::setEffect, .w - mesh screen scale (1.0 is ~MESH_EFFECT_SCALE pixels per world unit)
+        //
+        //                Other fndef blocks can be placed before it
+        //                Available functions:
+        //                    cover(float2 uv) -> float1 : 1 when pixel at uv belongs to mesh, 0 otherwise
+        //                    wpos(float2 uv) -> float3  : world position at uv
+        //                    normal(float2 uv) -> float3 : world normal at uv
+        //
+        virtual auto addMeshEffect(std::uint8_t effectId, const char *shaderFunc) -> MeshEffectPtr = 0;
 
         // Camera properties in world space
         //

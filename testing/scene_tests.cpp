@@ -839,6 +839,49 @@ namespace test {
 }
 
 namespace test {
+    class scene_mesh_effect_flame_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_mesh_effect_flame_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            api.scene->setCameraLookAt({12.0f, 12.0f, 12.0f}, {0.0f, 3.0f, 0.0f});
+            api.resourceProvider->getOrLoadVoxelMesh("scene_tests/scene_mesh_effect_flame_test_knight", [this, scene = api.scene](const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) {
+                _mesh = scene->addVoxelMesh(voxels, frameOffsets, desc);
+                _mesh->setEffect(2, {0.5f, 24.0f, 0.0f});
+            });
+            _effect = api.scene->addMeshEffect(2, R"(
+                fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
+                    float2 p = (uv - uvCenter) * frame_rtBounds.xy / args.w;
+                    float2 dir = _norm(p + float2(0.0001, 0.0001));
+                    float1 a = 1.5708 * _select(3.0 + dir.x, 1.0 - dir.x, dir.y >= 0.0);
+                    float1 h = args.y * args.w * (0.7 + 0.2 * _sin(a * 9.0 + args.x * 7.0) + 0.1 * _sin(a * 23.0 - args.x * 11.0));
+                    float1 sway = 0.5 * args.w * _sin(_len(p) * 0.15 - args.x * 4.0);
+                    float2 s = (float2(-dir.y, dir.x) * sway - dir * 0.25 * h) / frame_rtBounds.xy;
+                    float1 flame = 0.4 * cover(uv + s) + 0.3 * cover(uv + 2.0 * s) + 0.2 * cover(uv + 3.0 * s) + 0.1 * cover(uv + 4.0 * s);
+                    flame *= 1.0 - cover(uv);
+                    float4 fire = _lerp(float4(1.0, 0.1, 0.0, 1.0), float4(1.0, 0.9, 0.2, 1.0), flame);
+                    return _lerp(float4(color.rgb, 0), fire, flame);
+                }
+            )");
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 1024;
+        }
+
+    private:
+        core::SceneInterface::VoxelMeshPtr _mesh;
+        core::SceneInterface::MeshEffectPtr _effect;
+    };
+}
+
+namespace test {
     class scene_arrows_and_line_set_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -2173,6 +2216,7 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_disabled_object_types_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_bounding_shapes_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_environment_fog_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_mesh_effect_flame_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_arrows_and_line_set_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_line_set_indexing_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_line_set_buckets_test);

@@ -111,12 +111,16 @@ namespace {
 
         if (memcmp(data, "VOX ", 4) == 0) {
             if (*(std::int32_t *)(data + 4) == 0x7f) { // vox made by gen_meshes.py
+                const std::int16_t *bounds = (std::int16_t *)(data + 12);
                 data += 24;
                 const std::uint32_t cfglen = *(std::uint32_t *)(data + 0);
                 ctx.description = util::Description::parse((const std::uint8_t *)(data + 4), cfglen);
                 data += 4 + cfglen;
                 const math::vector3f originOffset = ctx.description.getVector3f("offset", {});
-                
+                const math::vector3f shift = math::vector3f(0.5f, 0.5f, 0.5f) + originOffset;
+                ctx.description.setVector3f("bbmin", math::vector3f(bounds[0], bounds[1], bounds[2]) - shift);
+                ctx.description.setVector3f("bbmax", math::vector3f(bounds[3], bounds[4], bounds[5]) - shift);
+
                 std::uint32_t frameCount = *(std::uint32_t *)data;
                 ctx.frameOffsets.resize(frameCount);
                 data += sizeof(std::uint32_t);
