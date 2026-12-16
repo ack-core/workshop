@@ -2207,7 +2207,7 @@ namespace test {
         }
         void init(const API &api) override {
             // Two half-screen quads sampling three 2x1 textures at u = 0.375: NEAREST gives the left texel, LINEAR gives 3/4 left + 1/4 right
-            // Output channels are taken from different slots: r from slot 0, g from slot 1, b from slot 2
+            // Output channels are taken from different slots: r from slot 0, g from slot 6, b from slot 7. Other slots are fillers
             //
             const char *shaderSrc = R"(
                 fixed {
@@ -2221,7 +2221,7 @@ namespace test {
                 }
                 fssrc {
                     float2 uv = float2(0.375, 0.5);
-                    output_color[0] = float4(_tex2d(0, uv).r, _tex2d(1, uv).g, _tex2d(2, uv).b, 1.0);
+                    output_color[0] = float4(_tex2d(0, uv).r, _tex2d(6, uv).g, _tex2d(7, uv).b, 1.0);
                 }
             )";
             const std::uint32_t red[] = { 0xff0000ff, 0xff000000 };
@@ -2235,8 +2235,10 @@ namespace test {
         void updateAndDraw(const API &api) override {
             const math::vector4f left = { -1.0f, 0.0f, 0.0f, 0.0f };
             const math::vector4f right = { 0.0f, 0.0f, 0.0f, 0.0f };
+            const std::pair<foundation::RenderTexturePtr, foundation::SamplerType> filler = { _red, foundation::SamplerType::NEAREST };
             const std::vector<std::pair<foundation::RenderTexturePtr, foundation::SamplerType>> textures = {
                 { _red, foundation::SamplerType::LINEAR },
+                filler, filler, filler, filler, filler,
                 { _green, foundation::SamplerType::NEAREST },
                 { _blue, foundation::SamplerType::LINEAR },
             };
@@ -2245,6 +2247,7 @@ namespace test {
                 rendering.applyShaderConstants(&left);
                 rendering.applyTextures({
                     { _red, foundation::SamplerType::NEAREST },
+                    filler, filler, filler, filler, filler,
                     { _green, foundation::SamplerType::LINEAR },
                     { _blue, foundation::SamplerType::NEAREST },
                 });
@@ -2262,11 +2265,11 @@ namespace test {
             auto isLinear = [](std::uint8_t v, int expected) { return std::abs(int(v) - expected) <= 3; };
 
             EXPECT_EQ(l[0], 255);               // initializer_list, slot 0 NEAREST
-            EXPECT_TRUE(isLinear(l[1], 64));    // initializer_list, slot 1 LINEAR
-            EXPECT_EQ(l[2], 255);               // initializer_list, slot 2 NEAREST
+            EXPECT_TRUE(isLinear(l[1], 64));    // initializer_list, slot 6 LINEAR
+            EXPECT_EQ(l[2], 255);               // initializer_list, slot 7 NEAREST
             EXPECT_TRUE(isLinear(r[0], 191));   // vector, slot 0 LINEAR
-            EXPECT_EQ(r[1], 0);                 // vector, slot 1 NEAREST
-            EXPECT_TRUE(isLinear(r[2], 191));   // vector, slot 2 LINEAR
+            EXPECT_EQ(r[1], 0);                 // vector, slot 6 NEAREST
+            EXPECT_TRUE(isLinear(r[2], 191));   // vector, slot 7 LINEAR
             return true;
         }
 
