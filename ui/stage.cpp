@@ -80,6 +80,12 @@ namespace ui {
         void attachElement(const std::shared_ptr<ElementImpl> &element) {
             _attachedElements.emplace_back(Attached{element, element});
         }
+        void detachElement(const std::shared_ptr<ElementImpl> &element) {
+            _attachedElements.remove_if([&](const Attached &item) { return item.impl == element; });
+        }
+        auto getParent() const -> std::shared_ptr<ElementImpl> {
+            return _parent.lock();
+        }
         void registerWrapper(const ElementPtr &wrapper) {
             if (auto parent = _parent.lock()) {
                 for (auto &item : parent->_attachedElements) {
@@ -1001,6 +1007,7 @@ namespace ui {
         auto addTextBlock(const std::shared_ptr<Element> &parent, ui::StageInterface::TextBlockParams &&params) -> std::shared_ptr<TextBlock> override;
         auto addTemplate(const std::shared_ptr<Element> &parent, const char *path, const std::string &overrideRootName) -> std::shared_ptr<Element> override;
         auto getElementByName(const char *name) -> std::shared_ptr<Element> override;
+        bool removeElementByName(const char *name) override;
         void registerWrapper(const std::shared_ptr<Element> &wrapper) override;
 
         void clear() override;
@@ -1299,6 +1306,24 @@ namespace ui {
     std::shared_ptr<StageInterface::Element> StageInterfaceImpl::getElementByName(const char *name) {
         auto index = _namedElements.find(name);
         return index != _namedElements.end() ? index->second.lock() : nullptr;
+    }
+
+    bool StageInterfaceImpl::removeElementByName(const char *name) {
+        const std::shared_ptr<ElementImpl> impl = ElementImpl::impl(getElementByName(name));
+        if (impl == nullptr) {
+            return false;
+        }
+
+        if (const std::shared_ptr<ElementImpl> parent = impl->getParent()) {
+            parent->detachElement(impl);
+        }
+        else {
+            _topLevelNamedElements.erase(name);
+        }
+
+        const std::string prefix = std::string(name) + ".";
+        std::erase_if(_namedElements, [&](const auto &item) { return item.first == name || item.first.starts_with(prefix); });
+        return true;
     }
 
     void StageInterfaceImpl::registerWrapper(const std::shared_ptr<Element> &wrapper) {
