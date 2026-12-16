@@ -189,16 +189,17 @@ namespace core {
         // @layout          - vertex layout of geometry
         // @shaderSource    - shader with optional 'const' block, data is copied by setShaderConstants
         // @renderToGBuffer - true: drawn into gbuffer and lit like voxel meshes. Shader must write float4(normal * 0.5 + 0.5, paletteIndex / 255.0) to output_color[0]
-        //                          and float4(effectId / 255.0, 0, 0, 0) to output_color[1], effectId = 255 by default
+        //                          and float4(255.0, 0, 0, 0) to output_color[1]
         //                    false: drawn straight to the screen with alpha blending and gbuffer depth
         //
         virtual auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer) -> CustomMeshPtr = 0;
 
         // Screen-space effect drawn over voxel meshes with matching effect id (see VoxelMesh::setEffect)
-        // @shaderFunc  - shader function with strict signature fndef effect(float4 color, float2 uv, float4 args) -> float4 { ... }
-        //                color : screen color
-        //                uv    : screen uv. Texture slots: 0 - screen color, 1 - effect id in .r, 2 - gbuffer normal in .rgb, 3 - depth in .r
-        //                args  : .xyz from VoxelMesh::setEffect, .w - mesh screen scale (1.0 is ~10 pixels per world unit)
+        // @shaderFunc  - shader function with strict signature fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 { ... }
+        //                color    : screen color
+        //                uv       : screen uv. Texture slots: 0 - screen color, 1 - effect id in .r, 2 - gbuffer normal in .rgb, 3 - depth in .r
+        //                uvCenter : mesh position in screen uv
+        //                args     : .xyz from VoxelMesh::setEffect, .w - mesh screen scale (1.0 is ~MESH_EFFECT_SCALE pixels per world unit)
         //
         //                Other fndef blocks can be placed before it
         //                Available functions:
