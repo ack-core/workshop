@@ -12,6 +12,10 @@
 
 #include <list>
 
+namespace {
+    const float MESH_EFFECT_SCALE = 10.0f; // screen pixels per world unit when effect scale is 1.0
+}
+
 namespace core {
     struct Environment {
         math::vector4f darkColor = math::vector4f(0.75f, 0.75f, 0.75f, 1.0f);
@@ -694,6 +698,7 @@ namespace core {
         struct Constants {
             math::vector4f rect;
             math::vector4f args;
+            math::vector4f id;
         };
 
         const std::uint8_t effectId;
@@ -752,6 +757,7 @@ namespace core {
             math::vector3f forward;
             math::vector3f right;
             math::vector3f up;
+            float yScale;
         }
         _camera;
 
@@ -800,7 +806,7 @@ namespace core {
         bool _wireframeEnabled = false;
 
     private:
-        auto _getScreenRect(const math::bound3f &bbox, const math::transform3f &transform) const -> math::vector4f;
+        auto _getScreenRect(const math::bound3f &bbox, const math::transform3f &transform, float &outScale) const -> math::vector4f;
     };
     
     std::shared_ptr<SceneInterface> SceneInterface::instance(const foundation::PlatformInterfacePtr &platform, const foundation::RenderingInterfacePtr &rendering) {
@@ -1182,12 +1188,13 @@ namespace {
         const {
             rect : float4
             args : float4
+            id : float4
         }
         inout {
             uv : float2
         }
         fndef cover(float2 uv) -> float1 {
-            return _step(_abs(_tex2d(1, uv).x - const_args.w), 0.5 / 255.0);
+            return _step(_abs(_tex2d(1, uv).x - const_id.x), 0.5 / 255.0);
         }
         fndef wpos(float2 uv) -> float3 {
             float4 clipSpacePos = float4(uv * float2(2.0, -2.0) - float2(1.0, -1.0), _tex2d(3, uv).r, 1.0);
@@ -1205,7 +1212,7 @@ namespace {
             output_uv = position * float2(0.5, -0.5) + float2(0.5, 0.5);
         }
         fssrc {
-            output_color[0] = effect(_tex2d(0, input_uv), input_uv, const_args.xyz);
+            output_color[0] = effect(_tex2d(0, input_uv), input_uv, const_args);
         }
     )";
 }
@@ -1249,6 +1256,7 @@ namespace core {
         _camera.plmVPMatrix = viewMatrix * math::transform3f::platformPerspectiveFovRH(fovY, aspect, 0.1f, 10000.0f) * lensShift;
         _camera.stdVPMatrix = viewMatrix * math::transform3f::perspectiveFovRH(fovY, aspect, 0.1f, 10000.0f) * lensShift;
         _camera.invVPMatrix = _camera.stdVPMatrix.inverted();
+        _camera.yScale = yS;
     }
     
     void SceneInterfaceImpl::setEnvironment(const math::color &dark, const math::vector3f &sunDirection, const math::color &sunColor, const math::vector3f &fogCenter, const math::color &fogColor, const math::vector2f &fogRadius) {
@@ -1505,9 +1513,11 @@ namespace core {
                     });
                     for (const auto &voxelMesh : _voxelMeshes) {
                         if (voxelMesh->enabled && voxelMesh->effectId == effect->effectId) {
+                            float scale;
                             const MeshEffectImpl::Constants constants = {
-                                .rect = _getScreenRect(voxelMesh->bbox, voxelMesh->constants.transform),
-                                .args = math::vector4f(voxelMesh->effectArgs, float(effect->effectId) / 255.0f)
+                                .rect = _getScreenRect(voxelMesh->bbox, voxelMesh->constants.transform, scale),
+                                .args = math::vector4f(voxelMesh->effectArgs, scale),
+                                .id = math::vector4f(float(effect->effectId) / 255.0f, 0.0f, 0.0f, 0.0f)
                             };
                             if (constants.rect.x < constants.rect.z && constants.rect.y < constants.rect.w) {
                                 rendering.applyShaderConstants(&constants);
@@ -1590,8 +1600,10 @@ namespace core {
         return _statistics;
     }
 
-    math::vector4f SceneInterfaceImpl::_getScreenRect(const math::bound3f &bbox, const math::transform3f &transform) const {
+    math::vector4f SceneInterfaceImpl::_getScreenRect(const math::bound3f &bbox, const math::transform3f &transform, float &outScale) const {
         math::vector4f result = {1.0f, 1.0f, -1.0f, -1.0f};
+        float centerW = 0.0f;
+        outScale = 1.0f;
 
         for (int i = 0; i < 8; i++) {
             const math::vector4f corner = math::vector4f(i & 1 ? bbox.xmax : bbox.xmin, i & 2 ? bbox.ymax : bbox.ymin, i & 4 ? bbox.zmax : bbox.zmin, 1.0f);
@@ -1599,12 +1611,14 @@ namespace core {
             if (clip.w <= std::numeric_limits<float>::epsilon()) {
                 return {-1.0f, -1.0f, 1.0f, 1.0f};
             }
+            centerW += clip.w / 8.0f;
             result.x = std::min(result.x, clip.x / clip.w);
             result.y = std::min(result.y, clip.y / clip.w);
             result.z = std::max(result.z, clip.x / clip.w);
             result.w = std::max(result.w, clip.y / clip.w);
         }
 
+        outScale = 0.5f * _rendering->getBackBufferSize().y * _camera.yScale / centerW / MESH_EFFECT_SCALE;
         return {std::max(result.x, -1.0f), std::max(result.y, -1.0f), std::min(result.z, 1.0f), std::min(result.w, 1.0f)};
     }
 }

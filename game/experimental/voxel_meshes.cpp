@@ -28,8 +28,8 @@ namespace game {
             _wavesKnight->setPosition({ 0, 1, -10 });
         });
         _knightEffect = _api.scene->addMeshEffect(1, R"(
-            fndef effect(float4 color, float2 uv, float3 args) -> float4 {
-                float2 r = args.y / frame_rtBounds.xy;
+            fndef effect(float4 color, float2 uv, float4 args) -> float4 {
+                float2 r = args.y * args.w / frame_rtBounds.xy;
                 float2 d = 0.7071 * r;
                 float1 near = cover(uv + float2(r.x, 0.0)) + cover(uv - float2(r.x, 0.0));
                 near += cover(uv + float2(0.0, r.y)) + cover(uv - float2(0.0, r.y));
@@ -40,10 +40,10 @@ namespace game {
             }
         )");
         _flameEffect = _api.scene->addMeshEffect(2, R"(
-            fndef effect(float4 color, float2 uv, float3 args) -> float4 {
-                float2 p = uv * frame_rtBounds.xy;
-                float1 h = args.y * (0.7 + 0.2 * _sin(p.x * 0.4 + args.x * 7.0) + 0.1 * _sin(p.x * 1.1 - args.x * 11.0));
-                float1 sway = 0.5 * _sin(p.y * 0.15 + args.x * 4.0);
+            fndef effect(float4 color, float2 uv, float4 args) -> float4 {
+                float2 p = uv * frame_rtBounds.xy / args.w;
+                float1 h = args.y * args.w * (0.7 + 0.2 * _sin(p.x * 0.4 + args.x * 7.0) + 0.1 * _sin(p.x * 1.1 - args.x * 11.0));
+                float1 sway = 0.5 * args.w * _sin(p.y * 0.15 + args.x * 4.0);
                 float2 s = float2(sway, 0.25 * h) / frame_rtBounds.xy;
                 float1 flame = 0.4 * cover(uv + s) + 0.3 * cover(uv + 2.0 * s) + 0.2 * cover(uv + 3.0 * s) + 0.1 * cover(uv + 4.0 * s);
                 flame *= 1.0 - cover(uv);
@@ -52,7 +52,7 @@ namespace game {
             }
         )");
         _wavesEffect = _api.scene->addMeshEffect(3, R"(
-            fndef effect(float4 color, float2 uv, float3 args) -> float4 {
+            fndef effect(float4 color, float2 uv, float4 args) -> float4 {
                 float1 wave = _smooth(0.7, 1.0, _frac(wpos(uv).y * args.y - args.x * args.z)) * cover(uv);
                 return _lerp(float4(color.rgb, 0), float4(0.2, 1.0, 0.3, 1.0), wave * 0.8);
             }
