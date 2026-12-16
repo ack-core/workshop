@@ -518,6 +518,92 @@ namespace test {
         return true;
     }
 
+    bool stage_interactor_lock_during_press_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        std::string calls;
+
+        ui::ImagePtr image = api.stage->addImage(nullptr, {.offsetAndSize = {10.0f, 20.0f, 0.0f, 0.0f}, .texture = "stage_tests/stage_texture"});
+        image->setSize({16.0f, 16.0f});
+        image->setActionHandler([&](ui::Action action, float x, float y) {
+            calls += action == ui::Action::PRESS ? "P" : action == ui::Action::MOVE ? "M" : "R";
+        });
+        api.stage->updateAndDraw(0.0f);
+
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f);
+        image->setLocked(true);
+        stage_send_pointer(api, EventType::MOVE, 19.0f, 29.0f);
+        EXPECT_EQ(calls, "P");          // locked after press: no move
+        image->setLocked(false);
+        stage_send_pointer(api, EventType::MOVE, 2.0f, 3.0f);
+        stage_send_pointer(api, EventType::FINISH, 2.0f, 3.0f);
+        EXPECT_EQ(calls, "PMR");        // unlocked during press: move and release without new press
+
+        calls.clear();
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f);
+        image->setLocked(true);
+        stage_send_pointer(api, EventType::MOVE, 19.0f, 29.0f);
+        stage_send_pointer(api, EventType::FINISH, 19.0f, 29.0f);
+        EXPECT_EQ(calls, "P");          // locked: no move and release
+        image->setLocked(false);
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f);
+        stage_send_pointer(api, EventType::FINISH, 18.0f, 28.0f);
+        EXPECT_EQ(calls, "PPR");        // free after finish while locked
+        return true;
+    }
+
+    bool stage_interactor_handler_change_during_press_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        std::string first, second, states;
+
+        const auto handler = [](std::string &calls) {
+            return [&calls](ui::Action action, float x, float y) {
+                calls += action == ui::Action::PRESS ? "P" : action == ui::Action::MOVE ? "M" : "R";
+            };
+        };
+        const auto addImage = [&](float x) {
+            ui::ImagePtr image = api.stage->addImage(nullptr, {.offsetAndSize = {x, 20.0f, 0.0f, 0.0f}, .texture = "stage_tests/stage_texture"});
+            image->setSize({16.0f, 16.0f});
+            return image;
+        };
+        ui::ImagePtr image = addImage(10.0f);
+        ui::ImagePtr bare = addImage(40.0f);
+        image->setActionHandler(handler(first));
+        api.stage->updateAndDraw(0.0f);
+
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f);
+        image->setActionHandler(handler(second));
+        stage_send_pointer(api, EventType::MOVE, 19.0f, 29.0f);
+        stage_send_pointer(api, EventType::FINISH, 19.0f, 29.0f);
+        EXPECT_EQ(first, "P");          // replaced handler gets no move/release
+        EXPECT_EQ(second, "MR");        // new handler gets move/release
+
+        second.clear();
+        stage_send_pointer(api, EventType::START, 48.0f, 28.0f);
+        bare->setActionHandler(handler(second));
+        stage_send_pointer(api, EventType::MOVE, 49.0f, 29.0f);
+        stage_send_pointer(api, EventType::FINISH, 49.0f, 29.0f);
+        EXPECT_EQ(second, "MR");        // press without handler is captured
+
+        bare->setLocked(true);
+        bare->setStateHandler([&](bool locked) { states += locked ? "L" : "U"; });
+        EXPECT_EQ(states, "L");         // state handler on locked image called immediately
+        image->setStateHandler([&](bool locked) { states += locked ? "L" : "U"; });
+        EXPECT_EQ(states, "L");         // state handler on unlocked image not called
+
+        second.clear();
+        stage_send_pointer(api, EventType::START, 18.0f, 28.0f);
+        stage_send_pointer(api, EventType::CANCEL, 2.0f, 3.0f);
+        EXPECT_EQ(second, "PR");        // cancel ends press with release
+
+        second.clear();
+        stage_send_pointer(api, EventType::HOVER, 18.0f, 28.0f);
+        stage_send_pointer(api, EventType::WHEEL, 18.0f, 28.0f);
+        EXPECT_TRUE(second.empty());    // hover and wheel over idle image: no action
+        return true;
+    }
+
     bool stage_crop_interaction_test(const API &api) {
         api.platform->setSuppressOutput(true, false);
         using EventType = foundation::PlatformPointerEventArgs::EventType;
@@ -2085,6 +2171,8 @@ namespace test {
 #if defined(PLATFORM_WASM) || defined(PLATFORM_IOS)
         REGISTER_UNIT_TEST(stage_interactor_multi_pointer_test);
 #endif
+        REGISTER_UNIT_TEST(stage_interactor_lock_during_press_test);
+        REGISTER_UNIT_TEST(stage_interactor_handler_change_during_press_test);
         REGISTER_UNIT_TEST(stage_crop_interaction_test);
         REGISTER_UNIT_TEST(stage_rotated_interactor_hit_test);
         REGISTER_UNIT_TEST(stage_scaled_interactor_hit_test);
