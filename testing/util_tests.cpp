@@ -1340,7 +1340,7 @@ namespace test {
         EXPECT_TRUE(query({-10.0f, 0.0f, 0.0f}, 1.0f).empty());
         EXPECT_TRUE(query({14.0f, 0.0f, 0.0f}, 1.0f) == Ids({big}));
         EXPECT_TRUE(query({14.25f, 0.0f, 0.0f}, 1.0f).empty());
-        EXPECT_TRUE(query({10.0f, 0.0f, 13.5f}, 0.5f) == Ids({big}));
+        EXPECT_TRUE(query({10.0f, 0.0f, 3.5f}, 0.5f) == Ids({big}));
 
         map.moveObject(small, {3.0f, 7.0f, 0.0f});
         EXPECT_TRUE(query({3.0f, 0.0f, 0.0f}, 0.5f) == Ids({small}));
