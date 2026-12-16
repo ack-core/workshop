@@ -719,6 +719,72 @@ namespace test {
         EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4, .attributes = attributes }), nullptr);
         return true;
     }
+
+    bool shader_header_blocks_reverse_order_test(const API& api) {
+        // 'inout', 'fndef', 'const' and 'fixed' blocks can go in any order before 'vssrc'
+        //
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 4
+        };
+        const std::string fixedBlock = " fixed { quad[4] : float2 = [-0.5, 0.5][0.5, 0.5][-0.5, -0.5][0.5, -0.5] }";
+        const std::string constBlock = " const { scale : float4 tint : float4 }";
+        const std::string inoutBlock = " inout { color : float4 }";
+        const std::string fndefBlock = " fndef getPosition(int index) -> float4 { return float4(fixed_quad[index], 0.5, 1.0) * const_scale; }";
+        const std::string codeBlocks = " vssrc { output_position = getPosition(repeat_ID); output_color = const_tint; } fssrc { output_color[0] = input_color; }";
+        const std::string usualSrc = fixedBlock + constBlock + inoutBlock + fndefBlock + codeBlocks;
+        const std::string reversedSrc = inoutBlock + fndefBlock + constBlock + fixedBlock + codeBlocks;
+
+        std::string error;
+        const std::uint32_t usualLength = std::get<2>(foundation::makePlatformShaderSource(usualSrc.data(), layout, error));
+        EXPECT_EQ(error.empty(), true);
+        const std::uint32_t reversedLength = std::get<2>(foundation::makePlatformShaderSource(reversedSrc.data(), layout, error));
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_EQ(usualLength, 32);
+        EXPECT_EQ(reversedLength, usualLength);
+        EXPECT_NOT_EQ(api.rendering->createShader(reversedSrc.data(), layout), nullptr);
+        return true;
+    }
+
+    bool shader_header_blocks_repeated_and_empty_test(const API& api) {
+        // Empty 'fixed' is accepted; empty 'const'/'inout', repeated blocks and header blocks after 'vssrc' are errors
+        //
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 1
+        };
+        const std::string vssrc = " vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); }";
+        const std::string fssrc = " fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
+        const std::string fixedBlock = " fixed { color : float4 = [1.0, 1.0, 1.0, 1.0] }";
+        const std::string constBlock = " const { color : float4 }";
+        const std::string inoutBlock = " inout { color : float4 }";
+
+        std::string error = "dirty";
+        const std::string emptyFixedSrc = " fixed {}" + vssrc + fssrc;
+        EXPECT_EQ(std::get<2>(foundation::makePlatformShaderSource(emptyFixedSrc.data(), layout, error)), 0);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_NOT_EQ(api.rendering->createShader(emptyFixedSrc.data(), layout), nullptr);
+
+        const std::string badSources[] = {
+            " const {}" + vssrc + fssrc,
+            " inout {}" + vssrc + fssrc,
+            fixedBlock + fixedBlock + vssrc + fssrc,
+            constBlock + constBlock + vssrc + fssrc,
+            inoutBlock + inoutBlock + vssrc + fssrc,
+            vssrc + fixedBlock + fssrc,
+            vssrc + constBlock + fssrc,
+            vssrc + inoutBlock + fssrc,
+            vssrc + vssrc + fssrc,
+            vssrc + fssrc + fssrc,
+        };
+        for (const std::string &src : badSources) {
+            const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(src.data(), layout, error);
+            EXPECT_EQ(vs.empty(), true);
+            EXPECT_EQ(fs.empty(), true);
+            EXPECT_EQ(constLength, 0);
+            EXPECT_EQ(error.empty(), false);
+            EXPECT_EQ(api.rendering->createShader(src.data(), layout, true), nullptr);
+        }
+        return true;
+    }
 }
 
 namespace test {
@@ -742,5 +808,7 @@ namespace test {
         REGISTER_UNIT_TEST(shader_multiple_output_colors_test);
         REGISTER_UNIT_TEST(shader_float_vertex_attribute_formats_test);
         REGISTER_UNIT_TEST(shader_integer_vertex_attribute_formats_test);
+        REGISTER_UNIT_TEST(shader_header_blocks_reverse_order_test);
+        REGISTER_UNIT_TEST(shader_header_blocks_repeated_and_empty_test);
     }
 }
