@@ -735,6 +735,74 @@ namespace test {
 }
 
 namespace test {
+    class platform_file_queue_order_and_data_copy_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<platform_file_queue_order_and_data_copy_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            std::uint8_t buffer[2] = { 'A', 'B' };
+            const auto save = [&](const char *name, const std::uint8_t *data, std::size_t size) {
+                api.platform->saveFile(PATH, data, size, [this, name](bool result) {
+                    _order += name;
+                    _saved.push_back(result);
+                });
+            };
+            const auto load = [&](const char *name) {
+                api.platform->loadFile(PATH, [this, name](ByteDataPtr &&data, std::size_t size) {
+                    _order += name;
+                    _loaded.emplace_back(data ? std::string(reinterpret_cast<const char *>(data.get()), size) : "<null>", size);
+                });
+            };
+
+            save("S", buffer, 1);
+            buffer[0] = 'Z';
+            load("L");
+            buffer[0] = 'B';
+            save("S", buffer, 2);
+            load("L");
+            save("D", nullptr, 0);
+            load("L");
+            _saveTasksCount = api.platform->getStatistics().fileSaveTasksCount;
+            _loadTasksCount = api.platform->getStatistics().fileLoadTasksCount;
+
+            save("S", buffer, 1);
+            save("E", buffer, 0);
+            save("E", buffer, 0);
+        }
+        bool testResult(const API &api) override {
+            EXPECT_EQ(_saveTasksCount, 3);
+            EXPECT_EQ(_loadTasksCount, 3);
+            EXPECT_EQ(api.platform->getStatistics().fileSaveTasksCount, 0);
+            EXPECT_EQ(api.platform->getStatistics().fileLoadTasksCount, 0);
+            EXPECT_EQ(_order, "SLSLDLSEE");
+            EXPECT_EQ(_loaded.size(), 3);
+            EXPECT_EQ(_loaded[0].first, "A");
+            EXPECT_EQ(_loaded[1].first, "BB");
+            EXPECT_EQ(_loaded[2].first, "<null>");
+            EXPECT_EQ(_loaded[2].second, 0);
+            EXPECT_EQ(_saved.size(), 6);
+            EXPECT_TRUE(_saved[0]);
+            EXPECT_TRUE(_saved[1]);
+            EXPECT_TRUE(_saved[2]);
+            EXPECT_TRUE(_saved[3]);
+            EXPECT_TRUE(_saved[4]);
+            EXPECT_FALSE(_saved[5]);
+            return true;
+        }
+
+    private:
+        static constexpr const char *PATH = "platform_tests/file_queue.txt";
+        std::size_t _saveTasksCount = 0;
+        std::size_t _loadTasksCount = 0;
+        std::string _order;
+        std::vector<bool> _saved;
+        std::vector<std::pair<std::string, std::size_t>> _loaded;
+    };
+}
+
+namespace test {
     class platform_execute_async_test : public StepTestInterface {
     public:
         static auto make() -> std::unique_ptr<StepTestInterface> {
@@ -898,6 +966,7 @@ namespace test {
         REGISTER_STEP_TEST(platform_file_overwrite_and_multiple_loading_test);
         REGISTER_STEP_TEST(platform_file_delete_and_loading_fail_test);
         REGISTER_STEP_TEST(platform_file_binary_nested_save_test);
+        REGISTER_STEP_TEST(platform_file_queue_order_and_data_copy_test);
         REGISTER_STEP_TEST(platform_execute_async_test);
         REGISTER_STEP_TEST(platform_async_work_in_progress_test);
         REGISTER_STEP_TEST(platform_async_task_order_and_nesting_test);
