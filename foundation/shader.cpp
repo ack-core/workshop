@@ -722,6 +722,8 @@ void addFNDefBlock(const std::string &r, const std::string &name, const std::str
 void formVSBlock(const foundation::InputLayout &layout, const std::string &fixed, const std::string &consts, const std::string &inoutVS, const std::string &funcs, const std::string &cb, const std::string &fdefs, std::string &vsout) {
     vsout = SHADER_DEFINES;
     vsout += "#define _tex2d(i, a) texture(_samplers[i], a)\n";
+    vsout += "#define _texcube(i, a) vec4(0.0)\n";
+    vsout += "#undef _discard\n#define _discard()\n";
     vsout += "#define output_position gl_Position\n\n";
     vsout += "uniform sampler2D _samplers[4];\n\n";
     vsout += fixed;
@@ -940,7 +942,8 @@ void addFNDefBlock(const std::string &r, const std::string &name, const std::str
 }
 void formVSBlock(const foundation::InputLayout &layout, const std::string &fixed, const std::string &consts, const std::string &inoutVS, const std::string &funcs, const std::string &cb, const std::string &fdefs, std::string &vsout) {
     vsout = SHADER_DEFINES;
-    vsout += "#define _tex2d(i, a) _texture##i.SampleLevel(_sampler##i, a, 0)\n\n";
+    vsout += "#define _tex2d(i, a) _texture##i.SampleLevel(_sampler##i, a, 0)\n";
+    vsout += "#define _texcube(i, a) float4(0.0, 0.0, 0.0, 0.0)\n\n";
     vsout +=
         "Texture2D _texture0 : register(t0);\n"
         "Texture2D _texture1 : register(t1);\n"
