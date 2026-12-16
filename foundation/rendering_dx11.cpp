@@ -664,11 +664,11 @@ namespace foundation {
         return std::make_shared<Direct3D11Texture>(texture, view, format, w, h, 1);
     }
 
-    auto Direct3D11Rendering::createAtlasTexture(const RenderTexturePtr &texture, const math::vector2f &startUV, const math::vector2f &sizeUV) -> RenderTexturePtr {
-        const std::uint32_t w = std::uint32_t(float(texture->getWidth()) * sizeUV.x + 0.5f);
-        const std::uint32_t h = std::uint32_t(float(texture->getHeight()) * sizeUV.y + 0.5f);
-        const math::vector2f uvStart = texture->getUVStart() + startUV * texture->getUVSize();
-        return std::make_shared<Direct3D11Texture>(*static_cast<const Direct3D11Texture *>(texture.get()), w, h, uvStart, sizeUV * texture->getUVSize());
+    auto Direct3D11Rendering::createAtlasTexture(const RenderTexturePtr &texture, const math::vector2i &start, const math::vector2i &size) -> RenderTexturePtr {
+        const math::vector2f uvPixel = texture->getUVSize() / math::vector2f(float(texture->getWidth()), float(texture->getHeight()));
+        const math::vector2f uvStart = texture->getUVStart() + math::vector2f(float(start.x), float(start.y)) * uvPixel;
+        const math::vector2f uvSize = math::vector2f(float(size.x), float(size.y)) * uvPixel;
+        return std::make_shared<Direct3D11Texture>(*static_cast<const Direct3D11Texture *>(texture.get()), size.x, size.y, uvStart, uvSize);
     }
 
     auto Direct3D11Rendering::createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer) -> RenderTargetPtr {

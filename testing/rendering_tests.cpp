@@ -564,8 +564,8 @@ namespace test {
             const std::uint32_t pixels[] = { 0xff0000ff, 0xff00ff00, 0xffff0000, 0xffffffff, 0xff00ffff, 0xffffff00, 0xffff00ff, 0xff808080 };
             _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
             _texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 4, 2, { pixels });
-            _atlas = api.rendering->createAtlasTexture(_texture, math::vector2f(0.25f, 0.0f), math::vector2f(0.5f, 0.5f));
-            _nested = api.rendering->createAtlasTexture(_atlas, math::vector2f(0.5f, 0.0f), math::vector2f(0.5f, 1.0f));
+            _atlas = api.rendering->createAtlasTexture(_texture, math::vector2i(1, 0), math::vector2i(2, 1));
+            _nested = api.rendering->createAtlasTexture(_atlas, math::vector2i(1, 0), math::vector2i(1, 1));
         }
         void updateAndDraw(const API &api) override {
             api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {

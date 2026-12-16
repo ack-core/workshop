@@ -366,11 +366,11 @@ namespace foundation {
         return result;
     }
 
-    RenderTexturePtr WASMRendering::createAtlasTexture(const RenderTexturePtr &texture, const math::vector2f &startUV, const math::vector2f &sizeUV) {
-        const std::uint32_t w = std::uint32_t(float(texture->getWidth()) * sizeUV.x + 0.5f);
-        const std::uint32_t h = std::uint32_t(float(texture->getHeight()) * sizeUV.y + 0.5f);
-        const math::vector2f uvStart = texture->getUVStart() + startUV * texture->getUVSize();
-        return std::make_shared<WASMAtlasTexture>(texture, w, h, uvStart, sizeUV * texture->getUVSize());
+    RenderTexturePtr WASMRendering::createAtlasTexture(const RenderTexturePtr &texture, const math::vector2i &start, const math::vector2i &size) {
+        const math::vector2f uvPixel = texture->getUVSize() / math::vector2f(float(texture->getWidth()), float(texture->getHeight()));
+        const math::vector2f uvStart = texture->getUVStart() + math::vector2f(float(start.x), float(start.y)) * uvPixel;
+        const math::vector2f uvSize = math::vector2f(float(size.x), float(size.y)) * uvPixel;
+        return std::make_shared<WASMAtlasTexture>(texture, size.x, size.y, uvStart, uvSize);
     }
 
     RenderTargetPtr WASMRendering::createRenderTarget(RenderTextureFormat format, std::uint32_t count, std::uint32_t w, std::uint32_t h, bool withZBuffer) {
