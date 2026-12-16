@@ -1318,6 +1318,44 @@ namespace test {
         return true;
     }
 
+    bool util_space_map_objects_in_radius_changes_test(const API &api) {
+        using Ids = std::vector<core::SpaceMapXZ::ObjectId>;
+        core::SpaceMapXZ map (1.0f);
+        Ids found;
+        const auto query = [&](const math::vector3f &position, float radius) {
+            map.getObjectsInRadius(position, radius, found);
+            std::sort(found.begin(), found.end());
+            return found;
+        };
+
+        const auto small = map.addObject({0.25f, 0.0f, 0.0f}, 0.25f);
+        const auto big = map.addObject({-10.0f, 0.0f, 0.0f}, 3.0f);
+        EXPECT_TRUE(query({0.0f, 0.0f, 0.0f}, 0.5f) == Ids({small}));
+
+        map.moveObject(small, {3.0f, 0.0f, 0.0f});
+        EXPECT_TRUE(query({0.0f, 0.0f, 0.0f}, 0.5f).empty());
+        EXPECT_TRUE(query({3.0f, 0.0f, 0.0f}, 0.5f) == Ids({small}));
+
+        map.moveObject(big, {10.0f, 0.0f, 0.0f});
+        EXPECT_TRUE(query({-10.0f, 0.0f, 0.0f}, 1.0f).empty());
+        EXPECT_TRUE(query({14.0f, 0.0f, 0.0f}, 1.0f) == Ids({big}));
+        EXPECT_TRUE(query({14.25f, 0.0f, 0.0f}, 1.0f).empty());
+        EXPECT_TRUE(query({10.0f, 0.0f, 3.5f}, 0.5f) == Ids({big}));
+
+        map.moveObject(small, {3.0f, 7.0f, 0.0f});
+        EXPECT_TRUE(query({3.0f, 0.0f, 0.0f}, 0.5f) == Ids({small}));
+
+        map.removeObject(small);
+        EXPECT_TRUE(query({3.0f, 0.0f, 0.0f}, 0.5f).empty());
+        EXPECT_EQ(map.addObject({-5.0f, 0.0f, -5.0f}, 0.25f), small);
+        EXPECT_TRUE(query({3.0f, 0.0f, 0.0f}, 0.5f).empty());
+        EXPECT_TRUE(query({-5.0f, 0.0f, -5.0f}, 0.5f) == Ids({small}));
+
+        const auto edge = map.addObject({10.0f, 0.0f, 2.5f}, 0.5f);
+        EXPECT_TRUE(query({10.0f, 0.0f, 2.0f}, 0.0f) == Ids({big, edge}));
+        return true;
+    }
+
     bool util_space_map_cell_bookkeeping_test(const API &api) {
         core::SpaceMapXZ map (1.0f);
         std::vector<core::SpaceMapXZ::ObjectId> inCell, around;
@@ -1810,6 +1848,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_move_remove_test);
         REGISTER_UNIT_TEST(util_space_map_neighbor_cells_test);
         REGISTER_UNIT_TEST(util_space_map_objects_in_radius_test);
+        REGISTER_UNIT_TEST(util_space_map_objects_in_radius_changes_test);
         REGISTER_UNIT_TEST(util_space_map_cell_bookkeeping_test);
         REGISTER_UNIT_TEST(util_space_map_id_reuse_test);
         REGISTER_UNIT_TEST(util_space_map_huge_radius_test);
