@@ -901,6 +901,72 @@ namespace test {
         EXPECT_LT((circle->getTransform().v3.xyz - position - velocity).length(), 1.0e-4f);
         return true;
     }
+
+    bool simulationConstrainedCirclesNoCollision(const API &api) {
+        core::SimulationInterface::BodyPtr tiedA = addTestCircle(api, {0, 0, 600}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr tiedB = addTestCircle(api, {0.6f, 0, 600}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr freeA = addTestCircle(api, {0, 0, 605}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr freeB = addTestCircle(api, {0.6f, 0, 605}, {0, 0, 0});
+        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addCircleCircleConstraintXZ(tiedA, tiedB, 0.6f);
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(freeA->getTransform().v3.x, -0.2f);
+        EXPECT_EQ_F(freeB->getTransform().v3.x, 0.8f);
+
+        for (int i = 0; i < 5; i++) {
+            EXPECT_EQ_F(tiedA->getTransform().v3.x, 0.0f);
+            EXPECT_EQ_F(tiedB->getTransform().v3.x, 0.6f);
+            api.simulation->update(0.1f);
+        }
+        return true;
+    }
+
+    bool simulationConstrainedCircleConvexNoCollision(const API &api) {
+        core::SimulationInterface::BodyPtr tiedConvex = addTestConvex(api, {0, 0, 620});
+        core::SimulationInterface::BodyPtr freeConvex = addTestConvex(api, {0, 0, 630});
+        core::SimulationInterface::BodyPtr tied = addTestCircle(api, {1.2f, 0, 620}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {1.2f, 0, 630}, {0, 0, 0});
+        tiedConvex->setMovable(false);
+        freeConvex->setMovable(false);
+        core::SimulationInterface::ConstraintPtr constraint = api.simulation->addCircleConvexConstraintXZ(tied, tiedConvex, 1, std::sqrt(0.29f));
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(pushed->getTransform().v3.x, 1.5f);
+
+        for (int i = 0; i < 5; i++) {
+            EXPECT_EQ_F(tied->getTransform().v3.x, 1.2f);
+            EXPECT_LT(std::fabs(tied->getTransform().v3.z - 620.0f), 1.0e-4f);
+            api.simulation->update(0.1f);
+        }
+        return true;
+    }
+
+    bool simulationConstraintChainNoCollision(const API &api) {
+        api.platform->setSuppressOutput(false, true);
+        core::SimulationInterface::BodyPtr a = addTestCircle(api, {0, 0, 640}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr b = addTestCircle(api, {0.3f, 0, 640 + std::sqrt(3.91f)}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr c = addTestCircle(api, {0.6f, 0, 640}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr d = addTestCircle(api, {0.3f, 0, 639.6f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr e = addTestCircle(api, {0, 0, 650}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr f = addTestCircle(api, {2, 0, 650}, {0, 0, 0});
+        core::SimulationInterface::ConstraintPtr ab = api.simulation->addCircleCircleConstraintXZ(a, b, 2.0f);
+        core::SimulationInterface::ConstraintPtr bc = api.simulation->addCircleCircleConstraintXZ(b, c, 2.0f);
+        core::SimulationInterface::ConstraintPtr ef = api.simulation->addCircleCircleConstraintXZ(e, f, 2.0f);
+        EXPECT_TRUE(bc != nullptr);
+        EXPECT_TRUE(api.simulation->addCircleCircleConstraintXZ(a, e, 2.0f) == nullptr);
+        d->setEnabled(false);
+
+        api.simulation->update(0.1f);
+        EXPECT_LT(std::fabs(a->getTransform().v3.x), 1.0e-4f);
+        EXPECT_LT(std::fabs(c->getTransform().v3.x - 0.6f), 1.0e-4f);
+
+        d->setEnabled(true);
+        api.simulation->update(0.1f);
+        EXPECT_LT(d->getTransform().v3.z, 639.6f - 1.0e-3f);
+        EXPECT_LT(640.0f + 1.0e-3f, a->getTransform().v3.z);
+        EXPECT_LT(640.0f + 1.0e-3f, c->getTransform().v3.z);
+        return true;
+    }
 }
 
 namespace test {
@@ -987,6 +1053,9 @@ namespace test {
         REGISTER_UNIT_TEST(simulationCircleConvexConstraint);
         REGISTER_UNIT_TEST(simulationCircleConvexConstraintRotation);
         REGISTER_UNIT_TEST(simulationCircleConvexConstraintReleased);
+        REGISTER_UNIT_TEST(simulationConstrainedCirclesNoCollision);
+        REGISTER_UNIT_TEST(simulationConstrainedCircleConvexNoCollision);
+        REGISTER_UNIT_TEST(simulationConstraintChainNoCollision);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
