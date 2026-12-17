@@ -21,8 +21,6 @@ namespace {
     std::uint64_t g_frameVertexCount = 0;
     foundation::RenderingInterface::StatInfo g_statistics;
 
-    const std::uint32_t MAX_TEXTURES = 4; // texture slots in shader
-
     const DXGI_FORMAT g_vertexFormatTable[] = { // index is InputAttributeFormat value
         DXGI_FORMAT_R16G16_FLOAT,
         DXGI_FORMAT_R16G16B16A16_FLOAT,
@@ -441,15 +439,11 @@ namespace foundation {
         _context->PSSetConstantBuffers(0, 1, _frameConstantsBuffer.GetAddressOf());
         _context->VSSetConstantBuffers(2, 1, _drawConstantsBuffer.GetAddressOf());
 
-        ID3D11SamplerState *samplers[] = {
-            _samplerStates[int(SamplerType::NEAREST)].Get(),
-            _samplerStates[int(SamplerType::NEAREST)].Get(),
-            _samplerStates[int(SamplerType::NEAREST)].Get(),
-            _samplerStates[int(SamplerType::NEAREST)].Get(),
-        };
+        ID3D11SamplerState *samplers[MAX_TEXTURES];
+        std::fill(std::begin(samplers), std::end(samplers), _samplerStates[int(SamplerType::NEAREST)].Get());
 
-        _context->VSSetSamplers(0, 4, samplers);
-        _context->PSSetSamplers(0, 4, samplers);
+        _context->VSSetSamplers(0, MAX_TEXTURES, samplers);
+        _context->PSSetSamplers(0, MAX_TEXTURES, samplers);
 
         _frameConstants.rtBounds = math::vector4f(float(width), float(height), 0.0f, 0.0f);
         _context->UpdateSubresource(_frameConstantsBuffer.Get(), 0, nullptr, &_frameConstants, 0, 0);

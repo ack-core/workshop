@@ -518,6 +518,14 @@ namespace test {
                 output_color[0] = _tex2d(0, _fragcoord().xy);
             }
         )";
+        const char* shaderSrc3 = R"(
+            vssrc {
+                output_position = float4(0.0, 0.0, 0.5, 1.0);
+            }
+            fssrc [tex2d cube tex2d cube tex2d cube tex2d cube] {
+                output_color[0] = _tex2d(6, _fragcoord().xy) + _texcube(7, float3(0.0, 0.0, 1.0));
+            }
+        )";
         const char* badShaderSrc0 = R"(
             vssrc {
                 output_position = float4(0.0, 0.0, 0.5, 1.0);
@@ -530,7 +538,7 @@ namespace test {
             vssrc {
                 output_position = float4(0.0, 0.0, 0.5, 1.0);
             }
-            fssrc [tex2d cube tex2d cube tex2d] {
+            fssrc [tex2d cube tex2d cube tex2d cube tex2d cube tex2d] {
                 output_color[0] = _tex2d(0, _fragcoord().xy);
             }
         )";
@@ -543,6 +551,8 @@ namespace test {
         EXPECT_NOT_EQ(shader1, nullptr);
         foundation::RenderShaderPtr shader2 = api.rendering->createShader(shaderSrc2, layout);
         EXPECT_NOT_EQ(shader2, nullptr);
+        foundation::RenderShaderPtr shader3 = api.rendering->createShader(shaderSrc3, layout);
+        EXPECT_NOT_EQ(shader3, nullptr);
 
         foundation::RenderShaderPtr badShader0 = api.rendering->createShader(badShaderSrc0, layout, true);
         EXPECT_EQ(badShader0, nullptr);

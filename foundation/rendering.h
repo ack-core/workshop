@@ -128,6 +128,8 @@ namespace foundation {
     //
     class RenderingInterface {
     public:
+        static const std::uint32_t MAX_TEXTURES = 8;
+
         // Gets or creates an instance. There can be only one instance
         //
         static std::shared_ptr<RenderingInterface> instance(const std::shared_ptr<PlatformInterface> &platform);
@@ -202,8 +204,8 @@ namespace foundation {
         //     frame_cameraDirection    : float4  - normalized camera direction (w = 0)
         //     frame_rtBounds           : float4  - render target size in pixels (.xy)
         //
-        // Textures. There are 4 texture slots. Example of getting color from the last slot: float4 color = _tex2d(3, float2(0, 0));
-        //     Fragment shader slot types can be declared as 'fssrc [tex2d cube] {...}' - up to 4 of 'tex2d' or 'cube', missing slots are 'tex2d'
+        // Textures. There are 8 texture slots. Example of getting color from the last slot: float4 color = _tex2d(7, float2(0, 0));
+        //     Fragment shader slot types can be declared as 'fssrc [tex2d cube] {...}' - up to 8 of 'tex2d' or 'cube', missing slots are 'tex2d'
         //     Cube slots are sampled with float3 direction: float4 color = _texcube(1, float3(0, 0, 1)); Vertex shader slots are always 'tex2d'
         //
         // Global functions:
