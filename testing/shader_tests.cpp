@@ -785,6 +785,91 @@ namespace test {
         }
         return true;
     }
+
+    bool shader_fndef_body_features_test(const API& api) {
+        // 'fndef' bodies can use frame data, '_tex2d', '_' built-ins, nested braces and local variables
+        //
+        const char* shaderSrc = R"(
+            const {
+                tint : float4
+            }
+            fndef toScreen(float3 position) -> float4 {
+                return _transform(float4(position, 1.0), frame_stdVPMatrix) + frame_cameraPosition * frame_rtBounds.x;
+            }
+            fndef getTexel(float2 uv) -> float4 {
+                return _tex2d(2, uv) * const_tint;
+            }
+            fndef shade(float3 normal, float3 light) -> float3 {
+                float3 n = _norm(normal);
+                float3 result = float3(0.0, 0.0, 0.0);
+                if (_dot(n, light) > 0.0) {
+                    result = _lerp(n, light, 0.5);
+                }
+                else {
+                    result = _select(n, light, n.x > 0.5);
+                }
+                for (int i = 0; i < 3; i++) {
+                    float1 k = _sat(float1(i) * 0.25);
+                    result += float3(k, k, k);
+                }
+                return result;
+            }
+            vssrc {
+                output_position = toScreen(shade(float3(0.0, 1.0, 0.0), float3(0.0, 0.0, 1.0))) + getTexel(float2(0.5, 0.5));
+            }
+            fssrc {
+                output_color[0] = getTexel(_fragcoord().xy) + toScreen(shade(float3(1.0, 0.0, 0.0), float3(0.0, 0.0, 1.0)));
+            }
+        )";
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 4
+        };
+        std::string error = "dirty";
+        const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(shaderSrc, layout, error);
+        EXPECT_EQ(vs.empty(), false);
+        EXPECT_EQ(fs.empty(), false);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_EQ(constLength, 16);
+        EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, layout), nullptr);
+        return true;
+    }
+
+    bool shader_fndef_fragment_only_features_test(const API& api) {
+        // 'fndef' using '_texcube' or '_discard' compiles when called only from 'fssrc', although it's emitted into vertex source too
+        //
+        const char* shaderSrc = R"(
+            const {
+                level : float4
+            }
+            fndef getReflection(float3 direction) -> float4 {
+                return _texcube(1, _norm(direction));
+            }
+            fndef clipAlpha(float1 alpha) -> void {
+                if (alpha < const_level.x) {
+                    _discard();
+                }
+            }
+            vssrc {
+                output_position = float4(0.0, 0.0, 0.5, 1.0);
+            }
+            fssrc [tex2d cube] {
+                float4 color = getReflection(float3(_fragcoord().xy, 1.0));
+                clipAlpha(color.a);
+                output_color[0] = color;
+            }
+        )";
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 4
+        };
+        std::string error = "dirty";
+        const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(shaderSrc, layout, error);
+        EXPECT_EQ(vs.empty(), false);
+        EXPECT_EQ(fs.empty(), false);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_EQ(constLength, 16);
+        EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, layout), nullptr);
+        return true;
+    }
 }
 
 namespace test {
@@ -810,5 +895,7 @@ namespace test {
         REGISTER_UNIT_TEST(shader_integer_vertex_attribute_formats_test);
         REGISTER_UNIT_TEST(shader_header_blocks_reverse_order_test);
         REGISTER_UNIT_TEST(shader_header_blocks_repeated_and_empty_test);
+        REGISTER_UNIT_TEST(shader_fndef_body_features_test);
+        REGISTER_UNIT_TEST(shader_fndef_fragment_only_features_test);
     }
 }

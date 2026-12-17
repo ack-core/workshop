@@ -583,7 +583,6 @@ static const std::string SHADER_DEFINES =
     "#define _smooth(a, b, k) smoothstep((a), (b), (k))\n"
     "#define _min(a, b) min((a), (b))\n"
     "#define _max(a, b) max((a), (b))\n"
-    "#define _discard() discard\n"
     "#define _fragcoord() _fc\n"
     "\n"
     "precision mediump float;\n"
@@ -722,6 +721,8 @@ void addFNDefBlock(const std::string &r, const std::string &name, const std::str
 void formVSBlock(const foundation::InputLayout &layout, const std::string &fixed, const std::string &consts, const std::string &inoutVS, const std::string &funcs, const std::string &cb, const std::string &fdefs, std::string &vsout) {
     vsout = SHADER_DEFINES;
     vsout += "#define _tex2d(i, a) texture(_samplers[i], a)\n";
+    vsout += "#define _texcube(i, a) vec4(0.0)\n";
+    vsout += "#define _discard()\n";
     vsout += "#define output_position gl_Position\n\n";
     vsout += "uniform sampler2D _samplers[4];\n\n";
     vsout += fixed;
@@ -759,6 +760,7 @@ void formFSBlock(const std::string &fixed, const std::string &consts, const std:
     std::string tex2d = "vec4 _tex2d(int i, vec2 a) {\n";
     std::string texcube = "vec4 _texcube(int i, vec3 a) {\n";
     fsout = SHADER_DEFINES;
+    fsout += "#define _discard() discard\n";
 
     for (int i = 0; i < 4; i++) {
         const std::string index = std::to_string(i);
@@ -940,7 +942,8 @@ void addFNDefBlock(const std::string &r, const std::string &name, const std::str
 }
 void formVSBlock(const foundation::InputLayout &layout, const std::string &fixed, const std::string &consts, const std::string &inoutVS, const std::string &funcs, const std::string &cb, const std::string &fdefs, std::string &vsout) {
     vsout = SHADER_DEFINES;
-    vsout += "#define _tex2d(i, a) _texture##i.SampleLevel(_sampler##i, a, 0)\n\n";
+    vsout += "#define _tex2d(i, a) _texture##i.SampleLevel(_sampler##i, a, 0)\n";
+    vsout += "#define _texcube(i, a) float4(0.0, 0.0, 0.0, 0.0)\n\n";
     vsout +=
         "Texture2D _texture0 : register(t0);\n"
         "Texture2D _texture1 : register(t1);\n"
