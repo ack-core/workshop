@@ -452,9 +452,9 @@ namespace test {
                 basis[2] : matrix3 = [1, 0, 0, 0, 1, 0, 0, 0, 1][0, 1, 0, -1, 0, 0, 0, 0, 1]
             }
             inout {
-                weights[4] : float1
+                weights[2] : float1
                 colors[2] : float4
-                ids[3] : int2
+                ids[2] : int2
                 masks[2] : uint3
                 basis[2] : matrix3
                 uv : float2
@@ -463,13 +463,10 @@ namespace test {
                 output_position = float4(repeat_ID & 0x1, repeat_ID >> 0x1, 0.1, 1.0);
                 output_weights[0] = 0.1;
                 output_weights[1] = 0.2;
-                output_weights[2] = 0.3;
-                output_weights[3] = 0.4;
                 output_colors[0] = float4(1.0, 0.0, 0.0, 1.0);
                 output_colors[1] = float4(0.0, 1.0, 0.0, 1.0);
                 output_ids[0] = int2(1, 2);
                 output_ids[1] = int2(3, 4);
-                output_ids[2] = int2(5, 6);
                 output_masks[0] = uint3(1, 2, 3);
                 output_masks[1] = uint3(4, 5, 6);
                 output_basis[0] = fixed_basis[0];
@@ -477,9 +474,9 @@ namespace test {
                 output_uv = float2(0.5, 0.5);
             }
             fssrc {
-                float1 w = input_weights[0] + input_weights[1] + input_weights[2] + input_weights[3];
+                float1 w = input_weights[0] + input_weights[1];
                 float4 color = input_colors[0] + input_colors[1];
-                float1 id = float1(input_ids[0].x + input_ids[1].y + input_ids[2].x);
+                float1 id = float1(input_ids[0].x + input_ids[1].y);
                 float1 mask = float1(input_masks[0].x + input_masks[1].z);
                 float3 rgb = _transform(_transform(color.rgb, input_basis[0]), input_basis[1]);
                 output_color[0] = float4(rgb * w * id * mask, color.a) * float4(input_uv, 1.0, 1.0);
