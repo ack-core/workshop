@@ -10,6 +10,7 @@ import time
 
 LOOP_WAIT_MAX_SEC = 600
 OPEN_TEST_PR_MAX = 3
+OPEN_EDITOR_SCENARIO_PR_MAX = 1
 CANDIDATES_MIN = 15
 USAGE_LIMIT_MAX = 0.85
 AREAS = {
@@ -204,6 +205,10 @@ def step():
     elif candidates():
         log("There is a space for new PRs, writing a test...")
         claude("/test-writer", "Read", "Glob", "Grep", "Edit", "Bash", "PowerShell")
+
+    if specific_title_count(titles, "[EDITOR]") < OPEN_EDITOR_SCENARIO_PR_MAX:
+        log("There is a space for new editor scenario PRs, writing a scenario...")
+        claude("/editor-scenario-writer", "Read", "Glob", "Grep", "Edit", "Bash", "PowerShell")
 
     log("Checking if there is enough candidates for new tests...")
     if candidates() < CANDIDATES_MIN:

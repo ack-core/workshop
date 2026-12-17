@@ -11,7 +11,7 @@ Do these steps in exact order:
    - Test name has format `<area>_<subject>_test`, each area has its `testing/<area>_tests.cpp` file where tests are implemented.
 2. Switch the repo to the fresh master. Make a branch named `test/<area>_<subject>` or similar and switch to it.
 3. Study some existing tests and how they work. Implement the described test and register it with a suitable `REGISTER_*(...)` macro
-   - If the test is more than 60 (for unit tests) and 160 (for step/rendering tests) lines of code split it into a few logically different tests with their own class/function names.
+   - If the test is more than 60 (for unit tests) and 120 (for step/pixel/screenshot tests) lines of code split it into a few logically different tests with their own class/function names.
    - If the test needs resources (files) - generate them and place in `testing/resources` as for other tests.
    - Assertion line is the only information available if a test fails. Make sure that different checks don't end up on the same line.
    - Questions for self-check during implementation:
