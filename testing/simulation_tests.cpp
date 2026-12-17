@@ -1066,6 +1066,58 @@ namespace test {
         EXPECT_LT(640.0f + 1.0e-3f, c->getTransform().v3.z);
         return true;
     }
+
+    bool simulationCirclesDifferentRadii(const API &api) {
+        core::SimulationInterface::BodyPtr small = addTestCircle(api, {0, 0, 660}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr big = addTestCircle(api, {1.6f, 0, 660}, {0, 0, 0}, 1.0f, 1.5f);
+        core::SimulationInterface::BodyPtr touchingA = addTestCircle(api, {0, 0, 670}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr touchingB = addTestCircle(api, {1.5f, 0, 670}, {0, 0, 0}, 1.0f, 1.0f);
+        core::SimulationInterface::BodyPtr lower = addTestCircle(api, {0, 0, 680}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr upper = addTestCircle(api, {0, 1, 680}, {0, 0, 0});
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(small->getTransform().v3.x, -0.2f);
+        EXPECT_EQ_F(big->getTransform().v3.x, 1.8f);
+
+        for (int i = 0; i < 5; i++) {
+            api.simulation->update(0.1f);
+            EXPECT_EQ_F(touchingA->getTransform().v3.x, 0.0f);
+            EXPECT_EQ_F(touchingB->getTransform().v3.x, 1.5f);
+            EXPECT_EQ_F(lower->getTransform().v3.x, 0.0f);
+            EXPECT_EQ_F(lower->getTransform().v3.z, 680.0f);
+            EXPECT_EQ_F(upper->getTransform().v3.x, 0.0f);
+            EXPECT_EQ_F(upper->getTransform().v3.z, 680.0f);
+        }
+        return true;
+    }
+
+    bool simulationCircleRadiusContactBoundaries(const API &api) {
+        core::SimulationInterface::BodyPtr wall = addTestWall(api);
+        core::SimulationInterface::BodyPtr resting = addTestCircle(api, {1.0f, 0, -8}, {0, 0, 0}, 1.0f, 1.0f);
+        core::SimulationInterface::BodyPtr overlapping = addTestCircle(api, {1.5f, 0, -5}, {0, 0, 0}, 1.0f, 1.0f);
+        core::SimulationInterface::BodyPtr point = addTestCircle(api, {0, 0, 0}, {1, 0, 0}, 1.0f, 0.0f);
+        core::SimulationInterface::BodyPtr pointSideA = addTestCircle(api, {1, 0, -0.5f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr pointSideB = addTestCircle(api, {1, 0, 0.5f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr thin = addTestCircle(api, {0, 0, 5}, {1, 0, 0}, 1.0f, 0.1f);
+        core::SimulationInterface::BodyPtr thinSideA = addTestCircle(api, {1, 0, 4.5f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr thinSideB = addTestCircle(api, {1, 0, 5.5f}, {0, 0, 0});
+
+        for (int i = 0; i < 30; i++) {
+            api.simulation->update(0.1f);
+        }
+
+        EXPECT_EQ_F(resting->getTransform().v3.x, 1.0f);
+        EXPECT_EQ_F(overlapping->getTransform().v3.x, 1.0f);
+        EXPECT_EQ_F(point->getTransform().v3.x, 2.0f);
+        EXPECT_EQ_F(point->getTransform().v3.z, 0.0f);
+        EXPECT_EQ_F(pointSideA->getTransform().v3.x, 1.0f);
+        EXPECT_EQ_F(pointSideA->getTransform().v3.z, -0.5f);
+        EXPECT_EQ_F(pointSideB->getTransform().v3.x, 1.0f);
+        EXPECT_EQ_F(pointSideB->getTransform().v3.z, 0.5f);
+        EXPECT_LT(thinSideA->getTransform().v3.z, 4.5f - 1.0e-3f);
+        EXPECT_LT(5.5f + 1.0e-3f, thinSideB->getTransform().v3.z);
+        return true;
+    }
 }
 
 namespace test {
@@ -1159,6 +1211,8 @@ namespace test {
         REGISTER_UNIT_TEST(simulationConstrainedCirclesNoCollision);
         REGISTER_UNIT_TEST(simulationConstrainedCircleConvexNoCollision);
         REGISTER_UNIT_TEST(simulationConstraintChainNoCollision);
+        REGISTER_UNIT_TEST(simulationCirclesDifferentRadii);
+        REGISTER_UNIT_TEST(simulationCircleRadiusContactBoundaries);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
