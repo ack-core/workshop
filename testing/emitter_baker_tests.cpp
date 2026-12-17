@@ -280,6 +280,42 @@ namespace test {
         return true;
     }
 
+    bool emitter_baker_color_graph_test(const API &api) {
+        // Map pixel 4 keeps particle RGB color and reserved 255, white without color graph
+        // Single color is constant, two colors are interpolated per channel over lifetime
+        //
+        auto checkColor = [&api](const core::EmitterBaker &baker, std::uint32_t column, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+            const std::uint8_t *m4 = getMapPixel(baker, 0, column, 4);
+            EXPECT_EQ(m4[0], r);
+            EXPECT_EQ(m4[1], g);
+            EXPECT_EQ(m4[2], b);
+            EXPECT_EQ(m4[3], 255);
+            return true;
+        };
+
+        util::Description desc = makeEmitterDesc();
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        baker->setParameters(desc);
+        baker->refresh();
+        EXPECT_TRUE(checkColor(*baker, 0, 255, 255, 255));
+        EXPECT_TRUE(checkColor(*baker, 5, 255, 255, 255));
+        EXPECT_EQ(baker->getDescription().getString("colorGraphData", "x"), "");
+
+        desc.setString("colorGraphData", "0 0xffaabb");
+        baker->setParameters(desc);
+        baker->refresh();
+        EXPECT_TRUE(checkColor(*baker, 0, 0xff, 0xaa, 0xbb));
+        EXPECT_TRUE(checkColor(*baker, 9, 0xff, 0xaa, 0xbb));
+
+        desc.setString("colorGraphData", "0 0xff0000 1 0x0000ff");
+        baker->setParameters(desc);
+        baker->refresh();
+        EXPECT_TRUE(checkColor(*baker, 0, 255, 0, 0));
+        EXPECT_TRUE(checkColor(*baker, 5, 128, 0, 128));
+        EXPECT_EQ(baker->getDescription().getString("colorGraphData", ""), "0 0xff0000 1 0x0000ff");
+        return true;
+    }
+
     bool emitter_baker_map_position_size_encoding_test(const API &api) {
         // Point emitter: particle rises 0.5 units per frame, width grows from 1 to 3 during lifetime
         // Map pixel 0 keeps position, pixel 2 keeps size as hi/low bytes of value normalized by bounds and max size
@@ -1402,6 +1438,7 @@ namespace test {
         REGISTER_UNIT_TEST(emitter_baker_baking_time_test);
         REGISTER_UNIT_TEST(emitter_baker_graph_values_test);
         REGISTER_UNIT_TEST(emitter_baker_angle_graph_test);
+        REGISTER_UNIT_TEST(emitter_baker_color_graph_test);
         REGISTER_UNIT_TEST(emitter_baker_map_position_size_encoding_test);
         REGISTER_UNIT_TEST(emitter_baker_render_options_test);
         REGISTER_PIXEL_TEST("emitter_baker_tests", emitter_baker_additive_blend_test);
