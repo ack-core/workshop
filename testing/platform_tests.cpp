@@ -331,6 +331,69 @@ namespace test {
         EXPECT_TRUE(calls.empty());
         return true;
     }
+    bool platform_editor_loopback_payload_test(const API &api) {
+        std::string receivedMsg, receivedData;
+        const foundation::EventHandlerToken receiver = api.platform->addEditorEventHandler([&](const std::string &msg, const std::string &data) {
+            receivedMsg = msg;
+            receivedData = data;
+            return false;
+        }, true);
+
+        receivedMsg = receivedData = "x";
+        api.platform->editorLoopbackMsg("", "");
+        EXPECT_TRUE(receivedMsg.empty());
+        EXPECT_TRUE(receivedData.empty());
+
+        const std::string payloads[] = {
+            std::string(64 * 1024, 'a'),
+            std::string("a\0b\0\0c", 6),
+            "\xD0\x9F\xD1\x80\xD0\xB8\xE2\x82\xAC\xF0\x9F\x98\x80",
+            "{\"key\": \"va\\\"lue\",\n\t\"path\": \"C:\\\\dir\\\\\"}\r\n",
+        };
+        for (const std::string &payload : payloads) {
+            api.platform->editorLoopbackMsg(payload, payload);
+            EXPECT_EQ(receivedMsg.size(), payload.size());
+            EXPECT_EQ(receivedData.size(), payload.size());
+            EXPECT_TRUE(receivedMsg == payload);
+            EXPECT_TRUE(receivedData == payload);
+        }
+
+        api.platform->removeEventHandler(receiver);
+        return true;
+    }
+    bool platform_editor_loopback_reentry_test(const API &api) {
+        std::string calls;
+        bool consumeNested = false;
+
+        const foundation::EventHandlerToken c = api.platform->addEditorEventHandler([&](const std::string &msg, const std::string &) {
+            calls += "C" + msg;
+            return false;
+        }, true);
+        const foundation::EventHandlerToken b = api.platform->addEditorEventHandler([&](const std::string &msg, const std::string &) {
+            calls += "B" + msg;
+            return consumeNested && msg == "n";
+        }, true);
+        const foundation::EventHandlerToken a = api.platform->addEditorEventHandler([&](const std::string &msg, const std::string &) {
+            calls += "A" + msg;
+            if (msg == "x") {
+                api.platform->editorLoopbackMsg("n", "");
+            }
+            return false;
+        }, true);
+
+        api.platform->editorLoopbackMsg("x", "");
+        EXPECT_EQ(calls, "AxAnBnCnBxCx");
+
+        calls.clear();
+        consumeNested = true;
+        api.platform->editorLoopbackMsg("x", "");
+        EXPECT_EQ(calls, "AxAnBnBxCx");
+
+        api.platform->removeEventHandler(a);
+        api.platform->removeEventHandler(b);
+        api.platform->removeEventHandler(c);
+        return true;
+    }
     bool platform_handlers_bottom_order_test(const API &api) {
         using Args = foundation::PlatformKeyboardEventArgs;
         std::string calls;
@@ -955,6 +1018,8 @@ namespace test {
         REGISTER_UNIT_TEST(platform_pointer_buttons_test);
         REGISTER_UNIT_TEST(platform_pointer_window_edges_test);
         REGISTER_UNIT_TEST(platform_editor_event_handlers_test);
+        REGISTER_UNIT_TEST(platform_editor_loopback_payload_test);
+        REGISTER_UNIT_TEST(platform_editor_loopback_reentry_test);
         REGISTER_UNIT_TEST(platform_handlers_bottom_order_test);
         REGISTER_UNIT_TEST(platform_event_handlers_count_test);
         REGISTER_UNIT_TEST(platform_remove_handler_during_dispatch_test);
