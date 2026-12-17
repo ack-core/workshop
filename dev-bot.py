@@ -9,8 +9,8 @@ import sys
 import time
 
 LOOP_WAIT_MAX_SEC = 600
-OPEN_PR_MAX = 4
-CANDIDATES_MIN = 10
+OPEN_TEST_PR_MAX = 3
+CANDIDATES_MIN = 15
 USAGE_LIMIT_MAX = 0.85
 AREAS = {
     "math": "testing everything declared/defined by math.h",
@@ -23,7 +23,8 @@ AREAS = {
     "raycast":"testing everything declared/defined by raycast.h and that rays hit or miss differently oriented shapes with correct results",
     "simulation": "testing everything declared/defined by simulation.h and how transforms and velocities of bodies with different descriptions change after one or more update steps",
     "emitter_baker": "testing everything declared/defined by emitter_baker.h and how particles baked from different descriptions are rendered by scene",
-    "scene": "testing everything declared/defined by scene.h and how scene objects are rendered",
+    "scene": "testing SceneInterface's own methods declared by scene.h and how they affect rendering",
+    "scene_objects": "testing every scene object interface declared by scene.h and how these objects are rendered",
     "stage": "testing everything declared/defined by stage.h and how ui elements are rendered and react to input",
 }
 REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -189,7 +190,7 @@ def step():
             return
 
     log("Maybe some PRs need to advance...")
-    if specific_title_count(titles, "[TEST]") >= OPEN_PR_MAX:
+    if specific_title_count(titles, "[TEST]") >= OPEN_TEST_PR_MAX:
         owner = repo_owner()
         pr_urls = [pr["url"] for pr in prs if has_requested_changes(pr, owner)]
         for pr_url in pr_urls:

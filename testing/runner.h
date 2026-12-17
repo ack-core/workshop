@@ -182,6 +182,7 @@ namespace test {
     void registerResourceProviderTests(TestRunner &runner);
     void registerFontAtlasProviderTests(TestRunner &runner);
     void registerSceneTests(TestRunner &runner);
+    void registerSceneObjectsTests(TestRunner &runner);
     void registerRaycastTests(TestRunner &runner);
     void registerSimulationTests(TestRunner &runner);
     void registerWorldTests(TestRunner &runner);

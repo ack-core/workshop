@@ -13,6 +13,7 @@ set(
 	"${m_source_root}/resource_provider_tests.cpp"
 	"${m_source_root}/fontatlas_provider_tests.cpp"
 	"${m_source_root}/scene_tests.cpp"
+	"${m_source_root}/scene_objects_tests.cpp"
 	"${m_source_root}/raycast_tests.cpp"
 	"${m_source_root}/simulation_tests.cpp"
 	"${m_source_root}/world_tests.cpp"

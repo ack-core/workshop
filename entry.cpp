@@ -99,6 +99,7 @@ extern "C" void initialize() {
     test::registerResourceProviderTests(*testRunner);
     test::registerFontAtlasProviderTests(*testRunner);
     test::registerSceneTests(*testRunner);
+    test::registerSceneObjectsTests(*testRunner);
     test::registerRaycastTests(*testRunner);
     test::registerSimulationTests(*testRunner);
     test::registerWorldTests(*testRunner);
