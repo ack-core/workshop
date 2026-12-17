@@ -314,20 +314,19 @@ namespace core {
                 max = std::max(max, projection);
             }
         };
-        const auto deepestXZ = [](std::span<const math::vector3f> points, const math::vector3f &direction) {
-            float max = -std::numeric_limits<float>::max();
-            for (const math::vector3f &point : points) {
-                max = std::max(max, point.x * direction.x + point.z * direction.z);
-            }
+        const auto deepestXZ = [&penetration, &projectXZ](std::span<const math::vector3f> points, const math::vector3f &direction) {
+            float min, max;
+            projectXZ(points, direction, min, max);
             math::vector3f summ = {0.0f, 0.0f, 0.0f};
-            float count = 0.0f;
+            float weights = 0.0f;
             for (const math::vector3f &point : points) {
-                if (point.x * direction.x + point.z * direction.z > max - 1.0e-4f) {
-                    summ = summ + point;
-                    count += 1.0f;
+                const float weight = point.x * direction.x + point.z * direction.z - max + penetration;
+                if (weight > 0.0f) {
+                    summ = summ + point * weight;
+                    weights += weight;
                 }
             }
-            return summ / count;
+            return summ / weights;
         };
 
         for (const std::span<const math::vector3f> &polygon : {a, b}) {

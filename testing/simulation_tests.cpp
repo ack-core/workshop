@@ -38,6 +38,11 @@ namespace {
         desc.setVector3f("points", math::vector3f(4.0f, 0.0f, -10.0f), false);
         return api.simulation->addBody(desc);
     }
+
+    float getTestYaw(const core::SimulationInterface::BodyPtr &body) {
+        const math::vector3f axisX = body->getTransform().v0.xyz;
+        return std::atan2(axisX.z, axisX.x);
+    }
 }
 
 namespace test {
@@ -771,6 +776,100 @@ namespace test {
         return true;
     }
 
+    bool simulationConvexObstacleCornerRotation(const API &api) {
+        core::SimulationInterface::BodyPtr wall = addTestWall(api);
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 0}, 0.3f);
+        const float yaw = getTestYaw(convex);
+        convex->setVelocity({1, 0, 0});
+        bool rotated = false;
+        float maxCornerX = 0.0f;
+
+        api.simulation->setGravity({1, 0, 0});
+        for (int i = 0; i < 100; i++) {
+            api.simulation->update(0.1f);
+            rotated = rotated || std::fabs(getTestYaw(convex) - yaw) > 1.0e-3f;
+            for (const math::vector3f &corner : {math::vector3f(-1, 0, -0.5f), math::vector3f(1, 0, -0.5f), math::vector3f(1, 0, 0.5f), math::vector3f(-1, 0, 0.5f)}) {
+                maxCornerX = std::max(maxCornerX, corner.transformed(convex->getTransform(), true).x);
+            }
+        }
+        api.simulation->setGravity({0, 0, 0});
+
+        EXPECT_TRUE(rotated);
+        EXPECT_LT(maxCornerX, 2.0f + 1.0e-3f);
+        EXPECT_LT(std::fabs(std::fabs(convex->getTransform().v0.x) - 1.0f), 1.0e-3f);
+        EXPECT_LT(std::fabs(convex->getTransform().v3.x - 1.0f), 1.0e-3f);
+        return true;
+    }
+
+    bool simulationConvexObstacleSpinAfterDisable(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", int(core::SimulationInterface::ShapeType::ObstaclePolygonXZ));
+        desc.setVector3f("points", math::vector3f(0.9f, 0.0f, 600.3f), false);
+        desc.setVector3f("points", math::vector3f(1.3f, 0.0f, 599.9f), false);
+        desc.setVector3f("points", math::vector3f(1.7f, 0.0f, 600.3f), false);
+        desc.setVector3f("points", math::vector3f(1.3f, 0.0f, 600.7f), false);
+        core::SimulationInterface::BodyPtr corner = api.simulation->addBody(desc);
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 600});
+
+        api.simulation->update(0.1f);
+        corner->setEnabled(false);
+        const float a0 = getTestYaw(convex);
+        api.simulation->update(0.1f);
+        const float a1 = getTestYaw(convex);
+
+        EXPECT_LT(1.0e-3f, std::fabs(a0));
+        EXPECT_LT(0.0f, (a1 - a0) * a0);
+        return true;
+    }
+
+    bool simulationConvexSpinDamping(const API &api) {
+        const auto spinStep = [&api](float z, float damping) {
+            core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, z});
+            core::SimulationInterface::BodyPtr hitter = addTestCircle(api, {1.3f, 0, z + 0.4f}, {0, 0, 0});
+            api.simulation->update(0.1f);
+            hitter->setEnabled(false);
+            const float a0 = getTestYaw(convex);
+            api.simulation->setDamping(damping);
+            api.simulation->update(0.1f);
+            api.simulation->setDamping(100.0f);
+            return getTestYaw(convex) - a0;
+        };
+
+        const float full = spinStep(610.0f, 100.0f);
+        const float damped = spinStep(620.0f, 50.0f);
+        EXPECT_LT(1.0e-3f, std::fabs(full));
+        EXPECT_LT(std::fabs(damped / full - 0.93303f), 1.0e-3f);
+        return true;
+    }
+
+    bool simulationConvexesInactiveStates(const API &api) {
+        core::SimulationInterface::BodyPtr fixed = addTestConvex(api, {0, 0, 630});
+        core::SimulationInterface::BodyPtr pushed = addTestConvex(api, {1.8f, 0, 630});
+        core::SimulationInterface::BodyPtr fixedA = addTestConvex(api, {0, 0, 640});
+        core::SimulationInterface::BodyPtr fixedB = addTestConvex(api, {1.8f, 0, 640});
+        core::SimulationInterface::BodyPtr enabled = addTestConvex(api, {0, 0, 650});
+        core::SimulationInterface::BodyPtr disabled = addTestConvex(api, {1.8f, 0, 650});
+        fixed->setMovable(false);
+        fixedA->setMovable(false);
+        fixedB->setMovable(false);
+        disabled->setEnabled(false);
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(fixed->getTransform().v3.x, 0.0f);
+        EXPECT_LT(std::fabs(pushed->getTransform().v3.x - 2.0f), 1.0e-4f);
+        EXPECT_LT((pushed->getTransform().v0.xyz - math::vector3f(1, 0, 0)).length(), 1.0e-4f);
+        EXPECT_EQ_F(fixedA->getTransform().v3.x, 0.0f);
+        EXPECT_EQ_F(fixedB->getTransform().v3.x, 1.8f);
+        EXPECT_EQ_F(enabled->getTransform().v3.x, 0.0f);
+        EXPECT_EQ_F(disabled->getTransform().v3.x, 1.8f);
+
+        disabled->setEnabled(true);
+        api.simulation->update(0.1f);
+        EXPECT_LT(std::fabs(enabled->getTransform().v3.x + 0.1f), 1.0e-4f);
+        EXPECT_LT(std::fabs(disabled->getTransform().v3.x - 1.9f), 1.0e-4f);
+        return true;
+    }
+
     bool simulationCircleInsideObstaclePushout(const API &api) {
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
         core::SimulationInterface::BodyPtr nearLeft = addTestCircle(api, {2.4f, 0, 0}, {0, 0, 0});
@@ -1047,6 +1146,10 @@ namespace test {
         REGISTER_UNIT_TEST(simulationConvexGravity);
         REGISTER_UNIT_TEST(simulationConvexDampingAndImpulse);
         REGISTER_UNIT_TEST(simulationConvexSpinStopsOnTransform);
+        REGISTER_UNIT_TEST(simulationConvexObstacleCornerRotation);
+        REGISTER_UNIT_TEST(simulationConvexObstacleSpinAfterDisable);
+        REGISTER_UNIT_TEST(simulationConvexSpinDamping);
+        REGISTER_UNIT_TEST(simulationConvexesInactiveStates);
         REGISTER_UNIT_TEST(simulationCircleInsideObstaclePushout);
         REGISTER_UNIT_TEST(simulationCircleObstacleTransformStorage);
         REGISTER_UNIT_TEST(simulationConvexTransformStorage);
