@@ -751,6 +751,105 @@ namespace test {
 }
 
 namespace test {
+    class fontatlas_provider_empty_and_blank_text_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<fontatlas_provider_empty_and_blank_text_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            _platform = api.platform;
+            _fonts = resource::FontAtlasProvider::instance(api.platform, api.rendering);
+            _fonts->prepareFontAtlas("", SIZE, 0, [this]() {
+                _emptyWidth = _fonts->getTextWidth("", SIZE);
+                bool completed = false;
+                _fonts->prepareFontAtlas("", NO_ATLAS_SIZE, 0, [&completed]() {
+                    completed = true;
+                });
+                _noAtlasSyncCompleted = completed;
+                _fonts->prepareFontAtlas(TEXT, SIZE, 2, [this]() {
+                    _platform->setSuppressOutput(true, true);
+                    _noAtlasTexture = _fonts->getTextFontAtlas("", NO_ATLAS_SIZE, 0, _unused);
+                    _emptyInfo.resize(1);
+                    _emptyTexture = _fonts->getTextFontAtlas("", SIZE, 0, _emptyInfo);
+                    _aTexture = _fonts->getTextFontAtlas("A", SIZE, 0, _a);
+                    _fonts->getTextFontAtlas("A", SIZE, 2, _aBlurred);
+                    _fonts->getTextFontAtlas(" ", SIZE, 0, _space);
+                    _fonts->getTextFontAtlas(" ", SIZE, 2, _spaceBlurred);
+                    _fonts->getTextFontAtlas(PRIVATE, SIZE, 2, _private);
+                    _replaced = { _space[0], _space[0] };
+                    _replacedTexture = _fonts->getTextFontAtlas("A", SIZE, 0, _replaced);
+                    _untouched = _space;
+                    _untouchedTexture = _fonts->getTextFontAtlas("Z", SIZE, 0, _untouched);
+                    _done = true;
+                });
+            });
+            _pump();
+        }
+        bool testResult(const API &api) override {
+            const auto overlaps = [](const resource::FontCharInfo &a, const resource::FontCharInfo &b) {
+                return a.txLT.x < b.txRB.x && b.txLT.x < a.txRB.x && a.txLT.y < b.txRB.y && b.txLT.y < a.txRB.y;
+            };
+
+            EXPECT_TRUE(_done);
+            EXPECT_TRUE(_emptyWidth == math::vector2f(0.0f, float(SIZE)));
+            EXPECT_TRUE(_noAtlasSyncCompleted);
+            EXPECT_EQ(_noAtlasTexture, nullptr);
+            EXPECT_NOT_EQ(_aTexture, nullptr);
+            EXPECT_EQ(_emptyTexture, _aTexture);
+            EXPECT_TRUE(_emptyInfo.empty());
+
+            EXPECT_EQ(_a.size(), 1);
+            EXPECT_EQ(_aBlurred.size(), 1);
+            EXPECT_EQ(_space.size(), 1);
+            EXPECT_EQ(_spaceBlurred.size(), 1);
+            EXPECT_TRUE(_space[0].pxSize == math::vector2f(0.0f, 0.0f));
+            EXPECT_TRUE(_spaceBlurred[0].pxSize == math::vector2f(4.0f, 4.0f));
+            EXPECT_EQ_F(_spaceBlurred[0].voffset, _space[0].voffset - 2.0f);
+            EXPECT_EQ_F(_spaceBlurred[0].advance, _space[0].advance);
+            EXPECT_FALSE(overlaps(_spaceBlurred[0], _a[0]));
+            EXPECT_FALSE(overlaps(_spaceBlurred[0], _aBlurred[0]));
+
+            EXPECT_EQ(_private.size(), 1);
+            EXPECT_TRUE(_private[0].pxSize == math::vector2f(0.0f, 0.0f));
+            EXPECT_EQ_F(_private[0].advance, 0.0f);
+
+            EXPECT_EQ(_replacedTexture, _aTexture);
+            EXPECT_EQ(_replaced.size(), 1);
+            EXPECT_EQ(_replaced[0].u16ch, std::uint32_t('A'));
+            EXPECT_EQ(_untouchedTexture, nullptr);
+            EXPECT_EQ(_untouched.size(), 1);
+            EXPECT_EQ(_untouched[0].u16ch, std::uint32_t(' '));
+            return true;
+        }
+
+    private:
+        static constexpr const char *TEXT = " A\xEE\x80\x80";
+        static constexpr const char *PRIVATE = "\xEE\x80\x80";
+        static constexpr std::uint8_t SIZE = 16;
+        static constexpr std::uint8_t NO_ATLAS_SIZE = 30;
+        struct Empty {};
+
+        void _pump() {
+            _fonts->update(0.0f);
+            if (_done == false) {
+                _platform->executeAsync(std::make_unique<foundation::CommonAsyncTask<Empty>>([](Empty &) {}, [this](Empty &) {
+                    _pump();
+                }));
+            }
+        }
+
+        foundation::PlatformInterfacePtr _platform;
+        resource::FontAtlasProviderPtr _fonts;
+        foundation::RenderTexturePtr _noAtlasTexture, _emptyTexture, _aTexture, _replacedTexture, _untouchedTexture;
+        std::vector<resource::FontCharInfo> _emptyInfo, _a, _aBlurred, _space, _spaceBlurred, _private, _replaced, _untouched, _unused;
+        math::vector2f _emptyWidth;
+        bool _noAtlasSyncCompleted = false;
+        bool _done = false;
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
@@ -761,6 +860,7 @@ namespace test {
         REGISTER_STEP_TEST(fontatlas_provider_glyph_vertical_metrics_test);
         REGISTER_STEP_TEST(fontatlas_provider_multiple_size_atlases_test);
         REGISTER_STEP_TEST(fontatlas_provider_instances_test);
+        REGISTER_STEP_TEST(fontatlas_provider_empty_and_blank_text_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_texture_content_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
