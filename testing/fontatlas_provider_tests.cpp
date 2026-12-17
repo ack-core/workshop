@@ -850,6 +850,81 @@ namespace test {
 }
 
 namespace test {
+    class fontatlas_provider_queued_requests_while_rasterizing_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<fontatlas_provider_queued_requests_while_rasterizing_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            const resource::FontAtlasProviderPtr &fonts = api.fontAtlasProvider;
+            fonts->prepareFontAtlas("AB", SIZE, 0, [this, fonts]() {
+                _prepare(fonts, 0, "CD", SIZE, 0);
+                _prepare(fonts, 1, "EF", SIZE, 0);
+                _prepare(fonts, 2, "CD", SIZE, 0);
+                _prepare(fonts, 3, "GH", LARGE, 0);
+                _prepare(fonts, 4, "EF", SIZE, 2);
+            });
+        }
+        bool testResult(const API &api) override {
+            const auto overlaps = [](const resource::FontCharInfo &a, const resource::FontCharInfo &b) {
+                return a.txLT.x < b.txRB.x && b.txLT.x < a.txRB.x && a.txLT.y < b.txRB.y && b.txLT.y < a.txRB.y;
+            };
+            const resource::FontAtlasProviderPtr &fonts = api.fontAtlasProvider;
+            std::vector<resource::FontCharInfo> cdef, gh, efBlurred, xy;
+
+            EXPECT_TRUE(_order == std::vector<int>({ 0, 1, 2, 3, 4 }));
+            EXPECT_NOT_EQ(_textures[1], _textures[0]);
+            EXPECT_EQ(_textures[2], _textures[1]);
+
+            const foundation::RenderTexturePtr cdefTexture = fonts->getTextFontAtlas("CDEF", SIZE, 0, cdef);
+            EXPECT_NOT_EQ(cdefTexture, nullptr);
+            EXPECT_EQ(_textures[4], cdefTexture);
+            EXPECT_EQ(cdef.size(), 4);
+            for (std::size_t i = 0; i < 4; i++) {
+                EXPECT_EQ(cdef[i].u16ch, std::uint32_t("CDEF"[i]));
+                for (std::size_t c = i + 1; c < 4; c++) {
+                    EXPECT_FALSE(overlaps(cdef[i], cdef[c]));
+                }
+            }
+
+            const foundation::RenderTexturePtr ghTexture = fonts->getTextFontAtlas("GH", LARGE, 0, gh);
+            EXPECT_NOT_EQ(ghTexture, nullptr);
+            EXPECT_NOT_EQ(ghTexture, cdefTexture);
+            EXPECT_EQ(gh.size(), 2);
+
+            EXPECT_EQ(fonts->getTextFontAtlas("EF", SIZE, 2, efBlurred), cdefTexture);
+            EXPECT_EQ(efBlurred.size(), 2);
+            for (std::size_t i = 0; i < 2; i++) {
+                EXPECT_TRUE(efBlurred[i].pxSize == cdef[i + 2].pxSize + math::vector2f(4.0f, 4.0f));
+            }
+
+            api.platform->setSuppressOutput(true, true);
+            EXPECT_EQ(fonts->getTextFontAtlas("XY", SIZE, 0, xy), nullptr);
+            return true;
+        }
+
+    private:
+        static constexpr std::uint8_t SIZE = 16;
+        static constexpr std::uint8_t LARGE = 30;
+
+        void _prepare(const resource::FontAtlasProviderPtr &fonts, int index, const char *text, std::uint8_t size, std::uint8_t blur) {
+            std::memcpy(_buffer, text, 3);
+            fonts->prepareFontAtlas(_buffer, size, blur, [this, fonts, index, text, size, blur]() {
+                std::vector<resource::FontCharInfo> out;
+                _order.push_back(index);
+                _textures[index] = fonts->getTextFontAtlas(text, size, blur, out);
+            });
+            std::memcpy(_buffer, "XY", 3);
+        }
+
+        char _buffer[3] = {};
+        std::vector<int> _order;
+        foundation::RenderTexturePtr _textures[5];
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
@@ -861,6 +936,7 @@ namespace test {
         REGISTER_STEP_TEST(fontatlas_provider_multiple_size_atlases_test);
         REGISTER_STEP_TEST(fontatlas_provider_instances_test);
         REGISTER_STEP_TEST(fontatlas_provider_empty_and_blank_text_test);
+        REGISTER_STEP_TEST(fontatlas_provider_queued_requests_while_rasterizing_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_texture_content_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
