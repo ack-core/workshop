@@ -96,14 +96,17 @@ extern "C" void initialize() {
     test::registerShaderTests(*testRunner);
     test::registerPlatformTests(*testRunner);
     test::registerRenderingTests(*testRunner);
+    test::registerRenderingObjectsTests(*testRunner);
     test::registerResourceProviderTests(*testRunner);
     test::registerFontAtlasProviderTests(*testRunner);
     test::registerSceneTests(*testRunner);
+    test::registerSceneObjectsTests(*testRunner);
     test::registerRaycastTests(*testRunner);
     test::registerSimulationTests(*testRunner);
     test::registerWorldTests(*testRunner);
     test::registerEmitterBakerTests(*testRunner);
     test::registerStageTests(*testRunner);
+    test::registerStageObjectsTests(*testRunner);
 
     platform->setLoop([](float dtSec) {
         testRunner->nextFrame(dtSec);

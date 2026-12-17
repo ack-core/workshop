@@ -301,7 +301,7 @@ module.exports = {
         });
         await EXPECT_TRUE(page, () => testing_value('inspect_mesh_frame') == '23');
     },
-    scenario_particles_time_offset_slider: async page => {
+    scenario_particles_emission_time: async page => {
         const slide = value => page.evaluate(value => {
             const slider = document.getElementById('inspect_ptc_time_offset');
             slider.value = value;
@@ -312,12 +312,11 @@ module.exports = {
         await ACTION(page, 'node_resource_list', 'emitters/basic');
         await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
         await ACTION(page, 'button_resource_edit');
-        await EXPECT_VISIBLE(page, 'inspect_ptc_time_offset');
-        await EXPECT_TRUE(page, () => testing_value('inspect_ptc_time_offset') == '0');
-        await slide('0.3');
+        await EXPECT_VISIBLE(page, 'inspect_ptc_emission_time');
+        await ACTION(page, 'inspect_ptc_emission_time', '2000');
         await ACTION(page, 'button_ptc_restart');
         await slide('0.5');
-        await EXPECT_TRUE(page, () => testing_value('inspect_ptc_time_offset') == '0.5');
+        await EXPECT_TRUE(page, () => testing_value('inspect_ptc_emission_time') == '2000');
         await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
     },
 };

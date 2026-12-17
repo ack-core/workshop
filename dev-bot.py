@@ -9,22 +9,27 @@ import sys
 import time
 
 LOOP_WAIT_MAX_SEC = 600
-OPEN_PR_MAX = 4
-CANDIDATES_MIN = 10
+OPEN_TEST_PR_MAX = 3
+OPEN_EDITOR_SCENARIO_PR_MAX = 1
+CANDIDATES_MIN = 15
 USAGE_LIMIT_MAX = 0.85
 AREAS = {
+    "platform": "testing everything declared/defined by platform.h",
+    "raycast":"testing everything declared/defined by raycast.h and that rays hit or miss differently oriented shapes with correct results",
+    "simulation": "testing everything declared/defined by simulation.h and how transforms and velocities of bodies with different descriptions change after one or more update steps",
     "math": "testing everything declared/defined by math.h",
     "util": "testing everything declared/defined by util.h/util.cpp in foundation and core",
     "shader": "testing compilation of different shaders using makePlatformShaderSource from shader.h/shader.cpp. Read shader.cpp to understand how shaders are written",
-    "platform": "testing everything declared/defined by platform.h",
-    "rendering": "testing everything declared/defined by rendering.h and primitives rendering at different state of RenderingInterface",
+    "rendering": "testing RenderingInterface's own methods declared by rendering.h and primitives rendering at different state of RenderingInterface",
+    "rendering_objects": "testing shaders, textures, render targets and data declared by rendering.h and how these objects behave and rendered",
     "resource_provider": "testing everything declared/defined by resource_provider.h and that different resource types can be loaded",
-    "fontatlas_provider": "testing everything declared/defined by fontatlas_provider.h and that different fonts and glyphs are loaded into the atlas",
-    "raycast":"testing everything declared/defined by raycast.h and that rays hit or miss differently oriented shapes with correct results",
-    "simulation": "testing everything declared/defined by simulation.h and how transforms and velocities of bodies with different descriptions change after one or more update steps",
+    "scene": "testing SceneInterface's own methods declared by scene.h and how they affect rendering",
+    "scene_objects": "testing every scene object interface declared by scene.h and how these objects behave and rendered",
+    "stage": "testing StageInterface's own methods declared by stage.h, templates, extensions, input dispatch and draw order of ui elements",
+    "stage_objects": "testing every ui element interface declared by stage.h and how these elements behave, rendered and react to input",
     "emitter_baker": "testing everything declared/defined by emitter_baker.h and how particles baked from different descriptions are rendered by scene",
-    "scene": "testing everything declared/defined by scene.h and how scene objects are rendered",
-    "stage": "testing everything declared/defined by stage.h and how ui elements are rendered and react to input",
+    "world": "testing everything declared/defined by world.h and how objects created from different prefabs load, transform, animate, behave and appear",
+    "fontatlas_provider": "testing everything declared/defined by fontatlas_provider.h and that different fonts and glyphs are loaded into the atlas",
 }
 REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
 REPORT_PATH = os.path.join(REPO_ROOT, "tmp", "tests-coverage-report.txt")
@@ -166,44 +171,44 @@ def step():
     prs = open_prs()
     titles = [pr["title"] for pr in prs]
 
+    log("Maybe there are requested changes...")
+    owner = repo_owner()
+    pr = next((pr for pr in prs if has_requested_changes(pr, owner)), None)
+    if pr:
+        log(f"Fixing requested changes in {pr['url']}...")
+        claude(f"/pr-requested-fix THE_PR={pr['url']}", "Read", "Glob", "Grep", "Edit", "Write", "Bash", "PowerShell")
+        return
+
     log("Maybe there are issues to elaborate...")
-    issues = planning_issues()
-    for issue in issues:
+    issue = next(iter(planning_issues()), None)
+    if issue:
         log(f"Elaborating issue #{issue}...")
         claude(f"/issue-planning THE_ISSUE={issue}", "Read", "Glob", "Grep", "Bash", "PowerShell")
-    if issues:
         return
 
     log("Maybe there are unimplemented issues...")
     issues = assigned_issues()
-    if issues:
-        implemented = False
-        linked = issues_with_prs()
-        for issue in issues:
-            if issue not in linked:
-                log(f"Looking into issue #{issue} to implement...")
-                claude(f"/issue-implementation THE_ISSUE={issue}", "Read", "Glob", "Grep", "Edit", "Write", "Bash", "PowerShell")
-                implemented = True
-
-        if implemented:
-            return
+    linked = issues_with_prs() if issues else []
+    issue = next((issue for issue in issues if issue not in linked), None)
+    if issue:
+        log(f"Looking into issue #{issue} to implement...")
+        claude(f"/issue-implementation THE_ISSUE={issue}", "Read", "Glob", "Grep", "Edit", "Write", "Bash", "PowerShell")
+        return
 
     log("Maybe some PRs need to advance...")
-    if specific_title_count(titles, "[TEST]") >= OPEN_PR_MAX:
-        owner = repo_owner()
-        pr_urls = [pr["url"] for pr in prs if has_requested_changes(pr, owner)]
-        for pr_url in pr_urls:
-            log(f"Fixing requested changes in {pr_url}...")
-            claude(f"/pr-requested-fix THE_PR={pr_url}", "Read", "Glob", "Grep", "Edit", "Write", "Bash", "PowerShell")
-        if not pr_urls:
-            for pr in prs:
-                if is_unmergeable(pr):
-                    log(f"Failed checks or conflicts in {pr['url']}, advancing...")
-                    claude(f"/pr-advance THE_PR={pr['url']}", "Read", "Glob", "Grep", "Edit", "Bash", "PowerShell")
+    if specific_title_count(titles, "[TEST]") >= OPEN_TEST_PR_MAX:
+        pr = next((pr for pr in prs if is_unmergeable(pr)), None)
+        if pr:
+            log(f"Failed checks or conflicts in {pr['url']}, advancing...")
+            claude(f"/pr-advance THE_PR={pr['url']}", "Read", "Glob", "Grep", "Edit", "Bash", "PowerShell")
 
     elif candidates():
         log("There is a space for new PRs, writing a test...")
         claude("/test-writer", "Read", "Glob", "Grep", "Edit", "Bash", "PowerShell")
+
+    if specific_title_count(titles, "[EDITOR]") < OPEN_EDITOR_SCENARIO_PR_MAX:
+        log("There is a space for new editor scenario PRs, writing a scenario...")
+        claude("/editor-scenario-writer", "Read", "Glob", "Grep", "Edit", "Bash", "PowerShell")
 
     log("Checking if there is enough candidates for new tests...")
     if candidates() < CANDIDATES_MIN:

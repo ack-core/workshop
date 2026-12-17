@@ -104,7 +104,9 @@ namespace test {
 
     using fontatlas_provider_atlas_test = fontatlas_provider_atlas_test_base<0>;
     using fontatlas_provider_blur_atlas_test = fontatlas_provider_atlas_test_base<2>;
+}
 
+namespace test {
     class fontatlas_provider_blur_levels_atlas_test : public fontatlas_provider_atlas_test_base<1, 3> {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
