@@ -1782,7 +1782,9 @@ namespace test {
     private:
         core::SceneInterfacePtr _scene;
     };
+}
 
+namespace test {
     class scene_environment_sun_lighting_test : public scene_custom_mesh_depth_test {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1823,7 +1825,9 @@ namespace test {
         core::SceneInterfacePtr _scene;
         core::SceneInterface::VoxelMeshPtr _voxel;
     };
+}
 
+namespace test {
     class scene_environment_sun_color_test : public scene_environment_sun_lighting_test {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1839,7 +1843,9 @@ namespace test {
             return true;
         }
     };
+}
 
+namespace test {
     class scene_environment_white_dark_test : public scene_environment_sun_lighting_test {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1855,7 +1861,9 @@ namespace test {
             return true;
         }
     };
+}
 
+namespace test {
     class scene_environment_fog_distance_test : public scene_custom_mesh_depth_test {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1931,7 +1939,9 @@ namespace test {
         core::SceneInterfacePtr _scene;
         std::vector<core::SceneInterface::ParticlesPtr> _particles;
     };
+}
 
+namespace test {
     class scene_environment_fog_camera_test : public scene_environment_fog_distance_test {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {

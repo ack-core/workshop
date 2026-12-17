@@ -120,6 +120,34 @@ namespace {
         const std::uint32_t white = 0xffffffff;
         return api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, { &white });
     }
+
+    // Looped emitter: particles fly from a point to the point 'offset' (10 units) away during 1 second
+    //
+    core::EmitterBakerPtr makeFlyingFromPointBaker(const math::vector3f &offset, std::int64_t particles, const char *widthGraph, const char *heightGraph, const char *alphaGraph) {
+        util::Description desc;
+        desc.setInteger("emissionTimeMs", 1000);
+        desc.setInteger("particleLifeTimeMs", 1000);
+        desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+        desc.setInteger("particlesToEmit", particles);
+        desc.setBool("looped", true);
+        desc.setInteger("randomSeed", 1);
+        desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        desc.setVector3f("startShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+        desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        desc.setVector3f("endShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+        desc.setVector3f("endShapeOffset", offset);
+        desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
+        desc.setString("emissionGraphData", "0 1 0");
+        desc.setString("widthGraphData", widthGraph);
+        desc.setString("heightGraphData", heightGraph);
+        desc.setString("speedGraphData", "0 10 0");
+        desc.setString("alphaGraphData", alphaGraph);
+
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        baker->setParameters(desc);
+        baker->refresh();
+        return baker;
+    }
 }
 
 namespace test {
@@ -1107,36 +1135,6 @@ namespace test {
         core::SceneInterface::ParticlesPtr _stopped;
         core::SceneInterface::ParticlesPtr _dead;
     };
-}
-
-namespace {
-    // Looped emitter: particles fly from a point to the point 'offset' (10 units) away during 1 second
-    //
-    core::EmitterBakerPtr makeFlyingFromPointBaker(const math::vector3f &offset, std::int64_t particles, const char *widthGraph, const char *heightGraph, const char *alphaGraph) {
-        util::Description desc;
-        desc.setInteger("emissionTimeMs", 1000);
-        desc.setInteger("particleLifeTimeMs", 1000);
-        desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
-        desc.setInteger("particlesToEmit", particles);
-        desc.setBool("looped", true);
-        desc.setInteger("randomSeed", 1);
-        desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
-        desc.setVector3f("startShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
-        desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
-        desc.setVector3f("endShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
-        desc.setVector3f("endShapeOffset", offset);
-        desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
-        desc.setString("emissionGraphData", "0 1 0");
-        desc.setString("widthGraphData", widthGraph);
-        desc.setString("heightGraphData", heightGraph);
-        desc.setString("speedGraphData", "0 10 0");
-        desc.setString("alphaGraphData", alphaGraph);
-
-        core::EmitterBakerPtr baker = core::makeEmitterBaker();
-        baker->setParameters(desc);
-        baker->refresh();
-        return baker;
-    }
 }
 
 namespace test {
