@@ -298,6 +298,16 @@ namespace core {
         return false;
     }
 
+    void projectXZ(std::span<const math::vector3f> points, const math::vector3f &axis, float &min, float &max) {
+        min = std::numeric_limits<float>::max();
+        max = -std::numeric_limits<float>::max();
+        for (const math::vector3f &point : points) {
+            const float projection = point.x * axis.x + point.z * axis.z;
+            min = std::min(min, projection);
+            max = std::max(max, projection);
+        }
+    }
+
     // Separating axis test for convex polygons. Normal points from a to b
     //
     bool checkCollisionPolygonPolygonXZ(std::span<const math::vector3f> a, std::span<const math::vector3f> b, CollisionInfo &info, math::vector3f &contact) {
@@ -305,29 +315,19 @@ namespace core {
         math::vector3f normal = {0.0f, 0.0f, 0.0f};
         bool isAxisOfA = true;
 
-        const auto projectXZ = [](std::span<const math::vector3f> points, const math::vector3f &axis, float &min, float &max) {
-            min = std::numeric_limits<float>::max();
-            max = -std::numeric_limits<float>::max();
-            for (const math::vector3f &point : points) {
-                const float projection = point.x * axis.x + point.z * axis.z;
-                min = std::min(min, projection);
-                max = std::max(max, projection);
-            }
-        };
-        const auto deepestXZ = [](std::span<const math::vector3f> points, const math::vector3f &direction) {
-            float max = -std::numeric_limits<float>::max();
-            for (const math::vector3f &point : points) {
-                max = std::max(max, point.x * direction.x + point.z * direction.z);
-            }
+        const auto deepestXZ = [&penetration](std::span<const math::vector3f> points, const math::vector3f &direction) {
+            float min, max;
+            projectXZ(points, direction, min, max);
             math::vector3f summ = {0.0f, 0.0f, 0.0f};
-            float count = 0.0f;
+            float weights = 0.0f;
             for (const math::vector3f &point : points) {
-                if (point.x * direction.x + point.z * direction.z > max - 1.0e-4f) {
-                    summ = summ + point;
-                    count += 1.0f;
+                const float weight = point.x * direction.x + point.z * direction.z - max + penetration;
+                if (weight > 0.0f) {
+                    summ = summ + point * weight;
+                    weights += weight;
                 }
             }
-            return summ / count;
+            return summ / weights;
         };
 
         for (const std::span<const math::vector3f> &polygon : {a, b}) {
@@ -695,7 +695,7 @@ namespace core {
                 for (std::size_t c = 0; c < _obstaclesXZ.size(); c++) {
                     if (_obstaclesXZ[c]->enabled && convex.movable) {
                         _statistics.collisionChecksCount++;
-                        for (int k = 0; k < 4 && checkCollisionPolygonPolygonXZ(_obstaclesXZ[c]->points, convex.points, info, contact); k++) {
+                        if (checkCollisionPolygonPolygonXZ(_obstaclesXZ[c]->points, convex.points, info, contact)) {
                             convex.push(info.normal * info.penetration, contact);
                         }
                     }
