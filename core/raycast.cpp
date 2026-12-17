@@ -116,15 +116,13 @@ namespace core {
 namespace core {
     class BoxShapeImpl : public BaseShapeImpl {
     public:
-        BoxShapeImpl(const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<math::vector3f> &sizes, std::uint64_t id, std::uint64_t m)
+        BoxShapeImpl(const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<math::vector3f> &extents, std::uint64_t id, std::uint64_t m)
         : BaseShapeImpl(id, m, RaycastInterface::ShapeType::BOXES)
         {
             for (std::size_t i = 0; i < points.size(); i++) {
                 Box &element = _boxes.emplace_back(Box {});
                 element.position = points[i];
-                const math::vector3f bmin = math::vector3f(-0.5f);
-                const math::vector3f bmax = sizes[i] - math::vector3f(0.5f);
-                element.bounds = {bmin.x, bmin.y, bmin.z, bmax.x, bmax.y, bmax.z};
+                element.bounds = {-extents[i].x, -extents[i].y, -extents[i].z, extents[i].x, extents[i].y, extents[i].z};
                 element.finalTransform = math::transform3f::identity().translated(element.position);
                 element.visual = scene->addBoundingBox(points[i], element.bounds, math::color(1.0f, 0.0f, 1.0f, 0.7f));
             }
@@ -378,8 +376,8 @@ namespace core {
                 _stats.spheresShapesCount++;
             }
             else if (shapeType == core::RaycastInterface::ShapeType::BOXES) {
-                const std::vector<math::vector3f> sizes = desc.getVector3fs("sizes");
-                result = _shapes.emplace_back(std::make_shared<BoxShapeImpl>(_scene, points, sizes, uniqueId, mask));
+                const std::vector<math::vector3f> extents = desc.getVector3fs("extents");
+                result = _shapes.emplace_back(std::make_shared<BoxShapeImpl>(_scene, points, extents, uniqueId, mask));
                 _stats.boxesShapesCount++;
             }
             else if (shapeType == core::RaycastInterface::ShapeType::CYLINDERS) {

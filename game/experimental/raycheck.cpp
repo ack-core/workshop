@@ -11,10 +11,10 @@ namespace game {
 
         util::Description boxes;
         boxes.setInteger("type", int(core::RaycastInterface::ShapeType::BOXES));
-        boxes.setVector3f("points", {0, 0, 0}, false);
-        boxes.setVector3f("sizes", {20, 10, 10}, false);
-        boxes.setVector3f("points", {0, 10, 0}, false);
-        boxes.setVector3f("sizes", {5, 10, 5}, false);
+        boxes.setVector3f("points", {9.5f, 4.5f, 4.5f}, false);
+        boxes.setVector3f("extents", {10, 5, 5}, false);
+        boxes.setVector3f("points", {2, 14.5f, 2}, false);
+        boxes.setVector3f("extents", {2.5f, 5, 2.5f}, false);
 
         util::Description cylinders;
         cylinders.setInteger("type", int(core::RaycastInterface::ShapeType::CYLINDERS));
