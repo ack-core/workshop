@@ -14,6 +14,7 @@ Do these steps in exact order:
 2. Study some existing scenarios and how they work. Implement a new scenario for THE_ACTION 
    - Assertion line is the only information available if the scenario fails. Make sure that different checks don't end up on the same line.
    - Editor scenarios are screenshot-checked so the scenario should end up on a static picture that shows THE_ACTION working
+   - Some inspection panels have sliders to set visual at specific moment - use them if needed
 3. Commit the implementation
 4. Build and run editor scenarios (`build_and_run_editor_scenarios`). Check the exit code and output for fails.
 5. A new scenario saves its screenshot ref on the first run: view it, it must show THE_ACTION working, then commit it.

@@ -94,6 +94,13 @@ jobs:
           call npm install -g playwright@1.65.2 || exit /b 1
           call playwright install chromium
       - run: build_and_run_editor_scenarios.bat
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-pixel-tests-${{ github.job }}
+          path: testing/resources/editor_screenshot/*_fail.png
+          if-no-files-found: ignore
+          retention-days: 7
 
   ios:
     runs-on: macos-26
