@@ -47,7 +47,7 @@ namespace core {
         //              type     : integer, ShapeType value
         //              points   : vector3f, repeated, element positions in local space
         //   SPHERES:   radiuses : number, repeated, radius of each sphere with center at points[i]
-        //   BOXES:     sizes    : vector3f, repeated, box with min corner at points[i] - 0.5 and max corner at points[i] + sizes[i] - 0.5
+        //   BOXES:     extents  : vector3f, repeated, half-extents of the box with center at points[i]
         //   CYLINDERS: radiuses : number, repeated, radius of each cylinder with center at points[i]
         //              heights  : number, repeated, cylinder along local Y from points[i].y - heights[i] / 2 to points[i].y + heights[i] / 2
         //

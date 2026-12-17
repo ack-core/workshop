@@ -40,13 +40,12 @@ namespace game {
                     }
                 }
                 else if (shapeType == core::RaycastInterface::ShapeType::BOXES) {
-                    const std::vector<math::vector3f> sizes = description.getVector3fs("sizes");
+                    const std::vector<math::vector3f> extents = description.getVector3fs("extents");
                     for (std::size_t i = 0; i < p.size(); i++) {
-                        const math::vector3f bmin = math::vector3f(-0.5f);
-                        const math::vector3f bmax = sizes[i] - math::vector3f(0.5f);
+                        const math::vector3f &e = extents[i];
                         points.emplace(getNextId(), Point {
-                            p[i], sizes[i],
-                            nullptr, api.scene->addBoundingBox(p[i], {bmin.x, bmin.y, bmin.z, bmax.x, bmax.y, bmax.z}, math::color(1.0f, 0.0f, 1.0f, 0.7f))
+                            p[i], e * 2.0f,
+                            nullptr, api.scene->addBoundingBox(p[i], {-e.x, -e.y, -e.z, e.x, e.y, e.z}, math::color(1.0f, 0.0f, 1.0f, 0.7f))
                         });
                     }
                 }
@@ -63,12 +62,9 @@ namespace game {
         for (auto &item : points) {
             const math::vector3f pos = worldTransform.v3.xyz + item.second.position;
             if (item.second.box) {
-                const math::bound3f bbox {
-                    -0.5f, -0.5f, -0.5f,
-                    item.second.args.x - 0.5f, item.second.args.y - 0.5f, item.second.args.z - 0.5f
-                };
+                const math::vector3f e = item.second.args * 0.5f;
                 item.second.box->setPosition(pos);
-                item.second.box->setBBox(bbox);
+                item.second.box->setBBox({-e.x, -e.y, -e.z, e.x, e.y, e.z});
             }
             else if (item.second.sphere) {
                 item.second.sphere->setPosition(pos);
@@ -212,7 +208,7 @@ namespace game {
             }
             else if (node->shapeType == core::RaycastInterface::ShapeType::BOXES) {
                 for (const auto &item : node->points) {
-                    node->description.setVector3f("sizes", item.second.args, false);
+                    node->description.setVector3f("extents", item.second.args * 0.5f, false);
                 }
             }
             const std::string extPath = node->resourcePath + ".txt";
@@ -253,10 +249,8 @@ namespace game {
             }
             else if (node->shapeType == core::RaycastInterface::ShapeType::BOXES) {
                 _currentPoint = getNextId();
-                const math::vector3f bmin = {-0.5f, -0.5f, -0.5f};
-                const math::vector3f bmax = {+0.5f, +0.5f, +0.5f};
                 node->points.emplace(_currentPoint, EditorNodeRaycastShape::Point {
-                    {0, 0, 0}, {1, 1, 1}, nullptr, _api.scene->addBoundingBox({0, 0, 0}, {bmin.x, bmin.y, bmin.z, bmax.x, bmax.y, bmax.z}, math::color(1.0f, 0.0f, 1.0f, 0.7f))
+                    {0, 0, 0}, {1, 1, 1}, nullptr, _api.scene->addBoundingBox({0, 0, 0}, {-0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f}, math::color(1.0f, 0.0f, 1.0f, 0.7f))
                 });
             }
             _sendCurrentPointParameters(*node, true);
