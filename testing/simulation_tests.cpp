@@ -1102,12 +1102,14 @@ namespace test {
         core::SimulationInterface::BodyPtr thinSideA = addTestCircle(api, {1, 0, 4.5f}, {0, 0, 0});
         core::SimulationInterface::BodyPtr thinSideB = addTestCircle(api, {1, 0, 5.5f}, {0, 0, 0});
 
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(overlapping->getTransform().v3.x, 1.0f);
+
         for (int i = 0; i < 30; i++) {
             api.simulation->update(0.1f);
         }
 
         EXPECT_EQ_F(resting->getTransform().v3.x, 1.0f);
-        EXPECT_EQ_F(overlapping->getTransform().v3.x, 1.0f);
         EXPECT_EQ_F(point->getTransform().v3.x, 2.0f);
         EXPECT_EQ_F(point->getTransform().v3.z, 0.0f);
         EXPECT_EQ_F(pointSideA->getTransform().v3.x, 1.0f);
