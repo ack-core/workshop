@@ -122,17 +122,20 @@ namespace {
 
 namespace {
     struct ColorGraph {
-        ColorGraph() { setPointsFromString({}); }
+        ColorGraph();
         void setPointsFromString(const std::string &data);
-        auto getValue(float t) const -> math::vector3f;
+        auto getValue(float t) const -> math::color;
 
     public:
         struct Point {
             float x;
-            math::vector3f color;
+            math::color color;
         };
         std::vector<Point> _points;
     };
+    ColorGraph::ColorGraph() {
+        setPointsFromString({});
+    }
     void ColorGraph::setPointsFromString(const std::string &data) {
         util::strstream input(data.c_str(), data.length());
         _points.clear();
@@ -141,22 +144,24 @@ namespace {
             float x;
             std::uint32_t rgb;
             if (input >> x >> rgb) {
-                const math::vector3f color = math::vector3f(float((rgb >> 16) & 0xff), float((rgb >> 8) & 0xff), float(rgb & 0xff)) / 255.0f;
+                const math::color color = math::color(float((rgb >> 16) & 0xff) / 255.0f, float((rgb >> 8) & 0xff) / 255.0f, float(rgb & 0xff) / 255.0f, 1.0f);
                 _points.emplace_back(Point { std::max(0.0f, std::min(x, 1.0f)), color });
             }
         }
         if (_points.empty()) {
-            _points.emplace_back(Point { 0.0f, {1.0f, 1.0f, 1.0f} });
+            _points.emplace_back(Point { 0.0f, math::color(1.0f, 1.0f, 1.0f, 1.0f) });
         }
     }
-    auto ColorGraph::getValue(float t) const -> math::vector3f {
+    auto ColorGraph::getValue(float t) const -> math::color {
         for (std::size_t i = 0; i < _points.size() - 1; i++) {
             const float lx = _points[i].x;
             const float rx = _points[i + 1].x;
 
             if (t >= lx && t < rx) {
                 const float koeff = (t - lx) / (rx - lx);
-                return _points[i].color + (_points[i + 1].color - _points[i].color) * koeff;
+                const math::vector4f l = _points[i].color;
+                const math::vector4f r = _points[i + 1].color;
+                return l + (r - l) * koeff;
             }
         }
 
@@ -452,7 +457,7 @@ namespace core {
             math::vector3f position;
             float width, height;
             float alpha, angle;
-            math::vector3f color;
+            math::color color;
             std::uint8_t mask = 128, history;
         };
         std::vector<MapElement> tmpMap;
@@ -591,9 +596,9 @@ namespace core {
                 m3[2] = element.history;
                 m3[3] = element.mask;
 
-                m4[0] = std::uint8_t(255.0f * element.color.x + 0.5f);  // Red
-                m4[1] = std::uint8_t(255.0f * element.color.y + 0.5f);  // Green
-                m4[2] = std::uint8_t(255.0f * element.color.z + 0.5f);  // Blue
+                m4[0] = std::uint8_t(255.0f * element.color.r + 0.5f);  // Red
+                m4[1] = std::uint8_t(255.0f * element.color.g + 0.5f);  // Green
+                m4[2] = std::uint8_t(255.0f * element.color.b + 0.5f);  // Blue
                 m4[3] = 255;                                            // reserved
             }
         }
