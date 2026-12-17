@@ -487,7 +487,12 @@ namespace test {
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
             return std::make_unique<scene_mesh_effect_flame_test>();
         }
+        ~scene_mesh_effect_flame_test() override {
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
+        }
         void init(const API &api) override {
+            _scene = api.scene;
+            _scene->setEnvironment({0.3f, 0.3f, 0.3f, 1.0f}, {0.5f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {9000.0f, 10000.0f});
             api.platform->setSuppressOutput(true, false);
             api.scene->setCameraLookAt({12.0f, 12.0f, 12.0f}, {0.0f, 3.0f, 0.0f});
             api.resourceProvider->getOrLoadVoxelMesh("scene_objects_tests/scene_mesh_effect_flame_test_knight", [this, scene = api.scene](const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) {
@@ -519,6 +524,7 @@ namespace test {
         }
 
     private:
+        core::SceneInterfacePtr _scene;
         core::SceneInterface::VoxelMeshPtr _mesh;
         core::SceneInterface::MeshEffectPtr _effect;
     };
@@ -889,7 +895,12 @@ namespace test {
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
             return std::make_unique<scene_voxel_vegetation_test>();
         }
+        ~scene_voxel_vegetation_test() override {
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
+        }
         void init(const API &api) override {
+            _scene = api.scene;
+            _scene->setEnvironment({0.3f, 0.3f, 0.3f, 1.0f}, {0.5f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {9000.0f, 10000.0f});
             struct Voxel {
                 std::int16_t positionX, positionY, positionZ;
                 std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
@@ -932,6 +943,7 @@ namespace test {
         }
 
     private:
+        core::SceneInterfacePtr _scene;
         core::SceneInterface::VegetationPtr _vegetation;
         core::SceneInterface::VegetationPtr _hidden;
     };
@@ -943,7 +955,12 @@ namespace test {
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
             return std::make_unique<scene_objects_runtime_changes_test>();
         }
+        ~scene_objects_runtime_changes_test() override {
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
+        }
         void init(const API &api) override {
+            _scene = api.scene;
+            _scene->setEnvironment({0.3f, 0.3f, 0.3f, 1.0f}, {0.5f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {9000.0f, 10000.0f});
             struct Voxel {
                 std::int16_t positionX, positionY, positionZ;
                 std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
@@ -1012,6 +1029,7 @@ namespace test {
         }
 
     private:
+        core::SceneInterfacePtr _scene;
         core::SceneInterface::VoxelMeshPtr _released;
         core::SceneInterface::VoxelMeshPtr _toggled;
         core::SceneInterface::CustomMeshPtr _mesh;
@@ -1025,7 +1043,12 @@ namespace test {
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
             return std::make_unique<scene_set_position_after_transform_test>();
         }
+        ~scene_set_position_after_transform_test() override {
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
+        }
         void init(const API &api) override {
+            _scene = api.scene;
+            _scene->setEnvironment({0.3f, 0.3f, 0.3f, 1.0f}, {0.5f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {9000.0f, 10000.0f});
             struct Voxel {
                 std::int16_t positionX, positionY, positionZ;
                 std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
@@ -1081,6 +1104,7 @@ namespace test {
         }
 
     private:
+        core::SceneInterfacePtr _scene;
         core::SceneInterface::VoxelMeshPtr _mesh;
         core::SceneInterface::ArrowsPtr _arrows;
         core::SceneInterface::LineSetPtr _lines;
@@ -1095,7 +1119,12 @@ namespace test {
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
             return std::make_unique<scene_set_position_resets_transform_test>();
         }
+        ~scene_set_position_resets_transform_test() override {
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
+        }
         void init(const API &api) override {
+            _scene = api.scene;
+            _scene->setEnvironment({0.3f, 0.3f, 0.3f, 1.0f}, {0.5f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {9000.0f, 10000.0f});
             struct Vertex {
                 math::vector3f position, normal;
                 math::vector2f uv;
@@ -1157,6 +1186,7 @@ namespace test {
         }
 
     private:
+        core::SceneInterfacePtr _scene;
         core::SceneInterface::GroundMeshPtr _ground;
         core::SceneInterface::VegetationPtr _textured;
         core::SceneInterface::VegetationPtr _voxel;

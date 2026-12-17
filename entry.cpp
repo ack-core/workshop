@@ -96,6 +96,7 @@ extern "C" void initialize() {
     test::registerShaderTests(*testRunner);
     test::registerPlatformTests(*testRunner);
     test::registerRenderingTests(*testRunner);
+    test::registerRenderingObjectsTests(*testRunner);
     test::registerResourceProviderTests(*testRunner);
     test::registerFontAtlasProviderTests(*testRunner);
     test::registerSceneTests(*testRunner);

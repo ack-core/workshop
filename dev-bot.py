@@ -17,14 +17,15 @@ AREAS = {
     "util": "testing everything declared/defined by util.h/util.cpp in foundation and core",
     "shader": "testing compilation of different shaders using makePlatformShaderSource from shader.h/shader.cpp. Read shader.cpp to understand how shaders are written",
     "platform": "testing everything declared/defined by platform.h",
-    "rendering": "testing everything declared/defined by rendering.h and primitives rendering at different state of RenderingInterface",
+    "rendering": "testing RenderingInterface's own methods declared by rendering.h and primitives rendering at different state of RenderingInterface",
+    "rendering_objects": "testing shaders, textures, render targets and data declared by rendering.h and how these objects behave and rendered",
     "resource_provider": "testing everything declared/defined by resource_provider.h and that different resource types can be loaded",
     "fontatlas_provider": "testing everything declared/defined by fontatlas_provider.h and that different fonts and glyphs are loaded into the atlas",
     "raycast":"testing everything declared/defined by raycast.h and that rays hit or miss differently oriented shapes with correct results",
     "simulation": "testing everything declared/defined by simulation.h and how transforms and velocities of bodies with different descriptions change after one or more update steps",
     "emitter_baker": "testing everything declared/defined by emitter_baker.h and how particles baked from different descriptions are rendered by scene",
     "scene": "testing SceneInterface's own methods declared by scene.h and how they affect rendering",
-    "scene_objects": "testing every scene object interface declared by scene.h and how these objects are rendered",
+    "scene_objects": "testing every scene object interface declared by scene.h and how these objects behave and rendered",
     "stage": "testing everything declared/defined by stage.h and how ui elements are rendered and react to input",
 }
 REPO_ROOT = os.path.dirname(os.path.abspath(__file__))

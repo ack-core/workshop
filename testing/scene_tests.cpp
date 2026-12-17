@@ -5,6 +5,9 @@
 
 namespace test {
     class ScenePixelTest : public PixelTestInterface {
+    public:
+        void updateAndDraw(const API &api) override {}
+
     protected:
         static auto addQuad(const API &api, bool renderToGBuffer, const math::vector3f &min, const math::vector3f &max, const math::vector4f &color) -> core::SceneInterface::CustomMeshPtr {
             const float vertexes[] = {
@@ -403,7 +406,7 @@ namespace test {
             return std::make_unique<scene_environment_fog_test>();
         }
         ~scene_environment_fog_test() override {
-            _scene->setEnvironment({0.3f, 0.3f, 0.3f, 1.0f}, {0.5f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {9000.0f, 10000.0f});
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
         }
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
@@ -442,7 +445,12 @@ namespace test {
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
             return std::make_unique<scene_ao_disabled_test>();
         }
+        ~scene_ao_disabled_test() override {
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
+        }
         void init(const API &api) override {
+            _scene = api.scene;
+            _scene->setEnvironment({0.3f, 0.3f, 0.3f, 1.0f}, {0.5f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {9000.0f, 10000.0f});
             api.platform->setSuppressOutput(true, false);
             api.scene->setCameraLookAt({40.0f, 40.0f, 40.0f}, {0.0f, 0.0f, 0.0f});
             api.resourceProvider->getOrLoadVoxelMesh("scene_tests/scene_voxel_mesh_test", [this, scene = api.scene](const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) {
@@ -457,6 +465,9 @@ namespace test {
         bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
             return outOfThresholdPixelCount <= 1024;
         }
+
+    protected:
+        core::SceneInterfacePtr _scene;
 
     private:
         core::SceneInterface::VoxelMeshPtr _mesh;
@@ -480,9 +491,6 @@ namespace test {
         bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
             return outOfThresholdPixelCount <= 4096;
         }
-
-    private:
-        core::SceneInterfacePtr _scene;
     };
 }
 
@@ -494,6 +502,7 @@ namespace test {
         }
         ~scene_lines_drawing_disabled_test() override {
             _scene->setLinesDrawingEnabled(true);
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
         }
         void init(const API &api) override {
             struct Voxel {
@@ -502,6 +511,7 @@ namespace test {
             };
             const Voxel voxel = {0, 0, 0, 10, 0x3f, 2, 2, 2, 0};
             _scene = api.scene;
+            _scene->setEnvironment({0.3f, 0.3f, 0.3f, 1.0f}, {0.5f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {9000.0f, 10000.0f});
             _scene->setLinesDrawingEnabled(false);
             _scene->setCameraLookAt({10.0f, 10.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
             _mesh = _scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1));

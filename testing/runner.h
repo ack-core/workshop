@@ -179,6 +179,7 @@ namespace test {
     void registerShaderTests(TestRunner &runner);
     void registerPlatformTests(TestRunner &runner);
     void registerRenderingTests(TestRunner &runner);
+    void registerRenderingObjectsTests(TestRunner &runner);
     void registerResourceProviderTests(TestRunner &runner);
     void registerFontAtlasProviderTests(TestRunner &runner);
     void registerSceneTests(TestRunner &runner);
