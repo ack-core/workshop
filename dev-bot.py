@@ -26,7 +26,8 @@ AREAS = {
     "emitter_baker": "testing everything declared/defined by emitter_baker.h and how particles baked from different descriptions are rendered by scene",
     "scene": "testing SceneInterface's own methods declared by scene.h and how they affect rendering",
     "scene_objects": "testing every scene object interface declared by scene.h and how these objects behave and rendered",
-    "stage": "testing everything declared/defined by stage.h and how ui elements are rendered and react to input",
+    "stage": "testing StageInterface's own methods declared by stage.h, templates, extensions, input dispatch and draw order of ui elements",
+    "stage_objects": "testing every ui element interface declared by stage.h and how these elements behave, rendered and react to input",
 }
 REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
 REPORT_PATH = os.path.join(REPO_ROOT, "tmp", "tests-coverage-report.txt")

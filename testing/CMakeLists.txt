@@ -20,6 +20,7 @@ set(
 	"${m_source_root}/world_tests.cpp"
 	"${m_source_root}/emitter_baker_tests.cpp"
 	"${m_source_root}/stage_tests.cpp"
+	"${m_source_root}/stage_objects_tests.cpp"
 )
 source_group("" FILES ${m_sources_list})
 

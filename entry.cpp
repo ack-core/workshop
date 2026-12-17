@@ -106,6 +106,7 @@ extern "C" void initialize() {
     test::registerWorldTests(*testRunner);
     test::registerEmitterBakerTests(*testRunner);
     test::registerStageTests(*testRunner);
+    test::registerStageObjectsTests(*testRunner);
 
     platform->setLoop([](float dtSec) {
         testRunner->nextFrame(dtSec);

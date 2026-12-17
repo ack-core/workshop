@@ -189,4 +189,5 @@ namespace test {
     void registerWorldTests(TestRunner &runner);
     void registerEmitterBakerTests(TestRunner &runner);
     void registerStageTests(TestRunner &runner);
+    void registerStageObjectsTests(TestRunner &runner);
 }
