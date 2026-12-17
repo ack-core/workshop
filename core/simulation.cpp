@@ -298,16 +298,6 @@ namespace core {
         return false;
     }
 
-    void projectXZ(std::span<const math::vector3f> points, const math::vector3f &axis, float &min, float &max) {
-        min = std::numeric_limits<float>::max();
-        max = -std::numeric_limits<float>::max();
-        for (const math::vector3f &point : points) {
-            const float projection = point.x * axis.x + point.z * axis.z;
-            min = std::min(min, projection);
-            max = std::max(max, projection);
-        }
-    }
-
     // Separating axis test for convex polygons. Normal points from a to b
     //
     bool checkCollisionPolygonPolygonXZ(std::span<const math::vector3f> a, std::span<const math::vector3f> b, CollisionInfo &info, math::vector3f &contact) {
@@ -315,7 +305,16 @@ namespace core {
         math::vector3f normal = {0.0f, 0.0f, 0.0f};
         bool isAxisOfA = true;
 
-        const auto deepestXZ = [&penetration](std::span<const math::vector3f> points, const math::vector3f &direction) {
+        const auto projectXZ = [](std::span<const math::vector3f> points, const math::vector3f &axis, float &min, float &max) {
+            min = std::numeric_limits<float>::max();
+            max = -std::numeric_limits<float>::max();
+            for (const math::vector3f &point : points) {
+                const float projection = point.x * axis.x + point.z * axis.z;
+                min = std::min(min, projection);
+                max = std::max(max, projection);
+            }
+        };
+        const auto deepestXZ = [&penetration, &projectXZ](std::span<const math::vector3f> points, const math::vector3f &direction) {
             float min, max;
             projectXZ(points, direction, min, max);
             math::vector3f summ = {0.0f, 0.0f, 0.0f};
