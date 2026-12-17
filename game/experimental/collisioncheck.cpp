@@ -4,7 +4,7 @@ namespace game {
     CollisionCheckContext::CollisionCheckContext(API &&api) : _api(std::move(api)) {
         util::Description playerDesc;
         playerDesc.setInteger("type", int(core::SimulationInterface::ShapeType::CircleXZ));
-        playerDesc.setNumber("mass", 3.0);
+        playerDesc.setNumber("mass", 50.0);
         playerDesc.setNumber("radius", 0.5);
         _player = _api.simulation->addBody(playerDesc);
 
@@ -15,11 +15,27 @@ namespace game {
         _tied->setTransform(math::transform3f::identity().translated({1, 0, 0}));
         _tie = _api.simulation->addCircleCircleConstraintXZ(_player, _tied, 1.0f);
 
+        _wasdPlayer = _api.simulation->addBody(playerDesc);
+        _wasdPlayer->setTransform(math::transform3f::identity().translated({0, 0, 2.5f}));
+
+        util::Description swordDesc;
+        swordDesc.setInteger("type", int(core::SimulationInterface::ShapeType::ConvexXZ));
+        swordDesc.setNumber("mass", 1.0);
+        swordDesc.setVector3f("points", math::vector3f(-0.8f, 0.0f, 0.0f), false);
+        swordDesc.setVector3f("points", math::vector3f(-0.2f, 0.0f, -0.3f), false);
+        swordDesc.setVector3f("points", math::vector3f(1.1f, 0.0f, -0.3f), false);
+        swordDesc.setVector3f("points", math::vector3f(1.8f, 0.0f, 0.0f), false);
+        swordDesc.setVector3f("points", math::vector3f(1.1f, 0.0f, 0.3f), false);
+        swordDesc.setVector3f("points", math::vector3f(-0.2f, 0.0f, 0.3f), false);
+        _sword = _api.simulation->addBody(swordDesc);
+        _sword->setTransform(math::transform3f::identity().translated({0.8f, 0, 2.5f}));
+        _swordTie = _api.simulation->addCircleConvexConstraintXZ(_wasdPlayer, _sword, 0, 0.0f);
+
         _circles.emplace_back(_api.simulation->addBody(playerDesc));
         _circles.back()->setTransform(math::transform3f::identity().translated({-3, 0, -5}));
 
         util::Description bigDesc = playerDesc;
-        bigDesc.setNumber("mass", 12.0);
+        bigDesc.setNumber("mass", 120.0);
         bigDesc.setNumber("radius", 1.0);
         _circles.emplace_back(_api.simulation->addBody(bigDesc));
         _circles.back()->setTransform(math::transform3f::identity().translated({1, 0, -3}));
@@ -66,10 +82,14 @@ namespace game {
         _keyboardToken = _api.platform->addKeyboardEventHandler([this](const foundation::PlatformKeyboardEventArgs &args) -> bool {
             const float sign = args.type == foundation::PlatformKeyboardEventArgs::EventType::PRESS ? 1.0f : -1.0f;
             switch (args.key) {
-                case foundation::Key::W: _direction.z -= sign; break;
-                case foundation::Key::S: _direction.z += sign; break;
-                case foundation::Key::A: _direction.x -= sign; break;
-                case foundation::Key::D: _direction.x += sign; break;
+                case foundation::Key::UP: _direction.z -= sign; break;
+                case foundation::Key::DOWN: _direction.z += sign; break;
+                case foundation::Key::LEFT: _direction.x -= sign; break;
+                case foundation::Key::RIGHT: _direction.x += sign; break;
+                case foundation::Key::W: _wasdDirection.z -= sign; break;
+                case foundation::Key::S: _wasdDirection.z += sign; break;
+                case foundation::Key::A: _wasdDirection.x -= sign; break;
+                case foundation::Key::D: _wasdDirection.x += sign; break;
                 default: return false;
             }
             return true;
@@ -86,6 +106,7 @@ namespace game {
 
     void CollisionCheckContext::update(float dtSec) {
         _player->setVelocity(_direction.normalized(4.0f));
+        _wasdPlayer->setVelocity(_wasdDirection.normalized(4.0f));
         for (auto &circle : _circles) {
             circle->setVelocity({0, 0, 0});
         }

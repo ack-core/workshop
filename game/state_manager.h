@@ -23,8 +23,6 @@ namespace game {
         );
         
     public:
-        // TODO: notifyContexts(...)
-        //
         virtual void switchToState(const char *name) = 0;
         virtual void update(float dtSec) = 0;
         

@@ -44,10 +44,10 @@ namespace core {
     public:
         // Create shape from a set of elements. Shape lives while user holds its pointer
         // @desc     - shape description:
-        //             type     : integer, ShapeType value
-        //             points   : vector3f, repeated, element positions in local space
-        //   SPHERES:  radiuses : number, repeated, radius of each sphere with center at points[i]
-        //   BOXES:    sizes    : vector3f, repeated, box with min corner at points[i] - 0.5 and max corner at points[i] + sizes[i] - 0.5
+        //              type     : integer, ShapeType value
+        //              points   : vector3f, repeated, element positions in local space
+        //   SPHERES:   radiuses : number, repeated, radius of each sphere with center at points[i]
+        //   BOXES:     sizes    : vector3f, repeated, box with min corner at points[i] - 0.5 and max corner at points[i] + sizes[i] - 0.5
         //   CYLINDERS: radiuses : number, repeated, radius of each cylinder with center at points[i]
         //              heights  : number, repeated, cylinder along local Y from points[i].y - heights[i] / 2 to points[i].y + heights[i] / 2
         //
