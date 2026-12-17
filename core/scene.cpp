@@ -1018,11 +1018,13 @@ namespace {
             offsetsHistory[255] : float4
         }
         inout {
-            uv_alpha : float3
+            uv : float2
+            tint : float4
             wpos : float3
         }
         vssrc {
-            float4 ptcv = (4.0 * float(vertex_ID) + float4(0.25, 1.25, 2.25, 3.25)) * const_maxXYZ_vpix.w;
+            float4 ptcv = (5.0 * float(vertex_ID) + float4(0.25, 1.25, 2.25, 3.25)) * const_maxXYZ_vpix.w;
+            float  ptcc = (5.0 * float(vertex_ID) + 4.25) * const_maxXYZ_vpix.w;
 
             float  t0 = (_floor(const_t0_t1_mask_cap.x / const_minXYZ_hpix.w) + 0.5) * const_minXYZ_hpix.w;
             float  t1 = const_t0_t1_mask_cap.y + 0.5 * const_minXYZ_hpix.w;
@@ -1064,11 +1066,13 @@ namespace {
 
             float3 relVertexPos = right * fixed_quad[repeat_ID].x * wh.x + up * fixed_quad[repeat_ID].y * wh.y;
             output_position = _transform(float4(ptcpos + relVertexPos, 1.0), frame_plmVPMatrix);
-            output_uv_alpha = float3(const_uvStartSize.xy + fixed_uv[repeat_ID] * const_uvStartSize.zw, map3.x);
+            float3 rgb = _lerp(_tex2d(0, float2(t0, ptcc)).xyz, _tex2d(0, float2(t1, ptcc)).xyz, tf);
+            output_uv = const_uvStartSize.xy + fixed_uv[repeat_ID] * const_uvStartSize.zw;
+            output_tint = float4(rgb, map3.x);
             output_wpos = ptcpos + relVertexPos;
         }
         fssrc {
-            float4 color = _tex2d(1, input_uv_alpha.xy) * float4(1.0, 1.0, 1.0, input_uv_alpha.z);
+            float4 color = _tex2d(1, input_uv) * input_tint;
             float  t = _sat((_len(input_wpos - const_fogCenter.xyz) - const_fogRadius.x) / (const_fogRadius.y - const_fogRadius.x));
             output_color[0] = float4(_lerp(color.rgb, const_fogColor.rgb, t * t * (3.0 - 2.0 * t)), color.a);
         }

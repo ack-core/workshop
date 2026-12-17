@@ -121,6 +121,55 @@ namespace {
 }
 
 namespace {
+    struct ColorGraph {
+        ColorGraph();
+        void setPointsFromString(const std::string &data);
+        auto getValue(float t) const -> math::color;
+
+    public:
+        struct Point {
+            float x;
+            math::color color;
+        };
+        std::vector<Point> _points;
+    };
+    ColorGraph::ColorGraph() {
+        setPointsFromString({});
+    }
+    void ColorGraph::setPointsFromString(const std::string &data) {
+        util::strstream input(data.c_str(), data.length());
+        _points.clear();
+
+        while (!input.isEof()) {
+            float x;
+            std::uint32_t rgb;
+            if (input >> x >> rgb) {
+                const math::color color = math::color(float((rgb >> 16) & 0xff) / 255.0f, float((rgb >> 8) & 0xff) / 255.0f, float(rgb & 0xff) / 255.0f, 1.0f);
+                _points.emplace_back(Point { std::max(0.0f, std::min(x, 1.0f)), color });
+            }
+        }
+        if (_points.empty()) {
+            _points.emplace_back(Point { 0.0f, math::color(1.0f, 1.0f, 1.0f, 1.0f) });
+        }
+    }
+    auto ColorGraph::getValue(float t) const -> math::color {
+        for (std::size_t i = 0; i < _points.size() - 1; i++) {
+            const float lx = _points[i].x;
+            const float rx = _points[i + 1].x;
+
+            if (t >= lx && t < rx) {
+                const float koeff = (t - lx) / (rx - lx);
+                const math::vector4f l = _points[i].color;
+                const math::vector4f r = _points[i + 1].color;
+                return l + (r - l) * koeff;
+            }
+        }
+
+        return _points.back().color;
+    }
+}
+
+namespace {
     struct Shape {
         core::EmitterBaker::ShapeType type = core::EmitterBaker::ShapeType::DISK;
         bool fill = false;
@@ -315,6 +364,7 @@ namespace core {
         Graph _speedGraph = Graph(-999.0f, +999.0f, 999.0f, 10.0f);
         Graph _alphaGraph = Graph(0.0f, 1.0f, 1.0f, 1.0f);
         Graph _angleGraph = Graph(-360.0f, 360.0f, 360.0f, 0.0f);
+        ColorGraph _colorGraph;
 
         std::vector<std::uint8_t> _mapData;
         std::uint32_t _mapWidth = 0;
@@ -351,6 +401,7 @@ namespace core {
         _description.setString("speedGraphData", params.getString("speedGraphData", _description.getString("speedGraphData", "")));
         _description.setString("alphaGraphData", params.getString("alphaGraphData", _description.getString("alphaGraphData", "")));
         _description.setString("angleGraphData", params.getString("angleGraphData", _description.getString("angleGraphData", "")));
+        _description.setString("colorGraphData", params.getString("colorGraphData", _description.getString("colorGraphData", "")));
         _description.setInteger("particleOrientation", params.getInteger("particleOrientation", _description.getInteger("particleOrientation", 0)));
         _description.setBool("additiveBlend", params.getBool("additiveBlend", _description.getBool("additiveBlend", false)));
         _description.setString("texture", params.getString("texture", _description.getString("texture", "")));
@@ -375,6 +426,7 @@ namespace core {
         _speedGraph.setPointsFromString(_description.getString("speedGraphData", ""));
         _alphaGraph.setPointsFromString(_description.getString("alphaGraphData", ""));
         _angleGraph.setPointsFromString(_description.getString("angleGraphData", ""));
+        _colorGraph.setPointsFromString(_description.getString("colorGraphData", ""));
     }
     
     void EmitterBakerImpl::setEndShapeOffset(const math::vector3f &offset) {
@@ -405,6 +457,7 @@ namespace core {
             math::vector3f position;
             float width, height;
             float alpha, angle;
+            math::color color;
             std::uint8_t mask = 128, history;
         };
         std::vector<MapElement> tmpMap;
@@ -488,6 +541,7 @@ namespace core {
                     element.height = _heightGraph.getValue(lifeKoeff, ptc->spreadKoeffSize);
                     element.angle = _angleGraph.getValue(lifeKoeff, ptc->spreadKoeffAngle) * MATH_PI / 180.0f;
                     element.alpha = _alphaGraph.getValue(lifeKoeff, ptc->spreadKoeffAlpha);
+                    element.color = _colorGraph.getValue(lifeKoeff);
                     element.mask = std::uint8_t(loop + 1); // Mask: 1 - newborn, 2 - old
                     element.history = std::uint8_t(std::min(float(core::MAX_PARTICLES_POSITION_HISTORY - 1), ptcAbsTimeMs / bakingFrameTimeMs));  // How old the particle is (f.e. 0 = just born, 254 = 254 * BakingTimeSec)
                     
@@ -519,6 +573,7 @@ namespace core {
                 std::uint8_t *m1 = &_mapData[(tvoff + 1) * mapTextureWidth * 4 + i * 4];
                 std::uint8_t *m2 = &_mapData[(tvoff + 2) * mapTextureWidth * 4 + i * 4];
                 std::uint8_t *m3 = &_mapData[(tvoff + 3) * mapTextureWidth * 4 + i * 4];
+                std::uint8_t *m4 = &_mapData[(tvoff + 4) * mapTextureWidth * 4 + i * 4];
                 
                 const float widthKoeff = 255.0f * element.width / sizeRange.x;
                 const float heightKoeff = 255.0f * element.height / sizeRange.y;
@@ -540,6 +595,11 @@ namespace core {
                 m3[1] = 255;                                            // reserved
                 m3[2] = element.history;
                 m3[3] = element.mask;
+
+                m4[0] = std::uint8_t(255.0f * element.color.r + 0.5f);  // Red
+                m4[1] = std::uint8_t(255.0f * element.color.g + 0.5f);  // Green
+                m4[2] = std::uint8_t(255.0f * element.color.b + 0.5f);  // Blue
+                m4[3] = 255;                                            // reserved
             }
         }
         

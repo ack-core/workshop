@@ -6,7 +6,7 @@
 #include "foundation/rendering.h"
 
 namespace core {
-    const std::uint32_t VERTICAL_PIXELS_PER_PARTICLE = 4;
+    const std::uint32_t VERTICAL_PIXELS_PER_PARTICLE = 5;
     const std::uint32_t MAX_PARTICLES_POSITION_HISTORY = 255;
 
     // Bakes particles emitter description into a map texture consumed by SceneInterface::addParticles
@@ -53,7 +53,9 @@ namespace core {
         //         speedGraphData        : string, graph of particle speed over lifetime
         //         alphaGraphData        : string, graph of particle alpha over lifetime
         //         angleGraphData        : string, graph of particle angle in degrees over lifetime
+        //         colorGraphData        : string, graph of particle RGB color over lifetime, white if empty
         //         Graph string format: "<time0> <value0> <spread0> <time1> <value1> <spread1> ..." with time in [0..1] ascending
+        //         Color graph string format: "<time0> <color0> <time1> <color1> ..." with color as RGB hex, f.e. "0 0xffaabb 1 0x000000"
         //
         virtual void setParameters(const util::Description &desc) = 0;
         virtual void setEndShapeOffset(const math::vector3f &offset) = 0;
