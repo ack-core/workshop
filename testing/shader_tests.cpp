@@ -395,6 +395,110 @@ namespace test {
         return true;
     }
 
+    bool shader_inout_block_remaining_types_test(const API& api) {
+        // 'inout' block passes int2-4, uint1-3, matrix3 and matrix4 members from vertex to fragment shader
+        //
+        const char* shaderSrc = R"(
+            fixed {
+                m3 : matrix3 = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+                m4 : matrix4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+            }
+            inout {
+                i2 : int2
+                i3 : int3
+                i4 : int4
+                u1 : uint1
+                u2 : uint2
+                u3 : uint3
+                m3 : matrix3
+                m4 : matrix4
+            }
+            vssrc {
+                output_position = float4(repeat_ID & 0x1, repeat_ID >> 0x1, 0.1, 1.0);
+                output_i2 = int2(1, 2);
+                output_i3 = int3(1, 2, 3);
+                output_i4 = int4(1, 2, 3, 4);
+                output_u1 = uint1(1);
+                output_u2 = uint2(1, 2);
+                output_u3 = uint3(1, 2, 3);
+                output_m3 = fixed_m3;
+                output_m4 = fixed_m4;
+            }
+            fssrc {
+                float3 rgb = _transform(float3(float1(input_i2.x), float1(input_i3.y), float1(input_i4.w)), input_m3);
+                rgb += float3(float1(input_u1), float1(input_u2.y), float1(input_u3.z));
+                output_color[0] = _transform(float4(rgb, 1.0), input_m4);
+            }
+        )";
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 4
+        };
+        foundation::RenderShaderPtr shader = api.rendering->createShader(shaderSrc, layout);
+        EXPECT_NOT_EQ(shader, nullptr);
+        std::string error = "dirty";
+        const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(shaderSrc, layout, error);
+        EXPECT_EQ(vs.empty(), false);
+        EXPECT_EQ(fs.empty(), false);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_EQ(constLength, 0);
+        return true;
+    }
+
+    bool shader_inout_block_arrays_test(const API& api) {
+        // 'inout' block passes arrays element-wise, a member after multi-slot arrays is not overlapped
+        //
+        const char* shaderSrc = R"(
+            fixed {
+                basis[2] : matrix3 = [1, 0, 0, 0, 1, 0, 0, 0, 1][0, 1, 0, -1, 0, 0, 0, 0, 1]
+            }
+            inout {
+                weights[4] : float1
+                colors[2] : float4
+                ids[3] : int2
+                masks[2] : uint3
+                basis[2] : matrix3
+                uv : float2
+            }
+            vssrc {
+                output_position = float4(repeat_ID & 0x1, repeat_ID >> 0x1, 0.1, 1.0);
+                output_weights[0] = 0.1;
+                output_weights[1] = 0.2;
+                output_weights[2] = 0.3;
+                output_weights[3] = 0.4;
+                output_colors[0] = float4(1.0, 0.0, 0.0, 1.0);
+                output_colors[1] = float4(0.0, 1.0, 0.0, 1.0);
+                output_ids[0] = int2(1, 2);
+                output_ids[1] = int2(3, 4);
+                output_ids[2] = int2(5, 6);
+                output_masks[0] = uint3(1, 2, 3);
+                output_masks[1] = uint3(4, 5, 6);
+                output_basis[0] = fixed_basis[0];
+                output_basis[1] = fixed_basis[1];
+                output_uv = float2(0.5, 0.5);
+            }
+            fssrc {
+                float1 w = input_weights[0] + input_weights[1] + input_weights[2] + input_weights[3];
+                float4 color = input_colors[0] + input_colors[1];
+                float1 id = float1(input_ids[0].x + input_ids[1].y + input_ids[2].x);
+                float1 mask = float1(input_masks[0].x + input_masks[1].z);
+                float3 rgb = _transform(_transform(color.rgb, input_basis[0]), input_basis[1]);
+                output_color[0] = float4(rgb * w * id * mask, color.a) * float4(input_uv, 1.0, 1.0);
+            }
+        )";
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 4
+        };
+        foundation::RenderShaderPtr shader = api.rendering->createShader(shaderSrc, layout);
+        EXPECT_NOT_EQ(shader, nullptr);
+        std::string error = "dirty";
+        const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(shaderSrc, layout, error);
+        EXPECT_EQ(vs.empty(), false);
+        EXPECT_EQ(fs.empty(), false);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_EQ(constLength, 0);
+        return true;
+    }
+
     bool shader_fndef_block_test(const API& api) {
         // 'fndef' functions are callable from vertex, fragment and other 'fndef' code, '_fragcoord()' is callable in functions called from fragment code
         //
@@ -895,6 +999,8 @@ namespace test {
         REGISTER_UNIT_TEST(shader_const_block_length_test);
         REGISTER_UNIT_TEST(shader_ill_formed_source_result_test);
         REGISTER_UNIT_TEST(shader_inout_block_test);
+        REGISTER_UNIT_TEST(shader_inout_block_remaining_types_test);
+        REGISTER_UNIT_TEST(shader_inout_block_arrays_test);
         REGISTER_UNIT_TEST(shader_fndef_block_test);
         REGISTER_UNIT_TEST(shader_builtin_functions_test);
         REGISTER_UNIT_TEST(shader_texture_types_test);
