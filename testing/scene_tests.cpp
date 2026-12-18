@@ -885,13 +885,16 @@ namespace test {
                     return float4(1.0, 0.0, 0.0, 1.0);
                 }
             )";
+            util::Description desc;
+            desc.setVector3f("bbmin", {-0.5f, -0.5f, -0.5f});
+            desc.setVector3f("bbmax", {0.5f, 0.5f, 0.5f});
             api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
             _plainEffect = api.scene->addMeshEffect(1, redFill);
             _extendedEffect = api.scene->addMeshEffect(2, redFill, {1.0f, 1.0f, 1.0f});
-            _plain = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1));
+            _plain = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, desc);
             _plain->setPosition({-2.0f, 0.0f, 0.0f});
             _plain->setEffect(1);
-            _extended = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1));
+            _extended = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, desc);
             _extended->setPosition({2.0f, 0.0f, 0.0f});
             _extended->setEffect(2);
         }
@@ -900,7 +903,7 @@ namespace test {
             EXPECT_FALSE(pixelIs(framePixel(api, frame, {-2.0f, 1.0f, 0.0f}), 255, 0, 0));       // plain effect: nothing outside mesh bbox
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, 0.0f, 0.5f}), 255, 0, 0));         // extended effect over mesh
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, 1.0f, 0.0f}), 255, 0, 0));         // extended effect outside mesh bbox
-            EXPECT_FALSE(pixelIs(framePixel(api, frame, {2.0f, 2.0f, 0.0f}), 255, 0, 0));        // extended effect: nothing outside extended bbox
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {2.0f, 2.5f, 0.0f}), 255, 0, 0));        // extended effect: nothing outside extended bbox
             return true;
         }
 
