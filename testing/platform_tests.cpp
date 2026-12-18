@@ -891,9 +891,10 @@ namespace test {
             };
 
             load("platform_tests/missing_dir/none.txt", "M");
-            save("platform_tests/file_5.txt/child.bin", "child", "S");
-            load("platform_tests/file_5.txt/child.bin", "C");
-            load("platform_tests/file_5.txt", "F");
+            save(BLOCKER_PATH, "blocker", "B");
+            save("platform_tests/file_blocker.txt/child.bin", "child", "S");
+            load("platform_tests/file_blocker.txt/child.bin", "C");
+            load(BLOCKER_PATH, "F");
             assign(COPY_PATH);
             save(buffer, "copied", "P");
             assign("platform_tests/file_overwritten.txt");
@@ -903,29 +904,33 @@ namespace test {
             _saveTasksCount = api.platform->getStatistics().fileSaveTasksCount;
             _loadTasksCount = api.platform->getStatistics().fileLoadTasksCount;
             save(COPY_PATH, nullptr, "D");
+            save(BLOCKER_PATH, nullptr, "E");
         }
         bool testResult(const API &api) override {
-            EXPECT_EQ(_saveTasksCount, 2);
+            EXPECT_EQ(_saveTasksCount, 3);
             EXPECT_EQ(_loadTasksCount, 4);
             EXPECT_EQ(api.platform->getStatistics().fileSaveTasksCount, 0);
             EXPECT_EQ(api.platform->getStatistics().fileLoadTasksCount, 0);
-            EXPECT_EQ(_order, "MSCFPLD");
+            EXPECT_EQ(_order, "MBSCFPLDE");
             EXPECT_EQ(_loaded.size(), 4);
             EXPECT_EQ(_loaded[0].first, "<null>");
             EXPECT_EQ(_loaded[0].second, 0);
             EXPECT_EQ(_loaded[1].first, "<null>");
             EXPECT_EQ(_loaded[1].second, 0);
-            EXPECT_EQ(_loaded[2].first, "test5");
+            EXPECT_EQ(_loaded[2].first, "blocker");
             EXPECT_EQ(_loaded[3].first, "copied");
-            EXPECT_EQ(_saved.size(), 3);
-            EXPECT_FALSE(_saved[0]);
-            EXPECT_TRUE(_saved[1]);
+            EXPECT_EQ(_saved.size(), 5);
+            EXPECT_TRUE(_saved[0]);
+            EXPECT_FALSE(_saved[1]);
             EXPECT_TRUE(_saved[2]);
+            EXPECT_TRUE(_saved[3]);
+            EXPECT_TRUE(_saved[4]);
             return true;
         }
 
     private:
         static constexpr const char *COPY_PATH = "platform_tests/file_path_copy.txt";
+        static constexpr const char *BLOCKER_PATH = "platform_tests/file_blocker.txt";
         std::size_t _saveTasksCount = 0;
         std::size_t _loadTasksCount = 0;
         std::string _order;
