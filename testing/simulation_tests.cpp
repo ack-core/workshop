@@ -226,10 +226,10 @@ namespace test {
         core::SimulationInterface::BodyPtr damped = addTestCircle(api, {0, 0, 0}, {10, 0, 0});
         core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {0, 0, 10}, {0, 0, 0});
         pushed->addImpulse({1, 0, 0}, 1.0f);
+        damped->setDamping(50.0f);
+        pushed->setDamping(50.0f);
 
-        api.simulation->setDamping(50.0f);
         api.simulation->update(0.1f);
-        api.simulation->setDamping(100.0f);
 
         EXPECT_EQ_F(damped->getTransform().v3.x, 0.933033f);
         EXPECT_EQ_F(damped->getVelocity().x, 9.33033f);
@@ -749,10 +749,10 @@ namespace test {
         core::SimulationInterface::BodyPtr pushed = addTestConvex(api, {0, 0, 420});
         damped->setVelocity({10, 0, 0});
         pushed->addImpulse({1, 0, 0}, 1.0f);
+        damped->setDamping(50.0f);
+        pushed->setDamping(50.0f);
 
-        api.simulation->setDamping(50.0f);
         api.simulation->update(0.1f);
-        api.simulation->setDamping(100.0f);
 
         EXPECT_EQ_F(damped->getVelocity().x, 9.33033f);
         EXPECT_EQ_F(pushed->getTransform().v3.x, 0.1f);
@@ -829,9 +829,8 @@ namespace test {
             api.simulation->update(0.1f);
             hitter->setEnabled(false);
             const float a0 = getTestYaw(convex);
-            api.simulation->setDamping(damping);
+            convex->setDamping(damping);
             api.simulation->update(0.1f);
-            api.simulation->setDamping(100.0f);
             return getTestYaw(convex) - a0;
         };
 

@@ -34,7 +34,7 @@ namespace game {
             return true;
         });
 
-        _api.simulation->setDamping(50);
+        _player->setDamping(50);
         _api.simulation->setGravity({0, 0, 0});
     }
 
@@ -57,6 +57,7 @@ namespace game {
                 desc.setNumber("mass", 10.0);
                 desc.setNumber("radius", 0.2 + 3.5 * (_random.getNextRandomF() + 1.0));
                 _circles.emplace_back(_api.simulation->addBody(desc));
+                _circles.back()->setDamping(50);
                 _circles.back()->setTransform(math::transform3f::identity().translated(camPosition + dir * (-camPosition.y / dir.y)));
             }
         }

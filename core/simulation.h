@@ -52,6 +52,11 @@ namespace core {
             //
             virtual void addImpulse(const math::vector3f &impulse, float timeSec) = 0;
 
+            // Set damping of body velocity. Impulses are not affected. Default is 100. No effect on obstacles
+            // @percent - how much of velocity is left after 1 second
+            //
+            virtual void setDamping(float percent) = 0;
+
             virtual ~Body() = default;
         };
         
@@ -109,11 +114,6 @@ namespace core {
         // @gravity - direction of gravity, length is velocity gained per second. Y is ignored by XZ bodies
         //
         virtual void setGravity(const math::vector3f &gravity) = 0;
-
-        // Set global damping of body velocity. Impulses are not affected. Default is 100
-        // @percent - how much of velocity is left after 1 second
-        //
-        virtual void setDamping(float percent) = 0;
 
         // Move bodies and resolve collisions
         //
