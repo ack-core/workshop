@@ -237,6 +237,21 @@ namespace test {
         return true;
     }
 
+    bool simulationCirclesIndividualDamping(const API &api) {
+        core::SimulationInterface::BodyPtr half = addTestCircle(api, {0, 0, 0}, {10, 0, 0});
+        core::SimulationInterface::BodyPtr quarter = addTestCircle(api, {0, 0, 10}, {10, 0, 0});
+        core::SimulationInterface::BodyPtr free = addTestCircle(api, {0, 0, 20}, {10, 0, 0});
+        half->setDamping(50.0f);
+        quarter->setDamping(25.0f);
+
+        api.simulation->update(0.1f);
+
+        EXPECT_EQ_F(half->getVelocity().x, 9.33033f);
+        EXPECT_EQ_F(quarter->getVelocity().x, 8.70551f);
+        EXPECT_EQ_F(free->getVelocity().x, 10.0f);
+        return true;
+    }
+
     bool simulationCirclesCollision(const API &api) {
         core::SimulationInterface::BodyPtr movableA = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr movableB = addTestCircle(api, {0.6f, 0, 0}, {0, 0, 0});
@@ -1173,6 +1188,7 @@ namespace test {
         REGISTER_UNIT_TEST(simulationCircleGravity);
         REGISTER_UNIT_TEST(simulationCircleGravityParabola);
         REGISTER_UNIT_TEST(simulationCircleDamping);
+        REGISTER_UNIT_TEST(simulationCirclesIndividualDamping);
         REGISTER_UNIT_TEST(simulationCirclesCollision);
         REGISTER_UNIT_TEST(simulationCirclesMassResponse);
         REGISTER_UNIT_TEST(simulationCirclesDistanceConstraint);
