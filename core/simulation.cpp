@@ -395,7 +395,7 @@ namespace core {
         if (minDistSq < std::numeric_limits<float>::max()) {
             const float distance = std::sqrtf(minDistSq);
 
-            if (isInside || distance < obj.radius) {
+            if ((isInside || distance < obj.radius) && distance > std::numeric_limits<float>::epsilon()) {
                 const float sign = isInside ? -1.0f : 1.0f;
                 info.penetration = isInside ? distance + obj.radius : obj.radius - distance;
                 info.normal.x = sign * (objpos.x - closestPoint.x) / distance;
