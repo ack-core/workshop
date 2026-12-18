@@ -319,4 +319,21 @@ module.exports = {
         await EXPECT_TRUE(page, () => testing_value('inspect_ptc_emission_time') == '2000');
         await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
     },
+    scenario_raycast_shape_point_is_added: async page => {
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_30');
+        await ACTION(page, 'node_resource_list', 'raycast/test_sphere');
+        await EXPECT_TRUE(page, () => testing_scene_stat().boundingSpheresCount == 2);
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'raycast_edit_0');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_raycast_shape_pointlist').options.length == 2);
+        await ACTION(page, 'button_raycast_point_add');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_raycast_shape_pointlist').options.length == 3);
+        await EXPECT_TRUE(page, () => testing_scene_stat().boundingSpheresCount == 3);
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_raycast_shape_pointlist').selectedOptions[0].text == '0.0000 0.0000 0.0000');
+        await ACTION(page, 'inspect_raycast_shape_point_x', '15');
+        await ACTION(page, 'inspect_raycast_shape_arg_x', '3');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_raycast_shape_pointlist').selectedOptions[0].text == '15.0000 0.0000 0.0000');
+        await EXPECT_TRUE(page, () => Number(testing_value('inspect_raycast_shape_arg_x')) == 3);
+    },
 };
