@@ -1138,6 +1138,199 @@ namespace test {
         EXPECT_EQ(api.raycast->rayCast(cylinderStart, right, 2.0f, 0).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
         return true;
     }
+
+    bool raycast_tangent_sphere_test(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::SPHERES));
+        desc.setVector3f("points", math::vector3f(600.0f, -100.0f, 5.0f));
+        desc.setNumber("radiuses", 1.0);
+        const core::RaycastInterface::ShapePtr shape = api.raycast->addShape(desc, 141);
+
+        const math::vector3f forward = math::vector3f(0.0f, 0.0f, 1.0f);
+        const core::RaycastInterface::RaycastResult tangent = api.raycast->rayCast(math::vector3f(601.0f, -100.0f, 0.0f), forward, 10.0f);
+        EXPECT_EQ(tangent.uniqueId, 141u);
+        EXPECT_EQ_F(tangent.point.x, 601.0f);
+        EXPECT_EQ_F(tangent.point.y, -100.0f);
+        EXPECT_EQ_F(tangent.point.z, 5.0f);
+        EXPECT_EQ_F(tangent.normal.x, 1.0f);
+        EXPECT_EQ_F(tangent.normal.y, 0.0f);
+        EXPECT_EQ_F(tangent.normal.z, 0.0f);
+
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(601.01f, -100.0f, 0.0f), forward, 10.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        return true;
+    }
+
+    bool raycast_grazing_box_test(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::BOXES));
+        desc.setVector3f("points", math::vector3f(620.0f, -100.0f, 5.0f));
+        desc.setVector3f("extents", math::vector3f(1.0f, 1.0f, 1.0f));
+        const core::RaycastInterface::ShapePtr shape = api.raycast->addShape(desc, 142);
+
+        const math::vector3f forward = math::vector3f(0.0f, 0.0f, 1.0f);
+        const core::RaycastInterface::RaycastResult minFace = api.raycast->rayCast(math::vector3f(619.0f, -100.0f, 0.0f), forward, 10.0f);
+        EXPECT_EQ(minFace.uniqueId, 142u);
+        EXPECT_EQ_F(minFace.point.x, 619.0f);
+        EXPECT_EQ_F(minFace.point.y, -100.0f);
+        EXPECT_EQ_F(minFace.point.z, 4.0f);
+        EXPECT_EQ_F(minFace.normal.x, 0.0f);
+        EXPECT_EQ_F(minFace.normal.y, 0.0f);
+        EXPECT_EQ_F(minFace.normal.z, -1.0f);
+
+        const math::vector3f right = math::vector3f(1.0f, 0.0f, 0.0f);
+        const core::RaycastInterface::RaycastResult maxFace = api.raycast->rayCast(math::vector3f(610.0f, -99.0f, 5.0f), right, 20.0f);
+        EXPECT_EQ(maxFace.uniqueId, 142u);
+        EXPECT_EQ_F(maxFace.point.x, 619.0f);
+        EXPECT_EQ_F(maxFace.point.y, -99.0f);
+        EXPECT_EQ_F(maxFace.point.z, 5.0f);
+        EXPECT_EQ_F(maxFace.normal.x, -1.0f);
+        EXPECT_EQ_F(maxFace.normal.y, 0.0f);
+        EXPECT_EQ_F(maxFace.normal.z, 0.0f);
+
+        const math::vector3f backward = math::vector3f(0.0f, 0.0f, -1.0f);
+        const core::RaycastInterface::RaycastResult edge = api.raycast->rayCast(math::vector3f(621.0f, -101.0f, 10.0f), backward, 10.0f);
+        EXPECT_EQ(edge.uniqueId, 142u);
+        EXPECT_EQ_F(edge.point.x, 621.0f);
+        EXPECT_EQ_F(edge.point.y, -101.0f);
+        EXPECT_EQ_F(edge.point.z, 6.0f);
+        EXPECT_EQ_F(edge.normal.x, 0.0f);
+        EXPECT_EQ_F(edge.normal.y, 0.0f);
+        EXPECT_EQ_F(edge.normal.z, 1.0f);
+
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(618.99f, -100.0f, 0.0f), forward, 10.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(610.0f, -98.99f, 5.0f), right, 20.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(621.01f, -101.01f, 10.0f), backward, 10.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        return true;
+    }
+
+    bool raycast_tangent_cylinder_test(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::CYLINDERS));
+        desc.setVector3f("points", math::vector3f(640.0f, -100.0f, 5.0f));
+        desc.setNumber("radiuses", 1.0);
+        desc.setNumber("heights", 4.0);
+        const core::RaycastInterface::ShapePtr shape = api.raycast->addShape(desc, 143);
+
+        const math::vector3f forward = math::vector3f(0.0f, 0.0f, 1.0f);
+        const core::RaycastInterface::RaycastResult side = api.raycast->rayCast(math::vector3f(641.0f, -100.0f, 0.0f), forward, 10.0f);
+        EXPECT_EQ(side.uniqueId, 143u);
+        EXPECT_EQ_F(side.point.x, 641.0f);
+        EXPECT_EQ_F(side.point.y, -100.0f);
+        EXPECT_EQ_F(side.point.z, 5.0f);
+        EXPECT_EQ_F(side.normal.x, 1.0f);
+        EXPECT_EQ_F(side.normal.y, 0.0f);
+        EXPECT_EQ_F(side.normal.z, 0.0f);
+
+        const math::vector3f up = math::vector3f(0.0f, 1.0f, 0.0f);
+        const core::RaycastInterface::RaycastResult rim = api.raycast->rayCast(math::vector3f(641.0f, -105.0f, 5.0f), up, 10.0f);
+        EXPECT_EQ(rim.uniqueId, 143u);
+        EXPECT_EQ_F(rim.point.x, 641.0f);
+        EXPECT_EQ_F(rim.point.y, -102.0f);
+        EXPECT_EQ_F(rim.point.z, 5.0f);
+        EXPECT_EQ_F(rim.normal.x, 0.0f);
+        EXPECT_EQ_F(rim.normal.y, -1.0f);
+        EXPECT_EQ_F(rim.normal.z, 0.0f);
+
+        const core::RaycastInterface::RaycastResult capPlane = api.raycast->rayCast(math::vector3f(640.0f, -98.0f, 0.0f), forward, 10.0f);
+        EXPECT_EQ(capPlane.uniqueId, 143u);
+        EXPECT_EQ_F(capPlane.point.x, 640.0f);
+        EXPECT_EQ_F(capPlane.point.y, -98.0f);
+        EXPECT_EQ_F(capPlane.point.z, 4.0f);
+        EXPECT_EQ_F(capPlane.normal.x, 0.0f);
+        EXPECT_EQ_F(capPlane.normal.y, 0.0f);
+        EXPECT_EQ_F(capPlane.normal.z, -1.0f);
+
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(641.01f, -100.0f, 0.0f), forward, 10.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(641.01f, -105.0f, 5.0f), up, 10.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(640.0f, -97.99f, 0.0f), forward, 10.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        return true;
+    }
+
+    bool raycast_grazing_rotated_box_test(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::BOXES));
+        desc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f));
+        desc.setVector3f("extents", math::vector3f(1.0f, 2.0f, 0.5f));
+        const core::RaycastInterface::ShapePtr shape = api.raycast->addShape(desc, 144);
+        shape->setTransform({
+            math::vector4f(1.0f, 0.0f, 0.0f, 0.0f),
+            math::vector4f(0.0f, 0.0f, 1.0f, 0.0f),
+            math::vector4f(0.0f, -1.0f, 0.0f, 0.0f),
+            math::vector4f(660.0f, -100.0f, 5.0f, 1.0f)
+        });
+
+        const math::vector3f forward = math::vector3f(0.0f, 0.0f, 1.0f);
+        const core::RaycastInterface::RaycastResult face = api.raycast->rayCast(math::vector3f(660.0f, -99.5f, 0.0f), forward, 10.0f);
+        EXPECT_EQ(face.uniqueId, 144u);
+        EXPECT_EQ_F(face.point.x, 660.0f);
+        EXPECT_EQ_F(face.point.y, -99.5f);
+        EXPECT_EQ_F(face.point.z, 3.0f);
+        EXPECT_EQ_F(face.normal.x, 0.0f);
+        EXPECT_EQ_F(face.normal.y, 0.0f);
+        EXPECT_EQ_F(face.normal.z, -1.0f);
+
+        const core::RaycastInterface::RaycastResult edge = api.raycast->rayCast(math::vector3f(659.0f, -100.5f, 0.0f), forward, 10.0f);
+        EXPECT_EQ(edge.uniqueId, 144u);
+        EXPECT_EQ_F(edge.point.x, 659.0f);
+        EXPECT_EQ_F(edge.point.y, -100.5f);
+        EXPECT_EQ_F(edge.point.z, 3.0f);
+        EXPECT_EQ_F(edge.normal.x, 0.0f);
+        EXPECT_EQ_F(edge.normal.y, 0.0f);
+        EXPECT_EQ_F(edge.normal.z, -1.0f);
+
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(660.0f, -99.49f, 0.0f), forward, 10.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(658.99f, -100.51f, 0.0f), forward, 10.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        return true;
+    }
+
+    bool raycast_tangent_rotated_cylinder_test(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::CYLINDERS));
+        desc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f));
+        desc.setNumber("radiuses", 1.0);
+        desc.setNumber("heights", 4.0);
+        const core::RaycastInterface::ShapePtr shape = api.raycast->addShape(desc, 145);
+        shape->setTransform({
+            math::vector4f(1.0f, 0.0f, 0.0f, 0.0f),
+            math::vector4f(0.0f, 0.0f, 1.0f, 0.0f),
+            math::vector4f(0.0f, -1.0f, 0.0f, 0.0f),
+            math::vector4f(680.0f, -100.0f, 5.0f, 1.0f)
+        });
+
+        const math::vector3f up = math::vector3f(0.0f, 1.0f, 0.0f);
+        const core::RaycastInterface::RaycastResult side = api.raycast->rayCast(math::vector3f(681.0f, -105.0f, 5.0f), up, 10.0f);
+        EXPECT_EQ(side.uniqueId, 145u);
+        EXPECT_EQ_F(side.point.x, 681.0f);
+        EXPECT_EQ_F(side.point.y, -100.0f);
+        EXPECT_EQ_F(side.point.z, 5.0f);
+        EXPECT_EQ_F(side.normal.x, 1.0f);
+        EXPECT_EQ_F(side.normal.y, 0.0f);
+        EXPECT_EQ_F(side.normal.z, 0.0f);
+
+        const math::vector3f forward = math::vector3f(0.0f, 0.0f, 1.0f);
+        const core::RaycastInterface::RaycastResult rim = api.raycast->rayCast(math::vector3f(681.0f, -100.0f, 0.0f), forward, 10.0f);
+        EXPECT_EQ(rim.uniqueId, 145u);
+        EXPECT_EQ_F(rim.point.x, 681.0f);
+        EXPECT_EQ_F(rim.point.y, -100.0f);
+        EXPECT_EQ_F(rim.point.z, 3.0f);
+        EXPECT_EQ_F(rim.normal.x, 0.0f);
+        EXPECT_EQ_F(rim.normal.y, 0.0f);
+        EXPECT_EQ_F(rim.normal.z, -1.0f);
+
+        const core::RaycastInterface::RaycastResult capPlane = api.raycast->rayCast(math::vector3f(680.0f, -105.0f, 7.0f), up, 10.0f);
+        EXPECT_EQ(capPlane.uniqueId, 145u);
+        EXPECT_EQ_F(capPlane.point.x, 680.0f);
+        EXPECT_EQ_F(capPlane.point.y, -101.0f);
+        EXPECT_EQ_F(capPlane.point.z, 7.0f);
+        EXPECT_EQ_F(capPlane.normal.x, 0.0f);
+        EXPECT_EQ_F(capPlane.normal.y, -1.0f);
+        EXPECT_EQ_F(capPlane.normal.z, 0.0f);
+
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(681.01f, -105.0f, 5.0f), up, 10.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(681.01f, -100.0f, 0.0f), forward, 10.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        EXPECT_EQ(api.raycast->rayCast(math::vector3f(680.0f, -105.0f, 7.01f), up, 10.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+        return true;
+    }
 }
 
 namespace test {
@@ -1213,6 +1406,11 @@ namespace test {
         REGISTER_UNIT_TEST(raycast_exact_length_sphere_cylinder_test);
         REGISTER_UNIT_TEST(raycast_exact_length_boxes_test);
         REGISTER_UNIT_TEST(raycast_exact_length_start_inside_test);
+        REGISTER_UNIT_TEST(raycast_tangent_sphere_test);
+        REGISTER_UNIT_TEST(raycast_grazing_box_test);
+        REGISTER_UNIT_TEST(raycast_tangent_cylinder_test);
+        REGISTER_UNIT_TEST(raycast_grazing_rotated_box_test);
+        REGISTER_UNIT_TEST(raycast_tangent_rotated_cylinder_test);
         REGISTER_SCREENSHOT_TEST("raycast_tests", raycast_cylinder_visual_test);
     }
 }
