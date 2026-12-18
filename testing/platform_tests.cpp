@@ -296,6 +296,47 @@ namespace test {
         api.platform->removeEventHandler(receiver);
         return true;
     }
+    bool platform_screen_size_test(const API &api) {
+        using Args = foundation::PlatformPointerEventArgs;
+        const float width = api.platform->getScreenWidth();
+        const float height = api.platform->getScreenHeight();
+        EXPECT_EQ(width, float(foundation::TESTING_RENDER_WIDTH));
+        EXPECT_EQ(height, float(foundation::TESTING_RENDER_HEIGHT));
+
+        const foundation::EventHandlerToken resize = api.platform->addResizeHandler([] {});
+        EXPECT_EQ(api.platform->getScreenWidth(), width);
+        EXPECT_EQ(api.platform->getScreenHeight(), height);
+        api.platform->removeEventHandler(resize);
+        EXPECT_EQ(api.platform->getScreenWidth(), width);
+        EXPECT_EQ(api.platform->getScreenHeight(), height);
+
+        std::vector<Args> received;
+        const foundation::EventHandlerToken receiver = api.platform->addPointerEventHandler([&](const Args &args) {
+            received.emplace_back(args);
+            return false;
+        }, true);
+
+        for (const auto &point : { std::make_pair(width - 1.0f, height - 1.0f), std::make_pair(width / 2.0f, height / 2.0f) }) {
+            received.clear();
+            for (Args::EventType type : { Args::EventType::START, Args::EventType::FINISH }) {
+                Args args {};
+                args.type = type;
+                args.coordinateX = point.first;
+                args.coordinateY = point.second;
+                api.platform->sendPointerEvent(args);
+            }
+            EXPECT_EQ(received.size(), 2);
+            EXPECT_EQ(received[0].type, Args::EventType::START);
+            EXPECT_EQ(received[1].type, Args::EventType::FINISH);
+            for (const Args &args : received) {
+                EXPECT_EQ(args.coordinateX, point.first);
+                EXPECT_EQ(args.coordinateY, point.second);
+            }
+        }
+
+        api.platform->removeEventHandler(receiver);
+        return true;
+    }
     bool platform_editor_event_handlers_test(const API &api) {
         std::string calls;
         bool consume = false;
@@ -1091,6 +1132,7 @@ namespace test {
         REGISTER_UNIT_TEST(platform_pointer_cancel_test);
         REGISTER_UNIT_TEST(platform_pointer_buttons_test);
         REGISTER_UNIT_TEST(platform_pointer_window_edges_test);
+        REGISTER_UNIT_TEST(platform_screen_size_test);
         REGISTER_UNIT_TEST(platform_editor_event_handlers_test);
         REGISTER_UNIT_TEST(platform_editor_loopback_payload_test);
         REGISTER_UNIT_TEST(platform_editor_loopback_reentry_test);
