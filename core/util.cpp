@@ -40,47 +40,6 @@ namespace core {
         _direction = true;
     }
 
-    bool Easing::update(float dtSec) {
-        _reached = false;
-        if (_direction) {
-            if (_koeff < 1.0f) {
-                _koeff += dtSec / _length;
-                if (_koeff >= 1.0f) {
-                    _koeff = 1.0f;
-                    _reached = true;
-                }
-                return true;
-            }
-        }
-        else {
-            if (_koeff > 0.0f) {
-                _koeff -= dtSec / _length;
-                if (_koeff <= 0.0f) {
-                    _koeff = 0.0f;
-                    _reached = true;
-                }
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool Easing::hasReached_0() {
-        if (_direction == false && _reached && _koeff <= 0.0f) {
-            _reached = false;
-            return true;
-        }
-        return false;
-    }
-
-    bool Easing::hasReached_1() {
-        if (_direction == true && _reached && _koeff >= 1.0f) {
-            _reached = false;
-            return true;
-        }
-        return false;
-    }
-
     bool Easing::inProgress() const {
         return _direction ? _koeff < 1.0f : _koeff > 0.0f;
     }

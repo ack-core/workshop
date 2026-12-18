@@ -1006,44 +1006,50 @@ namespace test {
 
     bool util_easing_test(const API &api) {
         core::Easing easing (core::Easing::Formula::INCUBIC, 2.0f);
+        int reached0 = 0, reached1 = 0;
+        const auto update = [&](float dtSec) {
+            return easing.update(dtSec, [&reached0] { reached0++; }, [&reached1] { reached1++; });
+        };
 
         // starts at 0 heading to 0
         EXPECT_FALSE(easing.inProgress());
-        EXPECT_FALSE(easing.update(1.0f));
-        EXPECT_FALSE(easing.hasReached_0());
+        EXPECT_FALSE(update(1.0f));
+        EXPECT_EQ(reached0, 0);
         EXPECT_EQ_F(easing.getKoeff(), 0.0f);
 
         // halfway to 1 with formula applied
         easing.goTo_1();
         EXPECT_TRUE(easing.inProgress());
-        EXPECT_TRUE(easing.update(1.0f));
+        EXPECT_TRUE(update(1.0f));
         EXPECT_EQ_F(easing.getKoeff(), 0.125f);
-        EXPECT_FALSE(easing.hasReached_1());
+        EXPECT_EQ(reached1, 0);
 
-        // overshoot is clamped, reached is reported once
-        EXPECT_TRUE(easing.update(1.5f));
+        // overshoot is clamped, reached is called once
+        EXPECT_TRUE(update(1.5f));
         EXPECT_EQ_F(easing.getKoeff(), 1.0f);
         EXPECT_FALSE(easing.inProgress());
-        EXPECT_FALSE(easing.hasReached_0());
-        EXPECT_TRUE(easing.hasReached_1());
-        EXPECT_FALSE(easing.hasReached_1());
-        EXPECT_FALSE(easing.update(1.0f));
+        EXPECT_EQ(reached0, 0);
+        EXPECT_EQ(reached1, 1);
+        EXPECT_FALSE(update(1.0f));
+        EXPECT_EQ(reached1, 1);
 
         // back to 0
         easing.goTo_0();
         EXPECT_TRUE(easing.inProgress());
-        EXPECT_TRUE(easing.update(1.0f));
+        EXPECT_TRUE(update(1.0f));
         EXPECT_EQ_F(easing.getKoeff(), 0.125f);
-        EXPECT_TRUE(easing.update(3.0f));
+        EXPECT_EQ(reached0, 0);
+        EXPECT_TRUE(update(3.0f));
         EXPECT_EQ_F(easing.getKoeff(), 0.0f);
-        EXPECT_FALSE(easing.hasReached_1());
-        EXPECT_TRUE(easing.hasReached_0());
+        EXPECT_EQ(reached0, 1);
+        EXPECT_EQ(reached1, 1);
 
-        // next update resets unchecked reached state
+        // reaching 1 again calls it again
         easing.goTo_1();
-        EXPECT_TRUE(easing.update(4.0f));
-        EXPECT_FALSE(easing.update(1.0f));
-        EXPECT_FALSE(easing.hasReached_1());
+        EXPECT_TRUE(update(4.0f));
+        EXPECT_FALSE(update(1.0f));
+        EXPECT_EQ(reached0, 1);
+        EXPECT_EQ(reached1, 2);
 
         return true;
     }
@@ -1060,23 +1066,23 @@ namespace test {
         inout1.goTo_1();
         inout2.goTo_1();
         outcubic.goTo_1();
-        inout1.update(1.0f);
-        inout2.update(1.0f);
-        outcubic.update(1.0f);
+        inout1.update(1.0f, [] {}, [] {});
+        inout2.update(1.0f, [] {}, [] {});
+        outcubic.update(1.0f, [] {}, [] {});
         EXPECT_EQ_F(inout1.getKoeff(), 0.15625f);
         EXPECT_EQ_F(inout2.getKoeff(), 0.1f);
         EXPECT_EQ_F(outcubic.getKoeff(), 0.578125f);
 
-        inout1.update(1.0f);
-        inout2.update(1.0f);
-        outcubic.update(1.0f);
+        inout1.update(1.0f, [] {}, [] {});
+        inout2.update(1.0f, [] {}, [] {});
+        outcubic.update(1.0f, [] {}, [] {});
         EXPECT_EQ_F(inout1.getKoeff(), 0.5f);
         EXPECT_EQ_F(inout2.getKoeff(), 0.5f);
         EXPECT_EQ_F(outcubic.getKoeff(), 0.875f);
 
-        inout1.update(2.0f);
-        inout2.update(2.0f);
-        outcubic.update(2.0f);
+        inout1.update(2.0f, [] {}, [] {});
+        inout2.update(2.0f, [] {}, [] {});
+        outcubic.update(2.0f, [] {}, [] {});
         EXPECT_EQ_F(inout1.getKoeff(), 1.0f);
         EXPECT_EQ_F(inout2.getKoeff(), 1.0f);
         EXPECT_EQ_F(outcubic.getKoeff(), 1.0f);
@@ -1084,16 +1090,16 @@ namespace test {
         inout1.goTo_0();
         inout2.goTo_0();
         outcubic.goTo_0();
-        inout1.update(2.0f);
-        inout2.update(2.0f);
-        outcubic.update(2.0f);
+        inout1.update(2.0f, [] {}, [] {});
+        inout2.update(2.0f, [] {}, [] {});
+        outcubic.update(2.0f, [] {}, [] {});
         EXPECT_EQ_F(inout1.getKoeff(), 0.5f);
         EXPECT_EQ_F(inout2.getKoeff(), 0.5f);
         EXPECT_EQ_F(outcubic.getKoeff(), 0.875f);
 
-        inout1.update(2.0f);
-        inout2.update(2.0f);
-        outcubic.update(2.0f);
+        inout1.update(2.0f, [] {}, [] {});
+        inout2.update(2.0f, [] {}, [] {});
+        outcubic.update(2.0f, [] {}, [] {});
         EXPECT_EQ_F(inout1.getKoeff(), 0.0f);
         EXPECT_EQ_F(inout2.getKoeff(), 0.0f);
         EXPECT_EQ_F(outcubic.getKoeff(), 0.0f);
@@ -1105,29 +1111,29 @@ namespace test {
         core::Easing easing (core::Easing::Formula::INOUT1, 2.0f);
 
         easing.goTo_1();
-        easing.update(1.0f);
+        easing.update(1.0f, [] {}, [] {});
         easing.goTo_0();
-        EXPECT_TRUE(easing.update(0.5f));
+        EXPECT_TRUE(easing.update(0.5f, [] {}, [] {}));
         EXPECT_EQ_F(easing.getKoeff(), 0.15625f);
         EXPECT_TRUE(easing.inProgress());
 
         easing.goTo_1();
-        EXPECT_TRUE(easing.update(0.5f));
+        EXPECT_TRUE(easing.update(0.5f, [] {}, [] {}));
         EXPECT_EQ_F(easing.getKoeff(), 0.5f);
-        EXPECT_TRUE(easing.update(1.0f));
+        EXPECT_TRUE(easing.update(1.0f, [] {}, [] {}));
         EXPECT_EQ_F(easing.getKoeff(), 1.0f);
 
         easing.goTo_1();
-        EXPECT_FALSE(easing.update(1.0f));
+        EXPECT_FALSE(easing.update(1.0f, [] {}, [] {}));
         EXPECT_FALSE(easing.inProgress());
 
         const auto koeffAfterLongDown = [](core::Easing::Formula f) {
             core::Easing e (f, 1.0f);
             e.goTo_1();
-            e.update(1.0f);
+            e.update(1.0f, [] {}, [] {});
             e.goTo_0();
-            e.update(0.3f);
-            e.update(10.0f);
+            e.update(0.3f, [] {}, [] {});
+            e.update(10.0f, [] {}, [] {});
             return e.getKoeff();
         };
         EXPECT_EQ(koeffAfterLongDown(core::Easing::Formula::INOUT1), 0.0f);
@@ -1138,28 +1144,31 @@ namespace test {
         return true;
     }
 
-    bool util_easing_reached_flags_test(const API &api) {
+    bool util_easing_reached_callbacks_test(const API &api) {
+        int reached0 = 0, reached1 = 0;
+        const auto update = [&](core::Easing &e, float dtSec) {
+            return e.update(dtSec, [&reached0] { reached0++; }, [&reached1] { reached1++; });
+        };
+
         core::Easing easing (core::Easing::Formula::INOUT1, 1.0f);
-
         easing.goTo_1();
-        easing.update(2.0f);
+        EXPECT_TRUE(update(easing, 2.0f));
+        EXPECT_EQ(reached1, 1);
+
         easing.goTo_0();
-        EXPECT_FALSE(easing.hasReached_1());
-        EXPECT_FALSE(easing.hasReached_0());
-
         easing.goTo_1();
-        easing.inProgress();
-        easing.getKoeff();
-        easing.inProgress();
-        EXPECT_TRUE(easing.hasReached_1());
-        EXPECT_FALSE(easing.hasReached_1());
+        EXPECT_FALSE(update(easing, 1.0f));
+        EXPECT_EQ(reached0, 0);
+        EXPECT_EQ(reached1, 1);
 
         core::Easing instant (core::Easing::Formula::INCUBIC, 0.0f);
         instant.goTo_1();
-        EXPECT_TRUE(instant.update(0.001f));
+        EXPECT_TRUE(update(instant, 0.001f));
         EXPECT_EQ_F(instant.getKoeff(), 1.0f);
-        EXPECT_TRUE(instant.hasReached_1());
-        EXPECT_FALSE(instant.hasReached_1());
+        EXPECT_EQ(reached1, 2);
+        EXPECT_FALSE(update(instant, 0.001f));
+        EXPECT_EQ(reached0, 0);
+        EXPECT_EQ(reached1, 2);
 
         return true;
     }
@@ -1889,7 +1898,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_easing_test);
         REGISTER_UNIT_TEST(util_easing_formulas_test);
         REGISTER_UNIT_TEST(util_easing_reverse_test);
-        REGISTER_UNIT_TEST(util_easing_reached_flags_test);
+        REGISTER_UNIT_TEST(util_easing_reached_callbacks_test);
         REGISTER_UNIT_TEST(util_space_map_pairing_test);
         REGISTER_UNIT_TEST(util_space_map_levels_test);
         REGISTER_UNIT_TEST(util_space_map_move_remove_test);
