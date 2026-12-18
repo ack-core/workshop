@@ -353,4 +353,21 @@ module.exports = {
         await EXPECT_TRUE(page, () => document.getElementById('inspect_raycast_shape_pointlist').selectedOptions[0].text == '0.0000 10.1319 0.0000');
         await EXPECT_TRUE(page, () => Number(testing_value('inspect_raycast_shape_arg_x')) == 5);
     },
+    scenario_collision_shape_point_is_added: async page => {
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_31');
+        await ACTION(page, 'node_resource_list', 'collision/test_polygon_xz');
+        await EXPECT_TRUE(page, () => testing_scene_stat().lineSetsCount == 1);
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'collision_edit_0_obstacle');
+        await EXPECT_HIDDEN(page, 'collision_edit_0_actor');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_collision_shape_pointlist').options.length == 6);
+        await ACTION(page, 'button_collision_point_add');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_collision_shape_pointlist').options.length == 7);
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_collision_shape_pointlist').selectedOptions[0].text == '-13.3836 -3.6055');
+        await ACTION(page, 'inspect_collision_shape_p1', '-5');
+        await ACTION(page, 'inspect_collision_shape_p2', '-15');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_collision_shape_pointlist').selectedOptions[0].text == '-5.0000 -15.0000');
+        await EXPECT_TRUE(page, () => testing_scene_stat().lineSetsCount == 1);
+    },
 };
