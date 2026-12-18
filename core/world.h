@@ -63,6 +63,7 @@ namespace core {
             virtual void setEnabled(const char *nodeName, bool enabled) = 0;
             virtual void setResourcePath(const char *nodeName, const char *path) = 0;
             virtual void setRaycastMask(const char *nodeName, std::uint64_t mask) = 0;
+            virtual void setMeshEffect(const std::optional<std::uint8_t> &id, const math::vector3f &args = {0.0f, 0.0f, 0.0f}) = 0;
 
             virtual void setPosition(const math::vector3f &pos) = 0;
             virtual void setTransform(const math::transform3f &trfm) = 0;
