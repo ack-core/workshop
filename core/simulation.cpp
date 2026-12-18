@@ -53,8 +53,11 @@ namespace core {
             _impulse = _impulse + math::vector3f(impulse.x, 0.0f, impulse.z);
             _impulseFade = std::log(100.0f) / std::max(timeSec, std::numeric_limits<float>::epsilon());
         }
-        void update(float dtSec, const math::vector3f &gravity, float damping) {
-            const math::vector3f v = (getVelocity() + gravity * dtSec) * std::exp(damping * dtSec);
+        void setDamping(float percent) override {
+            _damping = std::log(std::max(percent, std::numeric_limits<float>::min()) / 100.0f);
+        }
+        void update(float dtSec, const math::vector3f &gravity) {
+            const math::vector3f v = (getVelocity() + gravity * dtSec) * std::exp(_damping * dtSec);
             const math::vector3f impulseOffset = _impulse * dtSec;
 
             _prevpos = transform.v3.xyz + impulseOffset;
@@ -71,6 +74,7 @@ namespace core {
 
     protected:
         float _lastDt = 1.0f;
+        float _damping = 0.0f;
 
     private:
         float _impulseFade = 0.0f;
@@ -123,9 +127,9 @@ namespace core {
             _angle = _prevAngle = std::atan2(trfm.m31, trfm.m33);
             DynamicBodyBaseXZ::setTransform(math::transform3f({0, 1, 0}, -_angle).translated(trfm.v3.xyz));
         }
-        void update(float dtSec, const math::vector3f &gravity, float damping) {
-            const float angularVelocity = (_angle - _prevAngle) / _lastDt * std::exp(damping * dtSec);
-            DynamicBodyBaseXZ::update(dtSec, gravity, damping);
+        void update(float dtSec, const math::vector3f &gravity) {
+            const float angularVelocity = (_angle - _prevAngle) / _lastDt * std::exp(_damping * dtSec);
+            DynamicBodyBaseXZ::update(dtSec, gravity);
             _prevAngle = _angle;
             _angle += angularVelocity * dtSec;
             _applyAngle();
@@ -202,8 +206,8 @@ namespace core {
             RotatingBodyBaseXZ::setTransform(trfm);
             _updatePoints();
         }
-        void update(float dtSec, const math::vector3f &gravity, float damping) {
-            RotatingBodyBaseXZ::update(dtSec, gravity, damping);
+        void update(float dtSec, const math::vector3f &gravity) {
+            RotatingBodyBaseXZ::update(dtSec, gravity);
             _updatePoints();
         }
         void push(const math::vector3f &offset, const math::vector3f &contact) override {
@@ -268,6 +272,7 @@ namespace core {
         }
         void setVelocity(const math::vector3f &v) override {}
         void addImpulse(const math::vector3f &impulse, float timeSec) override {}
+        void setDamping(float percent) override {}
 
     private:
         math::transform3f _transform = math::transform3f::identity();
@@ -601,9 +606,6 @@ namespace core {
         void setGravity(const math::vector3f &gravity) override {
             _gravity = gravity;
         }
-        void setDamping(float percent) override {
-            _damping = std::log(std::max(percent, std::numeric_limits<float>::min()) / 100.0f);
-        }
 
         void update(float dtSec) override {
             util::cleanupUnused(_circlesXZ, [this](std::shared_ptr<CircleXZImpl> &circle) {
@@ -625,12 +627,12 @@ namespace core {
 
             for (std::shared_ptr<CircleXZImpl> &obj : _circlesXZ) {
                 if (obj->enabled && obj->movable) {
-                    obj->update(dtSec, _gravity, _damping);
+                    obj->update(dtSec, _gravity);
                 }
             }
             for (std::shared_ptr<ConvexXZImpl> &obj : _convexesXZ) {
                 if (obj->enabled && obj->movable) {
-                    obj->update(dtSec, _gravity, _damping);
+                    obj->update(dtSec, _gravity);
                 }
             }
 
@@ -741,7 +743,6 @@ namespace core {
         const foundation::PlatformInterfacePtr _platform;
         const core::SceneInterfacePtr _scene;
 
-        float _damping = 0.0f;
         std::uint32_t _lastGroup = 0x1000;
         math::vector3f _gravity = {0.0f, 0.0f, 0.0f};
 

@@ -95,7 +95,9 @@ namespace game {
             return true;
         });
 
-        _api.simulation->setDamping(50);
+        for (const core::SimulationInterface::BodyPtr &body : {_player, _tied, _wasdPlayer, _sword, _pentagon, _circles[0], _circles[1]}) {
+            body->setDamping(50);
+        }
         //_api.simulation->setGravity({ 0, 0, 5 });
     }
 
