@@ -866,6 +866,80 @@ namespace test {
 }
 
 namespace test {
+    class platform_file_invalid_paths_and_path_copy_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<platform_file_invalid_paths_and_path_copy_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            const auto save = [&](const char *path, const char *data, const char *name) {
+                api.platform->saveFile(path, reinterpret_cast<const std::uint8_t *>(data), data ? std::strlen(data) : 0, [this, name](bool result) {
+                    _order += name;
+                    _saved.push_back(result);
+                });
+            };
+            const auto load = [&](const char *path, const char *name) {
+                api.platform->loadFile(path, [this, name](ByteDataPtr &&data, std::size_t size) {
+                    _order += name;
+                    _loaded.emplace_back(data ? std::string(reinterpret_cast<const char *>(data.get()), size) : "<null>", size);
+                });
+            };
+            char buffer[64] = {};
+            const auto assign = [&](const char *path) {
+                std::memcpy(buffer, path, std::strlen(path) + 1);
+            };
+
+            load("platform_tests/missing_dir/none.txt", "M");
+            save(BLOCKER_PATH, "blocker", "B");
+            save("platform_tests/file_blocker.txt/child.bin", "child", "S");
+            load("platform_tests/file_blocker.txt/child.bin", "C");
+            load(BLOCKER_PATH, "F");
+            assign(COPY_PATH);
+            save(buffer, "copied", "P");
+            assign("platform_tests/file_overwritten.txt");
+            assign(COPY_PATH);
+            load(buffer, "L");
+            assign("platform_tests/missing_dir/none.txt");
+            _saveTasksCount = api.platform->getStatistics().fileSaveTasksCount;
+            _loadTasksCount = api.platform->getStatistics().fileLoadTasksCount;
+            save(COPY_PATH, nullptr, "D");
+            save(BLOCKER_PATH, nullptr, "E");
+        }
+        bool testResult(const API &api) override {
+            EXPECT_EQ(_saveTasksCount, 3);
+            EXPECT_EQ(_loadTasksCount, 4);
+            EXPECT_EQ(api.platform->getStatistics().fileSaveTasksCount, 0);
+            EXPECT_EQ(api.platform->getStatistics().fileLoadTasksCount, 0);
+            EXPECT_EQ(_order, "MBSCFPLDE");
+            EXPECT_EQ(_loaded.size(), 4);
+            EXPECT_EQ(_loaded[0].first, "<null>");
+            EXPECT_EQ(_loaded[0].second, 0);
+            EXPECT_EQ(_loaded[1].first, "<null>");
+            EXPECT_EQ(_loaded[1].second, 0);
+            EXPECT_EQ(_loaded[2].first, "blocker");
+            EXPECT_EQ(_loaded[3].first, "copied");
+            EXPECT_EQ(_saved.size(), 5);
+            EXPECT_TRUE(_saved[0]);
+            EXPECT_FALSE(_saved[1]);
+            EXPECT_TRUE(_saved[2]);
+            EXPECT_TRUE(_saved[3]);
+            EXPECT_TRUE(_saved[4]);
+            return true;
+        }
+
+    private:
+        static constexpr const char *COPY_PATH = "platform_tests/file_path_copy.txt";
+        static constexpr const char *BLOCKER_PATH = "platform_tests/file_blocker.txt";
+        std::size_t _saveTasksCount = 0;
+        std::size_t _loadTasksCount = 0;
+        std::string _order;
+        std::vector<bool> _saved;
+        std::vector<std::pair<std::string, std::size_t>> _loaded;
+    };
+}
+
+namespace test {
     class platform_execute_async_test : public StepTestInterface {
     public:
         static auto make() -> std::unique_ptr<StepTestInterface> {
@@ -1032,6 +1106,7 @@ namespace test {
         REGISTER_STEP_TEST(platform_file_delete_and_loading_fail_test);
         REGISTER_STEP_TEST(platform_file_binary_nested_save_test);
         REGISTER_STEP_TEST(platform_file_queue_order_and_data_copy_test);
+        REGISTER_STEP_TEST(platform_file_invalid_paths_and_path_copy_test);
         REGISTER_STEP_TEST(platform_execute_async_test);
         REGISTER_STEP_TEST(platform_async_work_in_progress_test);
         REGISTER_STEP_TEST(platform_async_task_order_and_nesting_test);
