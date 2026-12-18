@@ -1588,6 +1588,53 @@ namespace test {
         return true;
     }
 
+    bool util_space_map_ray_boundary_segments_test(const API &api) {
+        using Ids = std::vector<core::SpaceMap::ObjectId>;
+        core::SpaceMap map (1.0f);
+        std::vector<math::bound3f> boxes;
+        const auto add = [&](const math::bound3f &bb) {
+            boxes.push_back(bb);
+            return map.addObject(bb);
+        };
+        const auto trace = [&](const math::vector3f &start, const math::vector3f &dir, bool stop) {
+            Ids along;
+            map.nearestObjectsAlongTheRay(start, dir, [&along, stop](core::SpaceMap::ObjectId id) { along.push_back(id); return stop; });
+            std::sort(along.begin(), along.end());
+            return along;
+        };
+        const auto matches = [&](const math::vector3f &start, const math::vector3f &dir, const Ids &expected) {
+            Ids brute;
+            for (core::SpaceMap::ObjectId i = 0; i < boxes.size(); i++) {
+                if (math::intersectSegmentBBox(start, dir, boxes[i])) {
+                    brute.push_back(i);
+                }
+            }
+            return brute == expected && trace(start, dir, false) == expected;
+        };
+
+        const auto a = add({1.6f, -0.2f, -0.2f, 2.0f, 0.2f, 0.2f});
+        const auto b = add({1.8f, -0.1f, -0.1f, 2.2f, 0.1f, 0.1f});
+        const auto far = add({3.8f, -0.2f, -0.2f, 4.2f, 0.2f, 0.2f});
+        const auto above = add({5.8f, 0.5f, -0.2f, 6.2f, 0.9f, 0.2f});
+        const auto below = add({5.8f, 0.1f, -0.2f, 6.2f, 0.5f, 0.2f});
+        add({7.8f, 0.55f, -0.2f, 8.2f, 0.9f, 0.2f});
+        add({7.8f, 0.1f, -0.2f, 8.2f, 0.45f, 0.2f});
+        const auto above1 = add({-3.0f, -1.0f, -0.5f, -1.6f, 0.4f, 0.5f});
+        const auto below1 = add({-3.0f, -2.4f, -0.5f, -1.6f, -1.0f, 0.5f});
+        add({-3.0f, -0.95f, -0.5f, -1.6f, 0.45f, 0.5f});
+
+        EXPECT_TRUE(matches({2.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, Ids({a, b})));
+        EXPECT_TRUE(matches({3.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, Ids()));
+        EXPECT_TRUE(matches({1.7f, 0.0f, 0.0f}, {3.0f, 0.0f, 0.0f}, Ids({a, b, far})));
+        EXPECT_TRUE(trace({1.7f, 0.0f, 0.0f}, {3.0f, 0.0f, 0.0f}, true) == Ids({a, b}));
+        EXPECT_TRUE(matches({0.0f, 0.0f, 0.0f}, {1.6f, 0.0f, 0.0f}, Ids({a})));
+        EXPECT_TRUE(matches({0.0f, 0.0f, 0.0f}, {1.59f, 0.0f, 0.0f}, Ids()));
+        EXPECT_TRUE(matches({5.0f, 0.5f, 0.0f}, {4.0f, 0.0f, 0.0f}, Ids({above, below})));
+        EXPECT_TRUE(matches({-4.0f, -1.0f, 0.0f}, {3.5f, 0.0f, 0.0f}, Ids({above1, below1})));
+
+        return true;
+    }
+
     bool util_space_map_ray_cell_size_test(const API &api) {
         const core::SpaceMap::ObjectId count = 40;
         core::SpaceMap maps[] = {core::SpaceMap(0.25f), core::SpaceMap(1.0f), core::SpaceMap(4.0f)};
@@ -1856,6 +1903,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_ray_test);
         REGISTER_UNIT_TEST(util_space_map_diagonal_ray_test);
         REGISTER_UNIT_TEST(util_space_map_ray_check_result_test);
+        REGISTER_UNIT_TEST(util_space_map_ray_boundary_segments_test);
         REGISTER_UNIT_TEST(util_space_map_ray_cell_size_test);
         REGISTER_UNIT_TEST(util_random_source_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
