@@ -24,10 +24,11 @@ https.createServer({
         const chunks = [];
         req.on('data', chunk => chunks.push(chunk));
         req.on('end', () => {
-            fs.mkdirSync(path.dirname(filePath), { recursive: true });
-            fs.writeFile(filePath, Buffer.concat(chunks), err => {
-                res.writeHead(err ? 500 : 200);
-                res.end();
+            fs.mkdir(path.dirname(filePath), { recursive: true }, () => {
+                fs.writeFile(filePath, Buffer.concat(chunks), err => {
+                    res.writeHead(err ? 500 : 200);
+                    res.end();
+                });
             });
         });
         return;

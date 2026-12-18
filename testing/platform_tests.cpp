@@ -886,17 +886,20 @@ namespace test {
                 });
             };
             char buffer[64] = {};
+            const auto assign = [&](const char *path) {
+                std::memcpy(buffer, path, std::strlen(path) + 1);
+            };
 
             load("platform_tests/missing_dir/none.txt", "M");
             save("platform_tests/file_5.txt/child.bin", "child", "S");
             load("platform_tests/file_5.txt/child.bin", "C");
             load("platform_tests/file_5.txt", "F");
-            std::strcpy(buffer, COPY_PATH);
+            assign(COPY_PATH);
             save(buffer, "copied", "P");
-            std::strcpy(buffer, "platform_tests/file_overwritten.txt");
-            std::strcpy(buffer, COPY_PATH);
+            assign("platform_tests/file_overwritten.txt");
+            assign(COPY_PATH);
             load(buffer, "L");
-            std::strcpy(buffer, "platform_tests/missing_dir/none.txt");
+            assign("platform_tests/missing_dir/none.txt");
             _saveTasksCount = api.platform->getStatistics().fileSaveTasksCount;
             _loadTasksCount = api.platform->getStatistics().fileLoadTasksCount;
             save(COPY_PATH, nullptr, "D");
