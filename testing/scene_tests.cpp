@@ -869,6 +869,53 @@ namespace test {
 }
 
 namespace test {
+    class scene_mesh_effect_bb_extend_test : public ScenePixelTest {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_mesh_effect_bb_extend_test>();
+        }
+        void init(const API &api) override {
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const Voxel voxel = {0, 0, 0, 40, 0x3f, 1, 1, 1, 0};
+            const char *redFill = R"(
+                fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
+                    return float4(1.0, 0.0, 0.0, 1.0);
+                }
+            )";
+            util::Description desc;
+            desc.setVector3f("bbmin", {-0.5f, -0.5f, -0.5f});
+            desc.setVector3f("bbmax", {0.5f, 0.5f, 0.5f});
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _plainEffect = api.scene->addMeshEffect(1, redFill);
+            _extendedEffect = api.scene->addMeshEffect(2, redFill, {1.0f, 1.0f, 1.0f});
+            _plain = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, desc);
+            _plain->setPosition({-2.0f, 0.0f, 0.0f});
+            _plain->setEffect(1);
+            _extended = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, desc);
+            _extended->setPosition({2.0f, 0.0f, 0.0f});
+            _extended->setEffect(2);
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.0f, 0.0f, 0.5f}), 255, 0, 0));        // plain effect over mesh
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {-2.0f, 1.0f, 0.0f}), 255, 0, 0));       // plain effect: nothing outside mesh bbox
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, 0.0f, 0.5f}), 255, 0, 0));         // extended effect over mesh
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, 1.0f, 0.0f}), 255, 0, 0));         // extended effect outside mesh bbox
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {2.0f, 2.5f, 0.0f}), 255, 0, 0));        // extended effect: nothing outside extended bbox
+            return true;
+        }
+
+    private:
+        core::SceneInterface::MeshEffectPtr _plainEffect;
+        core::SceneInterface::MeshEffectPtr _extendedEffect;
+        core::SceneInterface::VoxelMeshPtr _plain;
+        core::SceneInterface::VoxelMeshPtr _extended;
+    };
+}
+
+namespace test {
     void registerSceneTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(scene_statistics_test);
         REGISTER_UNIT_TEST(scene_render_objects_statistics_test);
@@ -883,6 +930,7 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_gbuffer_depth_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_screen_mesh_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_debug_objects_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_bb_extend_test);
 #ifndef PLATFORM_WASM
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_object_types_test);
 #endif
