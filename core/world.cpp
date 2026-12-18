@@ -63,6 +63,7 @@ namespace core {
         virtual void unloadResources() = 0;
         virtual void setEnabled(bool enabled) = 0;
         virtual void setRaycastMask(std::uint64_t mask) {}
+        virtual void setMeshEffect(const std::optional<std::uint8_t> &id, const math::vector3f &args) {}
         virtual void play(const char *animName, bool looped, ObjectImpl &obj, util::callback<void(WorldInterface::Object &)> &&completion);
         virtual void update(ObjectImpl &obj, float dtSec) = 0;
 
@@ -126,6 +127,7 @@ namespace core {
         void setEnabled(const char *nodeName, bool enabled) override;
         void setResourcePath(const char *nodeName, const char *path) override;
         void setRaycastMask(const char *nodeName, std::uint64_t mask) override;
+        void setMeshEffect(const std::optional<std::uint8_t> &id, const math::vector3f &args) override;
         void setPosition(const math::vector3f &pos) override;
         void setTransform(const math::transform3f &trfm) override;
         void setLocalTransform(const char *nodeName, const math::transform3f &trfm) override;
@@ -234,6 +236,7 @@ namespace core {
                         _objweak = objweak;
                         _mesh = world->getScene().addVoxelMesh(data, frameOffsets, desc);
                         _mesh->setTransform(worldTransform);
+                        _mesh->setEffect(_effectId, _effectArgs);
                         _animations.clear();
                         _currentAnimation = nullptr;
                         _animComplete = {};
@@ -260,6 +263,13 @@ namespace core {
             _enabled = enabled;
             if (_mesh) {
                 _mesh->setEnabled(enabled);
+            }
+        }
+        void setMeshEffect(const std::optional<std::uint8_t> &id, const math::vector3f &args) override {
+            _effectId = id;
+            _effectArgs = args;
+            if (_mesh) {
+                _mesh->setEffect(id, args);
             }
         }
         void play(const char *animName, bool looped, ObjectImpl &obj, util::callback<void(WorldInterface::Object &)> &&completion) override {
@@ -305,6 +315,8 @@ namespace core {
         std::weak_ptr<ObjectImpl> _objweak;
         std::unordered_map<std::string, Animation> _animations;
         core::SceneInterface::VoxelMeshPtr _mesh;
+        std::optional<std::uint8_t> _effectId;
+        math::vector3f _effectArgs = {0.0f, 0.0f, 0.0f};
         const Animation *_currentAnimation = nullptr;
         float _animTimeSec = 0.0f;
         util::callback<void(WorldInterface::Object &)> _animComplete;
@@ -504,6 +516,11 @@ namespace core {
         const auto index = _nameToNodeIndex.find(nodeName);
         if (index != _nameToNodeIndex.end()) {
             _nodes[index->second]->setRaycastMask(mask);
+        }
+    }
+    void ObjectImpl::setMeshEffect(const std::optional<std::uint8_t> &id, const math::vector3f &args) {
+        for (std::unique_ptr<ObjectNode> &node : _nodes) {
+            node->setMeshEffect(id, args);
         }
     }
     void ObjectImpl::setPosition(const math::vector3f &pos) {
