@@ -101,10 +101,10 @@ namespace test {
         }
         void updateAndDraw(const API &api) override {}
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.0f, 3.0f, 0.0f}), 255, 0, 255));
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, {12.0f, 3.0f, 0.0f}), 255, 0, 255));
-            EXPECT_FALSE(pixelIs(framePixel(api, frame, {-12.0f, 3.0f, 0.0f}), 255, 0, 255));
-            EXPECT_FALSE(pixelIs(framePixel(api, frame, {-6.0f, 3.0f, 0.0f}), 255, 0, 255));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.0f, 3.0f, 0.0f}), 255, 0, 255));       // effected object root node
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {12.0f, 3.0f, 0.0f}), 255, 0, 255));      // effected object child node
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {-12.0f, 3.0f, 0.0f}), 255, 0, 255));    // plain object untouched
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {-6.0f, 3.0f, 0.0f}), 255, 0, 255));     // background between objects
             return true;
         }
 
