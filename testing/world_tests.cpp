@@ -63,7 +63,74 @@ namespace test {
 }
 
 namespace test {
+    class world_object_mesh_effect_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<world_object_mesh_effect_test>();
+        }
+        ~world_object_mesh_effect_test() override {
+            _plain = nullptr;
+            _effected = nullptr;
+            _world->update(0.0f);
+        }
+        void init(const API &api) override {
+            const std::string node = "type : integer = 10 resourcePath : string = \"scene_objects_tests/scene_mesh_effect_flame_test_knight\"";
+            std::vector<std::uint8_t> data = {'P', 'R', 'E', 'F', 'A', 'B', 'S', '!', 1, 0, 0, 0};
+            for (const std::string str : {std::string(PREFAB), "a {" + node + "} b {" + node + " parentIndex : integer = 0 }"}) {
+                const std::uint32_t size = std::uint32_t(str.length() + 5);
+                data.insert(data.end(), reinterpret_cast<const std::uint8_t *>(&size), reinterpret_cast<const std::uint8_t *>(&size) + 4);
+                data.insert(data.end(), str.begin(), str.end());
+                data.push_back(0);
+            }
+            api.resourceProvider->setPrefabsData(data.data(), data.size());
+            api.scene->setCameraLookAt({0.0f, 20.0f, 40.0f}, {0.0f, 3.0f, 0.0f});
+            _effect = api.scene->addMeshEffect(1, R"(
+                fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
+                    return _lerp(color, float4(args.xyz, 1.0), cover(uv));
+                }
+            )");
+            _world = core::WorldInterface::instance(api.platform, api.resourceProvider, api.scene, api.raycast, api.simulation);
+            _plain = _world->createObject(PREFAB);
+            _plain->setPosition({-12.0f, 0.0f, 0.0f});
+            _effected = _world->createObject(PREFAB);
+            _effected->setLocalTransform("b", math::transform3f::identity().translated({12.0f, 0.0f, 0.0f}));
+            _effected->setMeshEffect(1, {1.0f, 0.0f, 1.0f});
+            _world->update(0.0f);
+            _plain->loadResources([](core::WorldInterface::Object &) {});
+            _effected->loadResources([](core::WorldInterface::Object &) {});
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.0f, 3.0f, 0.0f}), 255, 0, 255));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {12.0f, 3.0f, 0.0f}), 255, 0, 255));
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {-12.0f, 3.0f, 0.0f}), 255, 0, 255));
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {-6.0f, 3.0f, 0.0f}), 255, 0, 255));
+            return true;
+        }
+
+    private:
+        static constexpr const char *PREFAB = "prefabs/knights";
+
+        static auto framePixel(const API &api, const std::uint8_t *frame, const math::vector3f &position) -> const std::uint8_t * {
+            const math::vector2f p = api.scene->getScreenCoordinates(position);
+            const std::size_t x = std::size_t(p.x * float(foundation::TESTING_RENDER_WIDTH) / api.platform->getScreenWidth());
+            const std::size_t y = std::size_t(p.y * float(foundation::TESTING_RENDER_HEIGHT) / api.platform->getScreenHeight());
+            return frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+        }
+        static bool pixelIs(const std::uint8_t *p, int r, int g, int b) {
+            return std::abs(p[0] - r) <= 8 && std::abs(p[1] - g) <= 8 && std::abs(p[2] - b) <= 8;
+        }
+
+        core::SceneInterface::MeshEffectPtr _effect;
+        core::WorldInterfacePtr _world;
+        core::WorldInterface::ObjectPtr _plain;
+        core::WorldInterface::ObjectPtr _effected;
+    };
+}
+
+namespace test {
     void registerWorldTests(TestRunner &runner) {
         REGISTER_STEP_TEST(world_statistics_test);
+        REGISTER_PIXEL_TEST("world_tests", world_object_mesh_effect_test);
     }
 }
