@@ -304,12 +304,12 @@ namespace {
         shaderUtils::replace(result, "input_", "input.", SEPARATORS);
         return result;
     }
-    std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, bool isArraysAndMatricesAllowed) {
+    std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, bool arrayAndMatricesAllowed) {
         std::string varname, arg;
         std::uint32_t totalLength = 0;
 
         while (stream >> varname && varname[0] != '}') {
-            if ((stream >> util::sequence(":") >> arg) && (isArraysAndMatricesAllowed || !shaderUtils::isArrayOrMatrix(varname, arg))) {
+            if ((stream >> util::sequence(":") >> arg) && (arrayAndMatricesAllowed || !shaderUtils::isArrayOrMatrix(varname, arg))) {
                 std::size_t elementSize = 0, elementCount = shaderUtils::getArrayMultiply(varname);
                 std::string nativeTypeName;
                 
@@ -620,12 +620,12 @@ std::string transformCode(const std::string &src) {
     shaderUtils::replace(result, "frame_", "framedata.", SEPARATORS);
     return result;
 }
-std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, bool isArraysAndMatricesAllowed, std::string *varyingsFS = nullptr) {
+std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, bool arrayAndMatricesAllowed, std::string *varyingsFS = nullptr) {
     std::string varname, arg;
     std::uint32_t totalLength = 0;
 
     while (stream >> varname && varname[0] != '}') {
-        if ((stream >> util::sequence(":") >> arg) && (isArraysAndMatricesAllowed || !shaderUtils::isArrayOrMatrix(varname, arg))) {
+        if ((stream >> util::sequence(":") >> arg) && (arrayAndMatricesAllowed || !shaderUtils::isArrayOrMatrix(varname, arg))) {
             std::size_t elementSize = 0, elementCount = shaderUtils::getArrayMultiply(varname);
             std::string nativeTypeName;
 
@@ -850,13 +850,13 @@ std::string formTextureSlots(const bool *textureCube) {
     return result + "\n";
 }
 // withSemantics == true: 'inout' struct members with interpolation semantics
-std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, bool isArraysAndMatricesAllowed, const std::string &prefix, bool withSemantics) {
+std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, bool arrayAndMatricesAllowed, const std::string &prefix, bool withSemantics) {
     std::string varname, arg;
     std::uint32_t totalLength = 0;
     std::uint32_t semanticIndex = 0;
 
     while (stream >> varname && varname[0] != '}') {
-        if ((stream >> util::sequence(":") >> arg) && (isArraysAndMatricesAllowed || !shaderUtils::isArrayOrMatrix(varname, arg))) {
+        if ((stream >> util::sequence(":") >> arg) && (arrayAndMatricesAllowed || !shaderUtils::isArrayOrMatrix(varname, arg))) {
             std::size_t elementSize = 0, elementCount = shaderUtils::getArrayMultiply(varname);
             std::string nativeTypeName;
 
