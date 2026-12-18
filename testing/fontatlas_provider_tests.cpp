@@ -1016,15 +1016,18 @@ namespace test {
         }
         void init(const API &api) override {
             api.platform->setSuppressOutput(true, false);
-            api.fontAtlasProvider->prepareFontAtlas(TEXT, FONT_SIZE, BLUR, [this, fonts = api.fontAtlasProvider]() {
+            _platform = api.platform;
+            _fonts = resource::FontAtlasProvider::instance(api.platform, api.rendering);
+            _fonts->prepareFontAtlas(TEXT, FONT_SIZE, BLUR, [this]() {
                 _completions++;
-                _blurredTexture = fonts->getTextFontAtlas(TEXT, FONT_SIZE, BLUR, _blurred);
-                _texture = fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _chars);
-                fonts->prepareFontAtlas("0123", FONT_SIZE, 0, [this]() {
+                _blurredTexture = _fonts->getTextFontAtlas(TEXT, FONT_SIZE, BLUR, _blurred);
+                _texture = _fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _chars);
+                _fonts->prepareFontAtlas("0123", FONT_SIZE, 0, [this]() {
                     _syncCompleted = true;
                 });
-                _digitsTexture = fonts->getTextFontAtlas("0123", FONT_SIZE, 0, _digits);
+                _digitsTexture = _fonts->getTextFontAtlas("0123", FONT_SIZE, 0, _digits);
             });
+            _pump();
         }
         bool testResult(const API &api) override {
             const auto overlaps = [](const resource::FontCharInfo &a, const resource::FontCharInfo &b) {
@@ -1075,7 +1078,19 @@ namespace test {
         static constexpr const char *TEXT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
         static constexpr std::uint8_t FONT_SIZE = 32;
         static constexpr std::uint8_t BLUR = 12;
+        struct Empty {};
 
+        void _pump() {
+            _fonts->update(0.0f);
+            if (_completions == 0) {
+                _platform->executeAsync(std::make_unique<foundation::CommonAsyncTask<Empty>>([](Empty &) {}, [this](Empty &) {
+                    _pump();
+                }));
+            }
+        }
+
+        foundation::PlatformInterfacePtr _platform;
+        resource::FontAtlasProviderPtr _fonts;
         int _completions = 0;
         bool _syncCompleted = false;
         foundation::RenderTexturePtr _texture, _blurredTexture, _digitsTexture;
