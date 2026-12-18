@@ -206,8 +206,9 @@ namespace core {
         //                    cover(float2 uv) -> float1 : 1 when pixel at uv belongs to mesh, 0 otherwise
         //                    wpos(float2 uv) -> float3  : world position at uv
         //                    normal(float2 uv) -> float3 : world normal at uv
+        // @bbExtend    - mesh bounding box extension on each side, allows effect to draw outside mesh silhouette
         //
-        virtual auto addMeshEffect(std::uint8_t effectId, const char *shaderFunc) -> MeshEffectPtr = 0;
+        virtual auto addMeshEffect(std::uint8_t effectId, const char *shaderFunc, const math::vector3f &bbExtend = {}) -> MeshEffectPtr = 0;
 
         // Camera properties in world space
         //
