@@ -26,17 +26,40 @@ namespace core {
 
         void goTo_0();
         void goTo_1();
-        bool update(float dtSec);
-        bool hasReached_0();
-        bool hasReached_1();
         bool inProgress() const;
+
+        // Calls reached_0() or reached_1() once on the step where the end point is reached
+        //
+        template <typename A, typename B, void(A::*)() const = &A::operator(), void(B::*)() const = &B::operator()>
+        bool update(float dtSec, A &&reached_0, B &&reached_1) {
+            if (_direction) {
+                if (_koeff < 1.0f) {
+                    _koeff += dtSec / _length;
+                    if (_koeff >= 1.0f) {
+                        _koeff = 1.0f;
+                        reached_1();
+                    }
+                    return true;
+                }
+            }
+            else {
+                if (_koeff > 0.0f) {
+                    _koeff -= dtSec / _length;
+                    if (_koeff <= 0.0f) {
+                        _koeff = 0.0f;
+                        reached_0();
+                    }
+                    return true;
+                }
+            }
+            return false;
+        }
 
     private:
         float (*_func)(float) = [](float x) { return x; };
         float _length = 0.0f;
         float _koeff = 0.0f;
         bool  _direction = false;
-        bool  _reached = false;
     };
 }
 
