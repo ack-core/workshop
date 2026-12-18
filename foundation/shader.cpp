@@ -197,6 +197,9 @@ namespace shaderUtils {
         
         return false;
     };
+    bool isInoutAllowed(const std::string &varname, const std::string &typeName) {
+        return varname.find('[') == std::string::npos && typeName.find("matrix") == std::string::npos;
+    }
     void replace(std::string &target, const std::string &bit, const std::string &replacement, const std::string &prevAllowed, const std::initializer_list<std::string> &exceptions = {}) {
         std::size_t start_pos = 0;
         while ((start_pos = target.find(bit, start_pos)) != std::string::npos) {
@@ -301,12 +304,12 @@ namespace {
         shaderUtils::replace(result, "input_", "input.", SEPARATORS);
         return result;
     }
-    std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount) {
+    std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, bool inout = false) {
         std::string varname, arg;
         std::uint32_t totalLength = 0;
-        
+
         while (stream >> varname && varname[0] != '}') {
-            if (stream >> util::sequence(":") >> arg) {
+            if ((stream >> util::sequence(":") >> arg) && (!inout || shaderUtils::isInoutAllowed(varname, arg))) {
                 std::size_t elementSize = 0, elementCount = shaderUtils::getArrayMultiply(varname);
                 std::string nativeTypeName;
                 
@@ -328,18 +331,9 @@ namespace {
     void formEmptyConstBlock(std::string &output) {
         output = "struct _Constants {\n};\n\n";
     }
-    // Metal stage structs can't hold matrices and arrays, so '_InOut' members are flattened into '_InOutStage'
-    void formInoutStructs(const std::string &members, const std::string &fields, const std::string &toStage, const std::string &fromStage, std::string &outputVS, std::string &outputFS) {
-        outputVS = "struct _InOut {\n    float4 position;\n    float pointSize;\n" + members + "};\n\n";
-        outputVS += "struct _InOutStage {\n    float4 position [[position]];\n    float pointSize [[point_size]];\n" + fields + "};\n\n";
-        outputVS += "_InOutStage _toStage(thread const _InOut &v) {\n    _InOutStage s;\n    s.position = v.position;\n    s.pointSize = v.pointSize;\n";
-        outputVS += toStage + "    return s;\n}\n\n";
-        outputVS += "_InOut _fromStage(thread const _InOutStage &s) {\n    _InOut v;\n    v.position = s.position;\n    v.pointSize = s.pointSize;\n";
-        outputVS += fromStage + "    return v;\n}\n\n";
-        outputFS.clear();
-    }
     void formEmptyInoutBlock(std::string &outputVS, std::string &outputFS) {
-        formInoutStructs({}, {}, {}, {}, outputVS, outputFS);
+        outputVS = "struct _InOut {\n    float4 position [[position]];\n    float pointSize [[point_size]];\n};\n\n";
+        outputFS.clear();
     }
     bool formFixedBlock(util::strstream &stream, std::string &output) {
         std::string varname, arg;
@@ -392,38 +386,14 @@ namespace {
         return constBlockLength;
     }
     bool formInoutBlock(util::strstream &stream, std::string &outputVS, std::string &outputFS) {
-        std::string varname, arg, members, fields, toStage, fromStage;
-        std::size_t fieldIndex = 0;
-
-        while (stream >> varname && varname[0] != '}') {
-            std::size_t elementSize = 0, elementCount = shaderUtils::getArrayMultiply(varname);
-            std::string nativeTypeName;
-
-            if ((stream >> util::sequence(":") >> arg) && shaderUtils::shaderGetTypeSize(arg, TYPE_SIZE_TABLE, TYPES_COUNT, nativeTypeName, elementSize)) {
-                const bool isArray = varname.find('[') != std::string::npos;
-                const bool isMatrix = nativeTypeName.find('x') != std::string::npos;
-                const std::size_t columns = isMatrix ? std::size_t(nativeTypeName.back() - '0') : 1;
-                const std::string fieldType = isMatrix ? nativeTypeName.substr(0, 6) : nativeTypeName;
-                const std::string qualifier = nativeTypeName[0] == 'i' || nativeTypeName[0] == 'u' ? " [[flat]]" : "";
-                members += indent + nativeTypeName + " " + varname + ";\n";
-
-                for (std::size_t i = 0; i < elementCount; i++) {
-                    for (std::size_t c = 0; c < columns; c++) {
-                        const std::string access = varname.substr(0, varname.find('[')) + (isArray ? "[" + std::to_string(i) + "]" : "") + (isMatrix ? "[" + std::to_string(c) + "]" : "");
-                        const std::string field = "_f" + std::to_string(fieldIndex++);
-                        fields += indent + fieldType + " " + field + qualifier + ";\n";
-                        toStage += indent + "s." + field + " = v." + access + ";\n";
-                        fromStage += indent + "v." + access + " = s." + field + ";\n";
-                    }
-                }
-                continue;
-            }
-
+        outputVS += "struct _InOut {\n    float4 position [[position]];\n    float pointSize [[point_size]];\n";
+        
+        if (formVarsBlock(stream, outputVS, TYPES_COUNT, true) == 0) {
             return false;
         }
-
-        formInoutStructs(members, fields, toStage, fromStage, outputVS, outputFS);
-        return fieldIndex > 0;
+        outputVS += "};\n\n";
+        outputFS.clear();
+        return true;
     }
     void addFNDefBlock(const std::string &r, const std::string &name, const std::string &sgn, const std::string &cb, std::string &functions, std::string &funcdefs) {
         functions += "    " + r + " " + name + "(" + sgn + ") {\n";
@@ -526,7 +496,7 @@ namespace {
         
         vsout += "\nstruct _VSVertexIn {\n";
         std::string variables = formInput(layout.attributes, "vertex_", "vertices[vertex_ID].", vsout);
-        vsout += "};\n\nvertex _InOutStage main_vertex(\n";
+        vsout += "};\n\nvertex _InOut main_vertex(\n";
         
         if (layout.repeat > 1) {
             vsout += "    unsigned int _r_ID [[vertex_id]],\n    unsigned int _i_ID [[instance_id]],\n";
@@ -565,7 +535,7 @@ namespace {
         vsout += "    _InOut output;\n    output.pointSize = 1.0;\n\n";
         vsout += transformCode(cb);
         vsout += "\n    (void)repeat_ID; (void)vertex_ID; (void)instance_ID;(void)_fn;\n";
-        vsout += "    return _toStage(output);\n}\n\n";
+        vsout += "    return output;\n}\n\n";
     }
     void formFSBlock(const std::string &fixed, const std::string &consts, const std::string &inoutFS, const std::string &funcs, const std::string &cb, const std::string &fdefs, const bool *textureCube, std::string &fsout) {
         std::string textureArgs, textureFn;
@@ -579,12 +549,11 @@ namespace {
             "    float4 c3[[color(3)]];\n"
             "};\n\n"
             "fragment _Output main_fragment(\n"
-            "    _InOutStage _stage [[stage_in]],\n";
+            "    _InOut input [[stage_in]],\n";
 
         fsout += textureArgs;
         fsout += "    constant _FrameData &framedata [[buffer(0)]],\n";
         fsout += "    constant _Constants &constants [[buffer(1)]])\n{\n";
-        fsout += "    const _InOut input = _fromStage(_stage);\n";
         fsout += "    const float4 _fc = float4(input.position.xy / framedata.rtBounds.xy, input.position.zw);\n";
         fsout += "    float4 output_color[4] = {};\n" + textureFn + "\n";
         
@@ -656,7 +625,7 @@ std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::s
     std::uint32_t totalLength = 0;
 
     while (stream >> varname && varname[0] != '}') {
-        if (stream >> util::sequence(":") >> arg) {
+        if ((stream >> util::sequence(":") >> arg) && (!varyingsFS || shaderUtils::isInoutAllowed(varname, arg))) {
             std::size_t elementSize = 0, elementCount = shaderUtils::getArrayMultiply(varname);
             std::string nativeTypeName;
 
@@ -887,7 +856,7 @@ std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::s
     std::uint32_t semanticIndex = 0;
 
     while (stream >> varname && varname[0] != '}') {
-        if (stream >> util::sequence(":") >> arg) {
+        if ((stream >> util::sequence(":") >> arg) && (!withSemantics || shaderUtils::isInoutAllowed(varname, arg))) {
             std::size_t elementSize = 0, elementCount = shaderUtils::getArrayMultiply(varname);
             std::string nativeTypeName;
 
@@ -895,8 +864,7 @@ std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::s
                 if (withSemantics) {
                     // integer values can't be interpolated
                     const std::string qualifier = nativeTypeName[0] == 'i' || nativeTypeName[0] == 'u' ? "nointerpolation " : "";
-                    output += indent + qualifier + nativeTypeName + " " + prefix + varname + " : TEXCOORD" + std::to_string(semanticIndex) + ";\n";
-                    semanticIndex += std::uint32_t((elementSize + 15) / 16 * elementCount);
+                    output += indent + qualifier + nativeTypeName + " " + prefix + varname + " : TEXCOORD" + std::to_string(semanticIndex++) + ";\n";
                 }
                 else {
                     output += indent + nativeTypeName + " " + prefix + varname + ";\n";
