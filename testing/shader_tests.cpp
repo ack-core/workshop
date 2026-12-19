@@ -395,6 +395,71 @@ namespace test {
         return true;
     }
 
+    bool shader_inout_block_remaining_types_test(const API& api) {
+        // 'inout' block passes int2-4 and uint1-3 members from vertex to fragment shader
+        //
+        const char* shaderSrc = R"(
+            inout {
+                i2 : int2
+                i3 : int3
+                i4 : int4
+                u1 : uint1
+                u2 : uint2
+                u3 : uint3
+            }
+            vssrc {
+                output_position = float4(repeat_ID & 0x1, repeat_ID >> 0x1, 0.1, 1.0);
+                output_i2 = int2(1, 2);
+                output_i3 = int3(1, 2, 3);
+                output_i4 = int4(1, 2, 3, 4);
+                output_u1 = uint1(1);
+                output_u2 = uint2(1, 2);
+                output_u3 = uint3(1, 2, 3);
+            }
+            fssrc {
+                float3 rgb = float3(float1(input_i2.x), float1(input_i3.y), float1(input_i4.w));
+                rgb += float3(float1(input_u1), float1(input_u2.y), float1(input_u3.z));
+                output_color[0] = float4(rgb, 1.0);
+            }
+        )";
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 4
+        };
+        foundation::RenderShaderPtr shader = api.rendering->createShader(shaderSrc, layout);
+        EXPECT_NOT_EQ(shader, nullptr);
+        std::string error = "dirty";
+        const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(shaderSrc, layout, error);
+        EXPECT_EQ(vs.empty(), false);
+        EXPECT_EQ(fs.empty(), false);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_EQ(constLength, 0);
+        return true;
+    }
+
+    bool shader_inout_block_prohibited_types_test(const API& api) {
+        // 'inout' block rejects matrices and arrays
+        //
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 1
+        };
+        const char *vssrc = " vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); }";
+        const char *fssrc = " fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
+        const std::string sources[] = {
+            std::string("inout { m : matrix3 }") + vssrc + fssrc,
+            std::string("inout { m : matrix4 }") + vssrc + fssrc,
+            std::string("inout { w[2] : float1 }") + vssrc + fssrc,
+            std::string("inout { uv : float2 c[2] : float4 }") + vssrc + fssrc,
+        };
+        for (const std::string &src : sources) {
+            std::string error;
+            const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(src.data(), layout, error);
+            EXPECT_EQ(vs.empty(), true);
+            EXPECT_EQ(fs.empty(), true);
+            EXPECT_EQ(error, "shader has ill-formed 'inout' block");
+        }
+        return true;
+    }
+
     bool shader_fndef_block_test(const API& api) {
         // 'fndef' functions are callable from vertex, fragment and other 'fndef' code, '_fragcoord()' is callable in functions called from fragment code
         //
@@ -895,6 +960,8 @@ namespace test {
         REGISTER_UNIT_TEST(shader_const_block_length_test);
         REGISTER_UNIT_TEST(shader_ill_formed_source_result_test);
         REGISTER_UNIT_TEST(shader_inout_block_test);
+        REGISTER_UNIT_TEST(shader_inout_block_remaining_types_test);
+        REGISTER_UNIT_TEST(shader_inout_block_prohibited_types_test);
         REGISTER_UNIT_TEST(shader_fndef_block_test);
         REGISTER_UNIT_TEST(shader_builtin_functions_test);
         REGISTER_UNIT_TEST(shader_texture_types_test);

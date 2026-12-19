@@ -197,6 +197,9 @@ namespace shaderUtils {
         
         return false;
     };
+    bool isArrayOrMatrix(const std::string &varname, const std::string &typeName) {
+        return varname.find('[') != std::string::npos || typeName.find("matrix") != std::string::npos;
+    }
     void replace(std::string &target, const std::string &bit, const std::string &replacement, const std::string &prevAllowed, const std::initializer_list<std::string> &exceptions = {}) {
         std::size_t start_pos = 0;
         while ((start_pos = target.find(bit, start_pos)) != std::string::npos) {
@@ -301,12 +304,12 @@ namespace {
         shaderUtils::replace(result, "input_", "input.", SEPARATORS);
         return result;
     }
-    std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount) {
+    std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, bool arrayAndMatricesAllowed) {
         std::string varname, arg;
         std::uint32_t totalLength = 0;
-        
+
         while (stream >> varname && varname[0] != '}') {
-            if (stream >> util::sequence(":") >> arg) {
+            if ((stream >> util::sequence(":") >> arg) && (arrayAndMatricesAllowed || !shaderUtils::isArrayOrMatrix(varname, arg))) {
                 std::size_t elementSize = 0, elementCount = shaderUtils::getArrayMultiply(varname);
                 std::string nativeTypeName;
                 
@@ -375,7 +378,7 @@ namespace {
         std::uint32_t constBlockLength = 0;
         output = "struct _Constants {\n";
         
-        if ((constBlockLength = formVarsBlock(stream, output, TYPES_PASS_COUNT)) == 0) {
+        if ((constBlockLength = formVarsBlock(stream, output, TYPES_PASS_COUNT, true)) == 0) {
             return 0;
         }
         
@@ -385,7 +388,7 @@ namespace {
     bool formInoutBlock(util::strstream &stream, std::string &outputVS, std::string &outputFS) {
         outputVS += "struct _InOut {\n    float4 position [[position]];\n    float pointSize [[point_size]];\n";
         
-        if (formVarsBlock(stream, outputVS, TYPES_COUNT) == 0) {
+        if (formVarsBlock(stream, outputVS, TYPES_COUNT, false) == 0) {
             return false;
         }
         outputVS += "};\n\n";
@@ -617,12 +620,12 @@ std::string transformCode(const std::string &src) {
     shaderUtils::replace(result, "frame_", "framedata.", SEPARATORS);
     return result;
 }
-std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, std::string *varyingsFS = nullptr) {
+std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, bool arrayAndMatricesAllowed, std::string *varyingsFS = nullptr) {
     std::string varname, arg;
     std::uint32_t totalLength = 0;
 
     while (stream >> varname && varname[0] != '}') {
-        if (stream >> util::sequence(":") >> arg) {
+        if ((stream >> util::sequence(":") >> arg) && (arrayAndMatricesAllowed || !shaderUtils::isArrayOrMatrix(varname, arg))) {
             std::size_t elementSize = 0, elementCount = shaderUtils::getArrayMultiply(varname);
             std::string nativeTypeName;
 
@@ -700,7 +703,7 @@ std::uint32_t formConstBlock(util::strstream &stream, std::string &output) {
     std::uint32_t constBlockLength = 0;
     output = "layout(std140) uniform _Constants {\n";
     
-    if ((constBlockLength = formVarsBlock(stream, output, TYPES_PASS_COUNT)) == 0) {
+    if ((constBlockLength = formVarsBlock(stream, output, TYPES_PASS_COUNT, true)) == 0) {
         return 0;
     }
     
@@ -711,7 +714,7 @@ bool formInoutBlock(util::strstream &stream, std::string &outputVS, std::string 
     outputVS.clear();
     outputFS.clear();
 
-    if (formVarsBlock(stream, outputVS, TYPES_COUNT, &outputFS) == 0) {
+    if (formVarsBlock(stream, outputVS, TYPES_COUNT, false, &outputFS) == 0) {
         return false;
     }
 
@@ -847,13 +850,13 @@ std::string formTextureSlots(const bool *textureCube) {
     return result + "\n";
 }
 // withSemantics == true: 'inout' struct members with interpolation semantics
-std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, const std::string &prefix, bool withSemantics) {
+std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::size_t allowedTypeCount, bool arrayAndMatricesAllowed, const std::string &prefix, bool withSemantics) {
     std::string varname, arg;
     std::uint32_t totalLength = 0;
     std::uint32_t semanticIndex = 0;
 
     while (stream >> varname && varname[0] != '}') {
-        if (stream >> util::sequence(":") >> arg) {
+        if ((stream >> util::sequence(":") >> arg) && (arrayAndMatricesAllowed || !shaderUtils::isArrayOrMatrix(varname, arg))) {
             std::size_t elementSize = 0, elementCount = shaderUtils::getArrayMultiply(varname);
             std::string nativeTypeName;
 
@@ -861,8 +864,7 @@ std::uint32_t formVarsBlock(util::strstream &stream, std::string &output, std::s
                 if (withSemantics) {
                     // integer values can't be interpolated
                     const std::string qualifier = nativeTypeName[0] == 'i' || nativeTypeName[0] == 'u' ? "nointerpolation " : "";
-                    output += indent + qualifier + nativeTypeName + " " + prefix + varname + " : TEXCOORD" + std::to_string(semanticIndex) + ";\n";
-                    semanticIndex += std::uint32_t((elementSize + 15) / 16 * elementCount);
+                    output += indent + qualifier + nativeTypeName + " " + prefix + varname + " : TEXCOORD" + std::to_string(semanticIndex++) + ";\n";
                 }
                 else {
                     output += indent + nativeTypeName + " " + prefix + varname + ";\n";
@@ -930,7 +932,7 @@ std::uint32_t formConstBlock(util::strstream &stream, std::string &output) {
     std::uint32_t constBlockLength = 0;
     output = "cbuffer _Constants : register(b1) {\n";
 
-    if ((constBlockLength = formVarsBlock(stream, output, TYPES_PASS_COUNT, "const_", false)) == 0) {
+    if ((constBlockLength = formVarsBlock(stream, output, TYPES_PASS_COUNT, true, "const_", false)) == 0) {
         return 0;
     }
 
@@ -940,7 +942,7 @@ std::uint32_t formConstBlock(util::strstream &stream, std::string &output) {
 bool formInoutBlock(util::strstream &stream, std::string &outputVS, std::string &outputFS) {
     outputVS = "struct _InOut {\n    float4 position : SV_Position;\n";
 
-    if (formVarsBlock(stream, outputVS, TYPES_COUNT, "", true) == 0) {
+    if (formVarsBlock(stream, outputVS, TYPES_COUNT, false, "", true) == 0) {
         return false;
     }
 
