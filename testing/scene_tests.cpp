@@ -880,30 +880,35 @@ namespace test {
                 std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
             };
             const Voxel voxel = {0, 0, 0, 40, 0x3f, 1, 1, 1, 0};
-            const char *redFill = R"(
+            const char *areaFill = R"(
                 fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
-                    return float4(1.0, 0.0, 0.0, 1.0);
+                    float2 offset = _abs(uv - uvCenter) * frame_rtBounds.xy / (args.w * 10.0);
+                    float4 result = _lerp(float4(0.0, 0.0, 1.0, 1.0), float4(0.0, 1.0, 0.0, 1.0), _step(_max(offset.x, offset.y), args.x));
+                    return _lerp(result, float4(1.0, 0.0, 0.0, 1.0), cover(uv));
                 }
             )";
             util::Description desc;
-            desc.setVector3f("bbmin", {-0.5f, -0.5f, -0.5f});
-            desc.setVector3f("bbmax", {0.5f, 0.5f, 0.5f});
+            desc.setVector3f("bbmin", {-1.0f, -1.0f, 0.0f});
+            desc.setVector3f("bbmax", {1.0f, 1.0f, 0.0f});
             api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
-            _plainEffect = api.scene->addMeshEffect(1, redFill);
-            _extendedEffect = api.scene->addMeshEffect(2, redFill, {1.0f, 1.0f, 1.0f});
+            _plainEffect = api.scene->addMeshEffect(1, areaFill);
+            _extendedEffect = api.scene->addMeshEffect(2, areaFill, {1.0f, 1.0f, 0.0f});
             _plain = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, desc);
             _plain->setPosition({-2.0f, 0.0f, 0.0f});
-            _plain->setEffect(1);
+            _plain->setEffect(1, {1.0f, 0.0f, 0.0f});
             _extended = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, desc);
             _extended->setPosition({2.0f, 0.0f, 0.0f});
-            _extended->setEffect(2);
+            _extended->setEffect(2, {1.0f, 0.0f, 0.0f});
         }
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.0f, 0.0f, 0.5f}), 255, 0, 0));        // plain effect over mesh
-            EXPECT_FALSE(pixelIs(framePixel(api, frame, {-2.0f, 1.0f, 0.0f}), 255, 0, 0));       // plain effect: nothing outside mesh bbox
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, 0.0f, 0.5f}), 255, 0, 0));         // extended effect over mesh
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, 1.0f, 0.0f}), 255, 0, 0));         // extended effect outside mesh bbox
-            EXPECT_FALSE(pixelIs(framePixel(api, frame, {2.0f, 2.5f, 0.0f}), 255, 0, 0));        // extended effect: nothing outside extended bbox
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.0f, 0.0f, 0.5f}), 255, 0, 0));        // plain: mesh
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.0f, 0.75f, 0.0f}), 0, 255, 0));       // plain: bbox without mesh
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {-2.0f, 1.5f, 0.0f}), 0, 0, 255));       // plain: no extended area
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {-2.0f, 1.5f, 0.0f}), 0, 255, 0));
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, 0.0f, 0.5f}), 255, 0, 0));         // extended: mesh
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, 0.75f, 0.0f}), 0, 255, 0));        // extended: bbox without mesh
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, 1.5f, 0.0f}), 0, 0, 255));         // extended: extended area
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {2.0f, 2.5f, 0.0f}), 0, 0, 255));        // extended: nothing outside extended bbox
             return true;
         }
 
