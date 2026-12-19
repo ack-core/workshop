@@ -703,9 +703,10 @@ namespace core {
 
         const std::uint8_t effectId;
         const foundation::RenderShaderPtr shader;
+        const math::vector3f bbExtend;
 
     public:
-        MeshEffectImpl(std::uint8_t effectId, const foundation::RenderShaderPtr &shader) : effectId(effectId), shader(shader) {}
+        MeshEffectImpl(std::uint8_t effectId, const foundation::RenderShaderPtr &shader, const math::vector3f &bbExtend) : effectId(effectId), shader(shader), bbExtend(bbExtend) {}
         ~MeshEffectImpl() override {}
     };
 
@@ -732,7 +733,7 @@ namespace core {
         auto addVegetation(const ByteDataPtr &map, const math::vector3i &margs, const util::Description &desc, const std::vector<std::pair<std::uint32_t, ByteDataPtr>> &vxm) -> VegetationPtr override;
         auto addParticles(const foundation::RenderTexturePtr &tx, const foundation::RenderTexturePtr &map, const util::Description &description) -> ParticlesPtr override;
         auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer) -> CustomMeshPtr override;
-        auto addMeshEffect(std::uint8_t effectId, const char *shaderFunc) -> MeshEffectPtr override;
+        auto addMeshEffect(std::uint8_t effectId, const char *shaderFunc, const math::vector3f &bbExtend) -> MeshEffectPtr override;
 
         auto getCameraPosition() const -> math::vector3f override;
         auto getCameraDirection() const -> math::vector3f override;
@@ -1284,12 +1285,12 @@ namespace core {
         return _boundingSpheres.emplace_back(std::make_shared<BoundingSphereImpl>(position, radius, rgba));
     }
     
-    SceneInterface::MeshEffectPtr SceneInterfaceImpl::addMeshEffect(std::uint8_t effectId, const char *shaderFunc) {
+    SceneInterface::MeshEffectPtr SceneInterfaceImpl::addMeshEffect(std::uint8_t effectId, const char *shaderFunc, const math::vector3f &bbExtend) {
         const std::string source = std::string(g_meshEffectShaderHeadSrc) + shaderFunc + g_meshEffectShaderTailSrc;
         const foundation::RenderShaderPtr shader = _rendering->createShader(source.c_str(), foundation::InputLayout{
             .repeat = 4
         });
-        return _meshEffects.emplace_back(std::make_shared<MeshEffectImpl>(effectId, shader));
+        return _meshEffects.emplace_back(std::make_shared<MeshEffectImpl>(effectId, shader, bbExtend));
     }
 
     SceneInterface::BoundingBoxPtr SceneInterfaceImpl::addBoundingBox(const math::vector3f &position, const math::bound3f &bbox, const math::color &rgba) {
@@ -1519,8 +1520,11 @@ namespace core {
                         if (voxelMesh->enabled && voxelMesh->effectId == effect->effectId) {
                             float scale;
                             math::vector2f uvCenter;
+                            const math::bound3f &bb = voxelMesh->bbox;
+                            const math::vector3f &ext = effect->bbExtend;
+                            const math::bound3f bbox = {bb.xmin - ext.x, bb.ymin - ext.y, bb.zmin - ext.z, bb.xmax + ext.x, bb.ymax + ext.y, bb.zmax + ext.z};
                             const MeshEffectImpl::Constants constants = {
-                                .rect = _getScreenRect(voxelMesh->bbox, voxelMesh->constants.transform, scale, uvCenter),
+                                .rect = _getScreenRect(bbox, voxelMesh->constants.transform, scale, uvCenter),
                                 .args = math::vector4f(voxelMesh->effectArgs, scale),
                                 .idAndCenter = math::vector4f(float(effect->effectId) / 255.0f, uvCenter.x, uvCenter.y, 0.0f)
                             };
