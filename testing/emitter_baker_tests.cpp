@@ -344,6 +344,31 @@ namespace test {
         return true;
     }
 
+    bool emitter_baker_texture_index_graph_test(const API &api) {
+        // Map pixel 3 keeps rounded texture frame index, 0 without index graph, rising from 0 to 3 over 10 frames lifetime
+        //
+        util::Description desc = makeEmitterDesc();
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        baker->setParameters(desc);
+        baker->refresh();
+        EXPECT_EQ(getMapPixel3(*baker, 0, 0)[1], 0);
+        EXPECT_EQ(getMapPixel3(*baker, 0, 9)[1], 0);
+        EXPECT_EQ(baker->getDescription().getString("textureIndexGraphData", "x"), "");
+        EXPECT_EQ(baker->getDescription().getInteger("textureFrames", 0), 1);
+
+        desc.setString("textureIndexGraphData", "0 0 0 1 3 0");
+        desc.setInteger("textureFrames", 4);
+        baker->setParameters(desc);
+        baker->refresh();
+        const std::uint8_t expected[10] = {0, 0, 1, 1, 1, 2, 2, 2, 2, 3};
+        for (std::uint32_t k = 0; k < 10; k++) {
+            EXPECT_EQ(getMapPixel3(*baker, 0, k)[1], expected[k]);
+        }
+        EXPECT_EQ(baker->getDescription().getString("textureIndexGraphData", ""), "0 0 0 1 3 0");
+        EXPECT_EQ(baker->getDescription().getInteger("textureFrames", 0), 4);
+        return true;
+    }
+
     bool emitter_baker_map_position_size_encoding_test(const API &api) {
         // Point emitter: particle rises 0.5 units per frame, width grows from 1 to 3 during lifetime
         // Map pixel 0 keeps position, pixel 2 keeps size as hi/low bytes of value normalized by bounds and max size
@@ -381,7 +406,7 @@ namespace test {
             EXPECT_EQ(m0[0] + m0[1] + m1[0] + m1[1], 0);
             EXPECT_EQ(m2[2], 255);
             EXPECT_EQ(m2[3], 0);
-            EXPECT_EQ(getMapPixel3(*baker, 0, k)[1], 255);
+            EXPECT_EQ(getMapPixel3(*baker, 0, k)[1], 0);
         }
         for (std::uint32_t p = 0; p < 10; p++) {
             for (std::uint32_t k = 0; k < baker->getMapWidth(); k++) {
@@ -1437,6 +1462,7 @@ namespace test {
         REGISTER_UNIT_TEST(emitter_baker_graph_values_test);
         REGISTER_UNIT_TEST(emitter_baker_angle_graph_test);
         REGISTER_UNIT_TEST(emitter_baker_color_graph_test);
+        REGISTER_UNIT_TEST(emitter_baker_texture_index_graph_test);
         REGISTER_UNIT_TEST(emitter_baker_map_position_size_encoding_test);
         REGISTER_UNIT_TEST(emitter_baker_render_options_test);
         REGISTER_PIXEL_TEST("emitter_baker_tests", emitter_baker_additive_blend_test);
