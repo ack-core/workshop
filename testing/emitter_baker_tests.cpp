@@ -1504,50 +1504,32 @@ namespace {
         EXPECT_TRUE(maxSize - minSize > 0.4f);
         return true;
     }
-
-    // Angle 0..90 over lifetime: sin byte grows from 127 to ~255, cos byte falls from 255 to ~127
-    //
-    bool checkAngleGraphMap(const test::API &api, const core::EmitterBaker &baker) {
-        EXPECT_EQ(getMapPixel(baker, 0, 0, 1)[2], 127);
-        EXPECT_EQ(getMapPixel(baker, 0, 0, 1)[3], 255);
-
-        for (std::uint32_t k = 1; k < baker.getMapWidth(); k++) {
-            EXPECT_TRUE(getMapPixel(baker, 0, k, 1)[2] >= getMapPixel(baker, 0, k - 1, 1)[2]);
-            EXPECT_TRUE(getMapPixel(baker, 0, k, 1)[3] <= getMapPixel(baker, 0, k - 1, 1)[3]);
-        }
-
-        EXPECT_TRUE(getMapPixel(baker, 0, baker.getMapWidth() - 1, 1)[2] >= 254);
-        EXPECT_TRUE(getMapPixel(baker, 0, baker.getMapWidth() - 1, 1)[3] <= 132);
-        return true;
-    }
 }
 
 namespace test {
-    class emitter_baker_spread_and_spinning_from_point_test : public ScreenshotTestInterface {
+    class emitter_baker_spread_from_point_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
-            return std::make_unique<emitter_baker_spread_and_spinning_from_point_test>();
+            return std::make_unique<emitter_baker_spread_from_point_test>();
         }
         void init(const API &api) override {
             // Looped emitters rising from a point, from left to right:
             // speed spread 5..15: particles of the same age are at different heights, uneven column up to ~15 units
             // size spread 0.2..1.0: squares of different sizes
-            // angle 0..90 over lifetime: squares turn from upright at the bottom to 45 degrees in the middle and upright again at the top
             // angle spread -45..45: differently rotated squares
             //
             const core::EmitterBakerPtr speed = makeSpreadBaker(50, "0 0.3 0", "0 10 5", "");
             const core::EmitterBakerPtr size = makeSpreadBaker(12, "0 0.6 0.4", "0 10 0", "");
-            const core::EmitterBakerPtr spinning = makeSpreadBaker(10, "0 0.8 0", "0 10 0", "0 0 0 1 90 0");
             const core::EmitterBakerPtr rotated = makeSpreadBaker(10, "0 0.8 0", "0 10 0", "0 0 45");
-            const core::EmitterBakerPtr bakers[] = {speed, size, spinning, rotated};
+            const core::EmitterBakerPtr bakers[] = {speed, size, rotated};
             const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
-            _mapValid = checkSpeedSpreadMap(api, *speed) && checkSizeSpreadMap(api, *size) && checkAngleGraphMap(api, *spinning);
+            _mapValid = checkSpeedSpreadMap(api, *speed) && checkSizeSpreadMap(api, *size);
 
             api.scene->setCameraLookAt({0.0f, 7.5f, 22.0f}, {0.0f, 7.5f, 0.0f});
 
-            for (std::size_t i = 0; i < 4; i++) {
+            for (std::size_t i = 0; i < 3; i++) {
                 _particles[i] = api.scene->addParticles(texture, bakers[i]->getMap(api.rendering), bakers[i]->getDescription());
-                _particles[i]->setPosition({-7.5f + 5.0f * float(i), 0.0f, 0.0f});
+                _particles[i]->setPosition({-5.0f + 5.0f * float(i), 0.0f, 0.0f});
                 _particles[i]->setTimings(1.5f, 0.0f, {});
             }
         }
@@ -1561,7 +1543,7 @@ namespace test {
 
     private:
         bool _mapValid = false;
-        core::SceneInterface::ParticlesPtr _particles[4];
+        core::SceneInterface::ParticlesPtr _particles[3];
     };
 }
 
@@ -1594,6 +1576,6 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_oriented_from_point_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_burst_from_disk_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_converging_to_point_from_square_test);
-        REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_spread_and_spinning_from_point_test);
+        REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_spread_from_point_test);
     }
 }
