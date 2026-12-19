@@ -1467,7 +1467,7 @@ namespace {
     bool checkSpeedSpreadMap(const test::API &api, const core::EmitterBaker &baker) {
         float minY = 1000.0f, maxY = -1000.0f;
 
-        for (std::uint32_t p = 0; p < 50; p++) {
+        for (std::uint32_t p = 0; p < baker.getMapHeight() / core::VERTICAL_PIXELS_PER_PARTICLE; p++) {
             for (std::uint32_t i = 0; i < baker.getMapWidth(); i++) {
                 if (getMapPixel3(baker, p, i)[2] == 25 && (getMapPixel3(baker, p, i)[3] & 3)) {
                     const float y = baker.getMinXYZ().y + decodeMapValue(getMapPixel(baker, p, i, 0) + 2, baker.getMaxXYZ().y - baker.getMinXYZ().y);
@@ -1488,7 +1488,7 @@ namespace {
     bool checkSizeSpreadMap(const test::API &api, const core::EmitterBaker &baker) {
         float minSize = 1000.0f, maxSize = 0.0f;
 
-        for (std::uint32_t p = 0; p < 50; p++) {
+        for (std::uint32_t p = 0; p < baker.getMapHeight() / core::VERTICAL_PIXELS_PER_PARTICLE; p++) {
             for (std::uint32_t i = 0; i < baker.getMapWidth(); i++) {
                 const std::uint8_t *m2 = getMapPixel(baker, p, i, 2);
                 const float width = decodeMapValue(m2, baker.getMaxSize().x);
@@ -1536,18 +1536,18 @@ namespace test {
             // angle spread -45..45: differently rotated squares
             //
             const core::EmitterBakerPtr speed = makeSpreadBaker(50, "0 0.3 0", "0 10 5", "");
-            const core::EmitterBakerPtr size = makeSpreadBaker(50, "0 0.6 0.4", "0 10 0", "");
+            const core::EmitterBakerPtr size = makeSpreadBaker(12, "0 0.6 0.4", "0 10 0", "");
             const core::EmitterBakerPtr spinning = makeSpreadBaker(10, "0 0.8 0", "0 10 0", "0 0 0 1 90 0");
             const core::EmitterBakerPtr rotated = makeSpreadBaker(10, "0 0.8 0", "0 10 0", "0 0 45");
             const core::EmitterBakerPtr bakers[] = {speed, size, spinning, rotated};
             const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
             _mapValid = checkSpeedSpreadMap(api, *speed) && checkSizeSpreadMap(api, *size) && checkAngleGraphMap(api, *spinning);
 
-            api.scene->setCameraLookAt({0.0f, 7.5f, 35.0f}, {0.0f, 7.5f, 0.0f});
+            api.scene->setCameraLookAt({0.0f, 7.5f, 22.0f}, {0.0f, 7.5f, 0.0f});
 
             for (std::size_t i = 0; i < 4; i++) {
                 _particles[i] = api.scene->addParticles(texture, bakers[i]->getMap(api.rendering), bakers[i]->getDescription());
-                _particles[i]->setPosition({-9.0f + 6.0f * float(i), 0.0f, 0.0f});
+                _particles[i]->setPosition({-7.5f + 5.0f * float(i), 0.0f, 0.0f});
                 _particles[i]->setTimings(1.5f, 0.0f, {});
             }
         }
