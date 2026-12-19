@@ -1334,6 +1334,97 @@ namespace test {
 }
 
 namespace test {
+    class resource_provider_voxel_mesh_offset_and_bounds_test : public resource_provider_invalid_files_base {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<resource_provider_voxel_mesh_offset_and_bounds_test>();
+        }
+        void init(const API &api) override {
+            _files.emplace_back("resource_provider_tests/bounds_mesh.vxm", _mesh("", true));
+            _files.emplace_back("resource_provider_tests/offset_mesh.vxm", _mesh("offset : vector3f = 1.0 2.0 -1.0", true));
+            _files.emplace_back("resource_provider_tests/empty_mesh.vxm", _mesh("", false));
+            for (int i = 0; i < 2; i++) {
+                _steps.emplace_back([this, i] {
+                    _provider->getOrLoadVoxelMesh(MESHES[i], [this, i](const Mesh &mesh, const Offsets &offsets, const util::Description &desc) {
+                        _vertexCount[i] = mesh ? mesh->getVertexCount() : 0;
+                        _offsets[i] = offsets;
+                        _bbmin[i] = desc.getVector3f("bbmin", {});
+                        _bbmax[i] = desc.getVector3f("bbmax", {});
+                        _offset[i] = desc.getVector3f("offset", {});
+                        _next();
+                    });
+                });
+            }
+            _steps.emplace_back([this] {
+                _provider->getOrLoadVoxelMesh(MESHES[2], [this](const Mesh &mesh, const Offsets &offsets, const util::Description &) {
+                    _emptyRejected = mesh == nullptr && offsets.empty();
+                    _meshesCount = _stats().meshesCount;
+                    _next();
+                });
+            });
+            _start(api);
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_bbmin[0] == math::vector3f(-2.5f, -0.5f, -1.5f));
+            EXPECT_TRUE(_bbmax[0] == math::vector3f(2.5f, 3.5f, 1.5f));
+            EXPECT_TRUE(_offset[0] == math::vector3f(0.0f, 0.0f, 0.0f));
+            EXPECT_TRUE(_offsets[0] == Offsets({0, 2, 2}));
+            EXPECT_EQ(_vertexCount[0], 4);
+            EXPECT_TRUE(_bbmin[1] == math::vector3f(-3.5f, -2.5f, -0.5f));
+            EXPECT_TRUE(_bbmax[1] == math::vector3f(1.5f, 1.5f, 2.5f));
+            EXPECT_TRUE(_offset[1] == math::vector3f(1.0f, 2.0f, -1.0f));
+            EXPECT_TRUE(_offsets[1] == Offsets({0, 2, 2}));
+            EXPECT_EQ(_vertexCount[1], 4);
+            EXPECT_TRUE(_emptyRejected);
+            EXPECT_EQ(_meshesCount, 2);
+            return true;
+        }
+
+    private:
+        static constexpr const char *MESHES[3] = { "resource_provider_tests/bounds_mesh", "resource_provider_tests/offset_mesh", "resource_provider_tests/empty_mesh" };
+
+        static void _put16(Bytes &data, std::initializer_list<std::int16_t> values) {
+            for (std::int16_t value : values) {
+                data.insert(data.end(), reinterpret_cast<const std::uint8_t *>(&value), reinterpret_cast<const std::uint8_t *>(&value) + 2);
+            }
+        }
+        static void _voxel(Bytes &data, std::int16_t x, std::uint8_t scaleY) {
+            _put16(data, {x, 0, 0});
+            data.insert(data.end(), {1, 0, 1, scaleY, 1, 0});
+        }
+        static Bytes _mesh(const std::string &config, bool withFrames) {
+            Bytes data;
+            _put(data, "VOX ");
+            _put(data, 0x7f);
+            _put(data, 0);
+            _put16(data, {-2, 0, -1, 3, 4, 2});
+            _put(data, std::uint32_t(config.size()));
+            _put(data, config);
+            _put(data, withFrames ? 3 : 0);
+            if (withFrames) {
+                _put(data, 2);
+                _voxel(data, -2, 1);
+                _voxel(data, 2, 1);
+                _put(data, 0);
+                _put(data, 3);
+                _voxel(data, 0, 1);
+                _voxel(data, 1, 0);
+                _voxel(data, 3, 1);
+            }
+            return data;
+        }
+
+        math::vector3f _bbmin[2];
+        math::vector3f _bbmax[2];
+        math::vector3f _offset[2];
+        Offsets _offsets[2];
+        std::uint32_t _vertexCount[2] = {};
+        std::size_t _meshesCount = 0;
+        bool _emptyRejected = false;
+    };
+}
+
+namespace test {
     void registerResourceProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(resource_provider_non_uniquity_test);
         REGISTER_UNIT_TEST(resource_provider_prefabs_test);
@@ -1354,6 +1445,7 @@ namespace test {
         REGISTER_STEP_TEST(resource_provider_texture_unsupported_formats_test);
         REGISTER_STEP_TEST(resource_provider_invalid_emitter_and_description_test);
         REGISTER_STEP_TEST(resource_provider_invalid_ground_and_mesh_test);
+        REGISTER_STEP_TEST(resource_provider_voxel_mesh_offset_and_bounds_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_cube_texture_faces_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_rgba8_texels_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_lum8_texels_test);
