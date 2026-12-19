@@ -1,5 +1,6 @@
 
 #include "raycast.h"
+#include "util.h"
 #include <list>
 #include <limits>
 
@@ -27,9 +28,10 @@ namespace core {
         std::uint64_t mask;
         const RaycastInterface::ShapeType type;
         bool enabled = true;
+        SpaceMap::ObjectId spaceId = SpaceMap::INVALID_ID;
 
     public:
-        BaseShapeImpl(std::uint64_t id, std::uint64_t m, RaycastInterface::ShapeType t) : uniqueId(id), mask(m), type(t) {}
+        BaseShapeImpl(SpaceMap &spaceMap, std::uint64_t id, std::uint64_t m, RaycastInterface::ShapeType t) : uniqueId(id), mask(m), type(t), _spaceMap(spaceMap) {}
         ~BaseShapeImpl() override {}
         
         void setMask(std::uint64_t value) override {
@@ -43,15 +45,33 @@ namespace core {
         virtual RaycastInterface::RaycastResult completeCast(const math::vector3f &start, const math::vector3f &dir, float length, const IntersectIntermediateInfo &im) const = 0;
         
     protected:
-        math::bound3f _bounds;
+        template <typename T, typename F> void _updateBounds(const std::vector<T> &elements, F &&getElementBounds) {
+            _bounds = {};
+            for (std::size_t i = 0; i < elements.size(); i++) {
+                const math::bound3f bb = getElementBounds(elements[i]);
+                _bounds = i == 0 ? bb : math::bound3f {
+                    std::min(_bounds.xmin, bb.xmin), std::min(_bounds.ymin, bb.ymin), std::min(_bounds.zmin, bb.zmin),
+                    std::max(_bounds.xmax, bb.xmax), std::max(_bounds.ymax, bb.ymax), std::max(_bounds.zmax, bb.zmax)
+                };
+            }
+            if (spaceId == SpaceMap::INVALID_ID) {
+                spaceId = _spaceMap.addObject(_bounds);
+            }
+            else {
+                _spaceMap.moveObject(spaceId, _bounds);
+            }
+        }
+
+        SpaceMap &_spaceMap;
+        math::bound3f _bounds = {};
     };
 }
 
 namespace core {
     class SphereShapeImpl : public BaseShapeImpl {
     public:
-        SphereShapeImpl(const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<double> &radiuses, std::uint64_t id, std::uint64_t m)
-        : BaseShapeImpl(id, m, RaycastInterface::ShapeType::SPHERES)
+        SphereShapeImpl(SpaceMap &spaceMap, const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<double> &radiuses, std::uint64_t id, std::uint64_t m)
+        : BaseShapeImpl(spaceMap, id, m, RaycastInterface::ShapeType::SPHERES)
         {
             for (std::size_t i = 0; i < points.size(); i++) {
                 Sphere &element = _spheres.emplace_back(Sphere {});
@@ -59,6 +79,7 @@ namespace core {
                 element.finalTransform = math::transform3f::identity().translated(element.positionAndRadius.xyz);
                 element.visual = scene->addBoundingSphere(points[i], float(radiuses[i]), math::color(1.0f, 0.0f, 1.0f, 0.7f));
             }
+            _updateBounds(_spheres, _getElementBounds);
         }
         ~SphereShapeImpl() override {
             
@@ -71,6 +92,7 @@ namespace core {
                 sphere.finalTransform = math::transform3f::identity().translated(sphere.positionAndRadius.xyz) * trfm;
                 sphere.visual->setTransform(sphere.finalTransform);
             }
+            _updateBounds(_spheres, _getElementBounds);
         }
         void preCast(const math::vector3f &start, const math::vector3f &dir, float length, IntersectIntermediateInfo &im) const override {
             for (const Sphere &sphere : _spheres) {
@@ -109,6 +131,9 @@ namespace core {
             math::transform3f finalTransform;
             core::SceneInterface::BoundingSpherePtr visual;
         };
+        static math::bound3f _getElementBounds(const Sphere &sphere) {
+            return math::bound3f::getWorldBounds(sphere.finalTransform, sphere.positionAndRadius.w);
+        }
         std::vector<Sphere> _spheres;
     };
 }
@@ -116,8 +141,8 @@ namespace core {
 namespace core {
     class BoxShapeImpl : public BaseShapeImpl {
     public:
-        BoxShapeImpl(const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<math::vector3f> &extents, std::uint64_t id, std::uint64_t m)
-        : BaseShapeImpl(id, m, RaycastInterface::ShapeType::BOXES)
+        BoxShapeImpl(SpaceMap &spaceMap, const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<math::vector3f> &extents, std::uint64_t id, std::uint64_t m)
+        : BaseShapeImpl(spaceMap, id, m, RaycastInterface::ShapeType::BOXES)
         {
             for (std::size_t i = 0; i < points.size(); i++) {
                 Box &element = _boxes.emplace_back(Box {});
@@ -126,6 +151,7 @@ namespace core {
                 element.finalTransform = math::transform3f::identity().translated(element.position);
                 element.visual = scene->addBoundingBox(points[i], element.bounds, math::color(1.0f, 0.0f, 1.0f, 0.7f));
             }
+            _updateBounds(_boxes, _getElementBounds);
         }
         ~BoxShapeImpl() override {
             
@@ -138,6 +164,7 @@ namespace core {
                 box.finalTransform = math::transform3f::identity().translated(box.position) * trfm;
                 box.visual->setTransform(box.finalTransform);
             }
+            _updateBounds(_boxes, _getElementBounds);
         }
         void preCast(const math::vector3f &start, const math::vector3f &dir, float length, IntersectIntermediateInfo &im) const override {
             auto preCastSingle = [](const math::vector3f &localOrigin, const math::vector3f &localDir, float length, const math::bound3f &bb, IntersectIntermediateInfo &im) {
@@ -224,6 +251,9 @@ namespace core {
             math::transform3f finalTransform;
             core::SceneInterface::BoundingBoxPtr visual;
         };
+        static math::bound3f _getElementBounds(const Box &box) {
+            return math::bound3f::getWorldBounds(box.finalTransform, box.bounds);
+        }
         std::vector<Box> _boxes;
     };
 }
@@ -231,8 +261,8 @@ namespace core {
 namespace core {
     class CylinderShapeImpl : public BaseShapeImpl {
     public:
-        CylinderShapeImpl(const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<double> &radiuses, const std::vector<double> &heights, std::uint64_t id, std::uint64_t m)
-        : BaseShapeImpl(id, m, RaycastInterface::ShapeType::CYLINDERS)
+        CylinderShapeImpl(SpaceMap &spaceMap, const core::SceneInterfacePtr &scene, const std::vector<math::vector3f> &points, const std::vector<double> &radiuses, const std::vector<double> &heights, std::uint64_t id, std::uint64_t m)
+        : BaseShapeImpl(spaceMap, id, m, RaycastInterface::ShapeType::CYLINDERS)
         {
             const math::color color = math::color(1.0f, 0.0f, 1.0f, 0.7f);
 
@@ -258,6 +288,7 @@ namespace core {
                 }
                 element.visual->setTransform(element.finalTransform);
             }
+            _updateBounds(_cylinders, _getElementBounds);
         }
         ~CylinderShapeImpl() override {
 
@@ -270,6 +301,7 @@ namespace core {
                 cylinder.finalTransform = math::transform3f::identity().translated(cylinder.position) * trfm;
                 cylinder.visual->setTransform(cylinder.finalTransform);
             }
+            _updateBounds(_cylinders, _getElementBounds);
         }
         void preCast(const math::vector3f &start, const math::vector3f &dir, float length, IntersectIntermediateInfo &im) const override {
             for (const Cylinder &cylinder : _cylinders) {
@@ -354,6 +386,11 @@ namespace core {
             math::transform3f finalTransform;
             core::SceneInterface::LineSetPtr visual;
         };
+        static math::bound3f _getElementBounds(const Cylinder &cylinder) {
+            const float r = cylinder.radius;
+            const float h = cylinder.halfHeight;
+            return math::bound3f::getWorldBounds(cylinder.finalTransform, {-r, -h, -r, r, h, r});
+        }
         std::vector<Cylinder> _cylinders;
     };
 }
@@ -372,33 +409,41 @@ namespace core {
             
             if (shapeType == core::RaycastInterface::ShapeType::SPHERES) {
                 const std::vector<double> radiuses = desc.getNumbers("radiuses");
-                result = _shapes.emplace_back(std::make_shared<SphereShapeImpl>(_scene, points, radiuses, uniqueId, mask));
+                result = _shapes.emplace_back(std::make_shared<SphereShapeImpl>(_spaceMap, _scene, points, radiuses, uniqueId, mask));
                 _stats.spheresShapesCount++;
             }
             else if (shapeType == core::RaycastInterface::ShapeType::BOXES) {
                 const std::vector<math::vector3f> extents = desc.getVector3fs("extents");
-                result = _shapes.emplace_back(std::make_shared<BoxShapeImpl>(_scene, points, extents, uniqueId, mask));
+                result = _shapes.emplace_back(std::make_shared<BoxShapeImpl>(_spaceMap, _scene, points, extents, uniqueId, mask));
                 _stats.boxesShapesCount++;
             }
             else if (shapeType == core::RaycastInterface::ShapeType::CYLINDERS) {
                 const std::vector<double> radiuses = desc.getNumbers("radiuses");
                 const std::vector<double> heights = desc.getNumbers("heights");
-                result = _shapes.emplace_back(std::make_shared<CylinderShapeImpl>(_scene, points, radiuses, heights, uniqueId, mask));
+                result = _shapes.emplace_back(std::make_shared<CylinderShapeImpl>(_spaceMap, _scene, points, radiuses, heights, uniqueId, mask));
                 _stats.cylindersShapesCount++;
             }
             else {
                 _platform->logError("[RaycastInterfaceImpl::addShape] Unknown raycast shape type");
+            }
+            if (result) {
+                const BaseShapeImpl *shape = _shapes.back().get();
+                _shapesBySpaceId.resize(std::max(_shapesBySpaceId.size(), std::size_t(shape->spaceId) + 1));
+                _shapesBySpaceId[shape->spaceId] = shape;
             }
             return result;
         }
         auto rayCast(const math::vector3f &start, const math::vector3f &dir, float length, std::uint64_t mask) const -> RaycastResult override {
             RaycastResult result;
             IntersectIntermediateInfo intermediate;
-            for (const std::shared_ptr<BaseShapeImpl> &shape : _shapes) {
+            _spaceMap.nearestObjectsAlongTheRay(start, dir * length, [&](SpaceMap::ObjectId id) {
+                const BaseShapeImpl *shape = _shapesBySpaceId[id];
                 if (shape->enabled && (shape->mask & mask)) {
                     shape->preCast(start, dir, length, intermediate);
+                    return intermediate.shape == shape;
                 }
-            }
+                return false;
+            });
             if (intermediate.shape) {
                 result = intermediate.shape->completeCast(start, dir, length, intermediate);
             }
@@ -409,6 +454,9 @@ namespace core {
         }
         void update(float dtSec) override {
             util::cleanupUnused(_shapes, [this](std::shared_ptr<BaseShapeImpl> &shape) {
+                _spaceMap.removeObject(shape->spaceId);
+                _shapesBySpaceId[shape->spaceId] = nullptr;
+
                 if (shape->type == ShapeType::SPHERES) {
                     _stats.spheresShapesCount--;
                 }
@@ -426,7 +474,9 @@ namespace core {
         const core::SceneInterfacePtr _scene;
 
         StatInfo _stats;
+        SpaceMap _spaceMap = SpaceMap(1.0f);
         std::vector<std::shared_ptr<BaseShapeImpl>> _shapes;
+        std::vector<const BaseShapeImpl *> _shapesBySpaceId;
     };
 }
 
