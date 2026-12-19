@@ -82,6 +82,8 @@ namespace resource {
             ByteDataPtr txdata;
             int offsetX = ATLAS_SPACE;
             int offsetY = ATLAS_SPACE;
+            int rowTop = 1;
+            int rowBottom = 0;
 
             // --- used from main thread ---
             std::unordered_map<std::uint64_t, CharInfo> chars;
@@ -247,8 +249,10 @@ namespace resource {
                             if (suitable->offsetX + ix1 - ix0 + 1 >= ATLAS_SIZE - ATLAS_SPACE) {
                                 suitable->offsetX = 10;
                                 suitable->offsetY = suitable->offsetY + lineHeight;
+                                suitable->rowTop = suitable->rowBottom + 1;
                             }
-                            if (suitable->offsetY + int(ceilfloat(suitable->baseLine)) + iy1 >= ATLAS_SIZE - ATLAS_SPACE) { // TODO: atlas growing 4096x32 -> 4096x64 ...
+                            const int startY = std::max(suitable->offsetY + int(ceilfloat(suitable->baseLine)) + iy0, suitable->rowTop);
+                            if (startY + iy1 - iy0 >= ATLAS_SIZE - ATLAS_SPACE) { // TODO: atlas growing 4096x32 -> 4096x64 ...
                                 self->_platform->logError("[FontAtlasProviderImpl::getTextFontAtlas] Atlas overflow");
                                 return;
                             }
@@ -257,14 +261,13 @@ namespace resource {
                             chInfo.advance = ceilfloat(scale * float(iadvance));
                             chInfo.lsb = floorfloat(scale * float(ilsb));
                             chInfo.pxSize = math::vector2f(float(ix1 - ix0), float(iy1 - iy0));
-                            chInfo.txLT = math::vector2f(float(suitable->offsetX), suitable->offsetY + suitable->baseLine + iy0) / float(ATLAS_SIZE);
+                            chInfo.txLT = math::vector2f(float(suitable->offsetX), float(startY)) / float(ATLAS_SIZE);
                             chInfo.txRB = chInfo.txLT + chInfo.pxSize / float(ATLAS_SIZE);
                             chInfo.voffset = suitable->baseLine + float(iy0);
                             chInfo.u16ch = u16ch;
                             chInfo.blur = blur;
 
                             if (ix1 > ix0 && iy1 > iy0) {
-                                int startY = suitable->offsetY + int(ceilfloat(suitable->baseLine)) + iy0;
                                 int startX = suitable->offsetX;
                                 int glyphW = ix1 - ix0 - 2 * blur;
                                 int glyphH = iy1 - iy0 - 2 * blur;
@@ -303,6 +306,7 @@ namespace resource {
                                 }
                                 
                                 suitable->offsetX += ix1 - ix0 + 1;
+                                suitable->rowBottom = std::max(suitable->rowBottom, startY + iy1 - iy0);
                             }
                         }
                         else {

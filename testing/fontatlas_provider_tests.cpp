@@ -1009,6 +1009,96 @@ namespace test {
 }
 
 namespace test {
+    class fontatlas_provider_large_blur_rows_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<fontatlas_provider_large_blur_rows_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            _platform = api.platform;
+            _fonts = resource::FontAtlasProvider::instance(api.platform, api.rendering);
+            _fonts->prepareFontAtlas(TEXT, FONT_SIZE, BLUR, [this]() {
+                _completions++;
+                _blurredTexture = _fonts->getTextFontAtlas(TEXT, FONT_SIZE, BLUR, _blurred);
+                _texture = _fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _chars);
+                _fonts->prepareFontAtlas("0123", FONT_SIZE, 0, [this]() {
+                    _syncCompleted = true;
+                });
+                _digitsTexture = _fonts->getTextFontAtlas("0123", FONT_SIZE, 0, _digits);
+            });
+            _pump();
+        }
+        bool testResult(const API &api) override {
+            const auto overlaps = [](const resource::FontCharInfo &a, const resource::FontCharInfo &b) {
+                return a.txLT.x < b.txRB.x && b.txLT.x < a.txRB.x && a.txLT.y < b.txRB.y && b.txLT.y < a.txRB.y;
+            };
+            std::vector<resource::FontCharInfo> all = _chars;
+            std::set<float> rows;
+
+            EXPECT_EQ(_completions, 1);
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_blurredTexture, _texture);
+            EXPECT_EQ(_chars.size(), 62);
+            EXPECT_EQ(_blurred.size(), 62);
+            all.insert(all.end(), _blurred.begin(), _blurred.end());
+
+            for (std::size_t i = 0; i < _blurred.size(); i++) {
+                const resource::FontCharInfo &ch = _blurred[i];
+                EXPECT_EQ_F(ch.pxSize.x, _chars[i].pxSize.x + 2.0f * BLUR);
+                EXPECT_EQ_F(ch.pxSize.y, _chars[i].pxSize.y + 2.0f * BLUR);
+                EXPECT_EQ_F(ch.voffset, _chars[i].voffset - BLUR);
+                EXPECT_EQ_F(ch.advance, _chars[i].advance);
+                EXPECT_EQ_F(ch.lsb, _chars[i].lsb);
+                EXPECT_FALSE(ch.txLT.x < 0.0f);
+                EXPECT_FALSE(ch.txLT.y < 0.0f);
+                EXPECT_FALSE(ch.txRB.x > 1.0f);
+                EXPECT_FALSE(ch.txRB.y > 1.0f);
+                rows.emplace(ch.txLT.y * 512.0f - ch.voffset);
+            }
+            EXPECT_LT(1u, rows.size());
+
+            for (std::size_t i = 0; i < all.size(); i++) {
+                for (std::size_t c = i + 1; c < all.size(); c++) {
+                    EXPECT_FALSE(overlaps(all[i], all[c]));
+                }
+            }
+
+            EXPECT_TRUE(_syncCompleted);
+            EXPECT_EQ(_digitsTexture, _texture);
+            EXPECT_EQ(_digits.size(), 4);
+            for (std::size_t i = 0; i < 4; i++) {
+                EXPECT_TRUE(_digits[i].txLT == _chars[52 + i].txLT);
+                EXPECT_TRUE(_digits[i].txRB == _chars[52 + i].txRB);
+            }
+            return true;
+        }
+
+    private:
+        static constexpr const char *TEXT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        static constexpr std::uint8_t FONT_SIZE = 32;
+        static constexpr std::uint8_t BLUR = 12;
+        struct Empty {};
+
+        void _pump() {
+            _fonts->update(0.0f);
+            if (_completions == 0) {
+                _platform->executeAsync(std::make_unique<foundation::CommonAsyncTask<Empty>>([](Empty &) {}, [this](Empty &) {
+                    _pump();
+                }));
+            }
+        }
+
+        foundation::PlatformInterfacePtr _platform;
+        resource::FontAtlasProviderPtr _fonts;
+        int _completions = 0;
+        bool _syncCompleted = false;
+        foundation::RenderTexturePtr _texture, _blurredTexture, _digitsTexture;
+        std::vector<resource::FontCharInfo> _chars, _blurred, _digits;
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
@@ -1022,6 +1112,7 @@ namespace test {
         REGISTER_STEP_TEST(fontatlas_provider_empty_and_blank_text_test);
         REGISTER_STEP_TEST(fontatlas_provider_queued_requests_while_rasterizing_test);
         REGISTER_STEP_TEST(fontatlas_provider_released_during_rasterization_test);
+        REGISTER_STEP_TEST(fontatlas_provider_large_blur_rows_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_texture_content_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
