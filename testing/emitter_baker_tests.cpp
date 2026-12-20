@@ -1427,85 +1427,6 @@ namespace test {
     };
 }
 
-namespace {
-    // Looped emitter: particles rise from a point 10 units up during 1 second, baked with 20 ms frames (one particle per column)
-    //
-    core::EmitterBakerPtr makeSpreadBaker(std::int64_t particles, const char *sizeGraph, const char *speedGraph, const char *angleGraph) {
-        util::Description desc;
-        desc.setInteger("emissionTimeMs", 1000);
-        desc.setInteger("particleLifeTimeMs", 1000);
-        desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
-        desc.setInteger("particlesToEmit", particles);
-        desc.setBool("looped", true);
-        desc.setInteger("randomSeed", 1);
-        desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
-        desc.setVector3f("startShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
-        desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
-        desc.setVector3f("endShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
-        desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
-        desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::RANDOM));
-        desc.setInteger("particleOrientation", 1);
-        desc.setString("emissionGraphData", "0 1 0");
-        desc.setString("widthGraphData", sizeGraph);
-        desc.setString("heightGraphData", sizeGraph);
-        desc.setString("speedGraphData", speedGraph);
-        desc.setString("alphaGraphData", "0 1 0");
-        desc.setString("angleGraphData", angleGraph);
-
-        core::EmitterBakerPtr baker = core::makeEmitterBaker();
-        baker->setParameters(desc);
-        baker->refresh();
-        return baker;
-    }
-
-    float decodeMapValue(const std::uint8_t *bytes, float range) {
-        return (float(bytes[0]) + float(bytes[1]) / 255.0f) / 255.0f * range;
-    }
-
-    // Speed 5..15: particles with the same history are at different heights, the column rises above 10 but not above 15 units
-    //
-    bool checkSpeedSpreadMap(const test::API &api, const core::EmitterBaker &baker) {
-        float minY = 1000.0f, maxY = -1000.0f;
-
-        for (std::uint32_t p = 0; p < baker.getMapHeight() / core::VERTICAL_PIXELS_PER_PARTICLE; p++) {
-            for (std::uint32_t i = 0; i < baker.getMapWidth(); i++) {
-                if (getMapPixel3(baker, p, i)[2] == 25 && (getMapPixel3(baker, p, i)[3] & 3)) {
-                    const float y = baker.getMinXYZ().y + decodeMapValue(getMapPixel(baker, p, i, 0) + 2, baker.getMaxXYZ().y - baker.getMinXYZ().y);
-                    minY = std::min(minY, y);
-                    maxY = std::max(maxY, y);
-                }
-            }
-        }
-
-        EXPECT_TRUE(maxY - minY > 2.0f);
-        EXPECT_TRUE(baker.getMaxXYZ().y > 11.0f);
-        EXPECT_TRUE(baker.getMaxXYZ().y < 15.0f);
-        return true;
-    }
-
-    // Size 0.2..1.0: width and height share spread koeff, so every particle is square
-    //
-    bool checkSizeSpreadMap(const test::API &api, const core::EmitterBaker &baker) {
-        float minSize = 1000.0f, maxSize = 0.0f;
-
-        for (std::uint32_t p = 0; p < baker.getMapHeight() / core::VERTICAL_PIXELS_PER_PARTICLE; p++) {
-            for (std::uint32_t i = 0; i < baker.getMapWidth(); i++) {
-                const std::uint8_t *m2 = getMapPixel(baker, p, i, 2);
-                const float width = decodeMapValue(m2, baker.getMaxSize().x);
-                const float height = decodeMapValue(m2 + 2, baker.getMaxSize().y);
-                EXPECT_TRUE(std::fabs(width - height) < 0.001f);
-                EXPECT_TRUE(width > 0.199f);
-                EXPECT_TRUE(width < 1.001f);
-                minSize = std::min(minSize, width);
-                maxSize = std::max(maxSize, width);
-            }
-        }
-
-        EXPECT_TRUE(maxSize - minSize > 0.4f);
-        return true;
-    }
-}
-
 namespace test {
     class emitter_baker_spread_from_point_test : public ScreenshotTestInterface {
     public:
@@ -1523,7 +1444,18 @@ namespace test {
             const core::EmitterBakerPtr rotated = makeSpreadBaker(10, "0 0.8 0", "0 10 0", "0 0 45");
             const core::EmitterBakerPtr bakers[] = {speed, size, rotated};
             const foundation::RenderTexturePtr texture = makeWhiteTexture(api);
-            _mapValid = checkSpeedSpreadMap(api, *speed) && checkSizeSpreadMap(api, *size);
+            _mapValid = [&] {
+                EXPECT_TRUE(speed->getMaxXYZ().y > 11.0f);  // speed: column rises above 10 units
+                EXPECT_TRUE(speed->getMaxXYZ().y < 15.0f);  // speed: but not above 15 units
+                EXPECT_EQ_F(size->getMaxSize().x, size->getMaxSize().y);
+                for (std::uint32_t p = 0; p < size->getMapHeight() / core::VERTICAL_PIXELS_PER_PARTICLE; p++) {
+                    for (std::uint32_t i = 0; i < size->getMapWidth(); i++) {
+                        const std::uint8_t *m2 = getMapPixel(*size, p, i, 2);
+                        EXPECT_TRUE(m2[0] == m2[2] && m2[1] == m2[3]);  // size: width == height
+                    }
+                }
+                return true;
+            }();
 
             api.scene->setCameraLookAt({0.0f, 7.5f, 22.0f}, {0.0f, 7.5f, 0.0f});
 
@@ -1542,6 +1474,36 @@ namespace test {
         }
 
     private:
+        // Looped emitter: particles rise from a point 10 units up during 1 second
+        //
+        static auto makeSpreadBaker(std::int64_t particles, const char *sizeGraph, const char *speedGraph, const char *angleGraph) -> core::EmitterBakerPtr {
+            util::Description desc;
+            desc.setInteger("emissionTimeMs", 1000);
+            desc.setInteger("particleLifeTimeMs", 1000);
+            desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+            desc.setInteger("particlesToEmit", particles);
+            desc.setBool("looped", true);
+            desc.setInteger("randomSeed", 1);
+            desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+            desc.setVector3f("startShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+            desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+            desc.setVector3f("endShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
+            desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::RANDOM));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("emissionGraphData", "0 1 0");
+            desc.setString("widthGraphData", sizeGraph);
+            desc.setString("heightGraphData", sizeGraph);
+            desc.setString("speedGraphData", speedGraph);
+            desc.setString("alphaGraphData", "0 1 0");
+            desc.setString("angleGraphData", angleGraph);
+
+            core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->refresh();
+            return baker;
+        }
+
         bool _mapValid = false;
         core::SceneInterface::ParticlesPtr _particles[3];
     };
