@@ -372,4 +372,24 @@ module.exports = {
         await EXPECT_TRUE(page, () => document.getElementById('inspect_collision_shape_pointlist').selectedOptions[0].text == '-5.0000 -15.0000');
         await EXPECT_TRUE(page, `() => testing_scene_stat().lineSetsCount == ${lineSets}`);
     },
+    scenario_collision_shape_point_is_deleted: async page => {
+        await EXPECT_TRUE(page, () => testing_scene_stat().lineSetsCount != null);
+        const lineSets = await page.evaluate(() => testing_scene_stat().lineSetsCount) + 1;
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_31');
+        await ACTION(page, 'node_resource_list', 'collision/test_polygon_xz');
+        await EXPECT_TRUE(page, `() => testing_scene_stat().lineSetsCount == ${lineSets}`);
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'collision_edit_0_obstacle');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_collision_shape_pointlist').options.length == 6);
+        const point = await page.evaluate(() => [...document.getElementById('inspect_collision_shape_pointlist').options].find(o => o.text == '10.0000 0.0000').value);
+        await ACTION(page, 'inspect_collision_shape_pointlist', point);
+        await EXPECT_TRUE(page, () => Number(testing_value('inspect_collision_shape_p1')) == 10);
+        await ACTION(page, 'button_collision_point_delete');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_collision_shape_pointlist').options.length == 5);
+        await EXPECT_FALSE(page, () => [...document.getElementById('inspect_collision_shape_pointlist').options].some(o => o.text == '10.0000 0.0000'));
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_collision_shape_pointlist').selectedOptions[0].text == '0.0000 -2.7633');
+        await EXPECT_TRUE(page, () => Number(testing_value('inspect_collision_shape_p2')) == -2.7633);
+        await EXPECT_TRUE(page, `() => testing_scene_stat().lineSetsCount == ${lineSets}`);
+    },
 };
