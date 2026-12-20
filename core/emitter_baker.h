@@ -54,6 +54,8 @@ namespace core {
         //         alphaGraphData        : string, graph of particle alpha over lifetime
         //         angleGraphData        : string, graph of particle angle in degrees over lifetime
         //         colorGraphData        : string, graph of particle RGB color over lifetime, white if empty
+        //         textureIndexGraphData : string, graph of particle texture frame index over lifetime
+        //         textureFrames         : integer, number of frames placed side by side horizontally in one strip texture, default 1
         //         Graph string format: "<time0> <value0> <spread0> <time1> <value1> <spread1> ..." with time in [0..1] ascending
         //         Color graph string format: "<time0> <color0> <time1> <color1> ..." with color as RGB hex, f.e. "0 0xffaabb 1 0x000000"
         //

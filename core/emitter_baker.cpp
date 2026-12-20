@@ -8,6 +8,7 @@ namespace {
     const std::uint64_t RND_BORN_PARTICLE = 300;
     const std::uint64_t RND_GRAPH_SPREAD = 400;
     const std::uint64_t RND_ANGLE_SPREAD = 500;
+    const std::uint64_t RND_TEXTURE_INDEX_SPREAD = 600;
 
     auto getEmitterDir(const math::vector3f &endShapeOffset) -> math::vector3f {
         return endShapeOffset.lengthSq() > 0.1f ? endShapeOffset.normalized() : math::vector3f{0, 1, 0};
@@ -340,6 +341,7 @@ namespace core {
             const float spreadKoeffSpeed;
             const float spreadKoeffAlpha;
             const float spreadKoeffAngle;
+            const float spreadKoeffTextureIndex;
         };
 
         bool _isLooped = true;
@@ -364,6 +366,7 @@ namespace core {
         Graph _speedGraph = Graph(-999.0f, +999.0f, 999.0f, 10.0f);
         Graph _alphaGraph = Graph(0.0f, 1.0f, 1.0f, 1.0f);
         Graph _angleGraph = Graph(-360.0f, 360.0f, 360.0f, 0.0f);
+        Graph _textureIndexGraph = Graph(0.0f, 255.0f, 255.0f, 0.0f);
         ColorGraph _colorGraph;
 
         std::vector<std::uint8_t> _mapData;
@@ -402,6 +405,8 @@ namespace core {
         _description.setString("alphaGraphData", params.getString("alphaGraphData", _description.getString("alphaGraphData", "")));
         _description.setString("angleGraphData", params.getString("angleGraphData", _description.getString("angleGraphData", "")));
         _description.setString("colorGraphData", params.getString("colorGraphData", _description.getString("colorGraphData", "")));
+        _description.setString("textureIndexGraphData", params.getString("textureIndexGraphData", _description.getString("textureIndexGraphData", "")));
+        _description.setInteger("textureFrames", params.getInteger("textureFrames", _description.getInteger("textureFrames", 1)));
         _description.setInteger("particleOrientation", params.getInteger("particleOrientation", _description.getInteger("particleOrientation", 0)));
         _description.setBool("additiveBlend", params.getBool("additiveBlend", _description.getBool("additiveBlend", false)));
         _description.setString("texture", params.getString("texture", _description.getString("texture", "")));
@@ -427,6 +432,7 @@ namespace core {
         _alphaGraph.setPointsFromString(_description.getString("alphaGraphData", ""));
         _angleGraph.setPointsFromString(_description.getString("angleGraphData", ""));
         _colorGraph.setPointsFromString(_description.getString("colorGraphData", ""));
+        _textureIndexGraph.setPointsFromString(_description.getString("textureIndexGraphData", ""));
     }
     
     void EmitterBakerImpl::setEndShapeOffset(const math::vector3f &offset) {
@@ -456,7 +462,7 @@ namespace core {
         struct MapElement {
             math::vector3f position;
             float width, height;
-            float alpha, angle;
+            float alpha, angle, textureIndex;
             math::color color;
             std::uint8_t mask = 128, history;
         };
@@ -475,6 +481,7 @@ namespace core {
 
         util::RandomSource rndSpread = util::RandomSource(RND_GRAPH_SPREAD, _randomSeed);
         util::RandomSource rndAngleSpread = util::RandomSource(RND_ANGLE_SPREAD, _randomSeed);
+        util::RandomSource rndTextureIndexSpread = util::RandomSource(RND_TEXTURE_INDEX_SPREAD, _randomSeed);
         
         // second loop is needed to bake old particles from previous cycle (_isLooped)
         for (std::size_t loop = 0; loop < std::size_t(_isLooped) + 1; loop++) { //
@@ -508,7 +515,8 @@ namespace core {
                             float(rndSpread.getNextRandom() % 10001) / 10000.0f,
                             float(rndSpread.getNextRandom() % 10001) / 10000.0f,
                             float(rndSpread.getNextRandom() % 10001) / 10000.0f,
-                            float(rndAngleSpread.getNextRandom() % 10001) / 10000.0f
+                            float(rndAngleSpread.getNextRandom() % 10001) / 10000.0f,
+                            float(rndTextureIndexSpread.getNextRandom() % 10001) / 10000.0f
                         });
                     }
                     
@@ -542,6 +550,7 @@ namespace core {
                     element.angle = _angleGraph.getValue(lifeKoeff, ptc->spreadKoeffAngle) * MATH_PI / 180.0f;
                     element.alpha = _alphaGraph.getValue(lifeKoeff, ptc->spreadKoeffAlpha);
                     element.color = _colorGraph.getValue(lifeKoeff);
+                    element.textureIndex = _textureIndexGraph.getValue(lifeKoeff, ptc->spreadKoeffTextureIndex);
                     element.mask = std::uint8_t(loop + 1); // Mask: 1 - newborn, 2 - old
                     element.history = std::uint8_t(std::min(float(core::MAX_PARTICLES_POSITION_HISTORY - 1), ptcAbsTimeMs / bakingFrameTimeMs));  // How old the particle is (f.e. 0 = just born, 254 = 254 * BakingTimeSec)
                     
@@ -592,7 +601,7 @@ namespace core {
                 m2[3] = std::uint8_t(255.0f * fract(heightKoeff));      // Height low
 
                 m3[0] = std::uint8_t(255.0f * element.alpha);           // Alpha
-                m3[1] = 255;                                            // reserved
+                m3[1] = std::uint8_t(element.textureIndex + 0.5f);      // Texture index
                 m3[2] = element.history;
                 m3[3] = element.mask;
 

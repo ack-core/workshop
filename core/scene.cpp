@@ -580,6 +580,7 @@ namespace core {
             _constants.maxW = maxSize.x;
             _constants.maxH = maxSize.y;
             _constants.uvStartSize = math::vector4f(texture->getUVStart(), texture->getUVSize());
+            _constants.textureFrames = float(std::max(desc.getInteger("textureFrames", 1), std::int64_t(1)));
         }
         ~ParticleEmitterImpl() override {}
         
@@ -634,7 +635,7 @@ namespace core {
         struct Constants {
             math::transform3f transform = math::transform3f::identity();
             math::vector4f t0_t1_mask_cap;
-            math::vector3f reserved; float swtch;
+            float textureFrames; math::vector2f reserved; float swtch;
             math::vector3f normal; float maxW;
             math::vector3f right; float maxH;
             math::vector3f minXYZ; float hpix;
@@ -1052,7 +1053,7 @@ namespace {
             float4 m2t1 = _tex2d(0, float2(t1, ptcv.z));
             float4 map2 = _lerp(m2t0, m2t1, tf);
             float2 psize = float2(map2.x + map2.y / 255.0f, map2.z + map2.w / 255.0f);
-            float3 map3 = _lerp(m3t0.xyz, m3t1.xyz, tf);                         // alpha, reserved, history, mask
+            float3 map3 = _lerp(m3t0.xyz, m3t1.xyz, tf);                         // alpha, texture index, history, mask
             float  fading = float(255.0f * map3.z > const_t0_t1_mask_cap.w);
             float  isAlive = _step(0.5, float(uint(m3t0.w * 255.0f) & uint(const_t0_t1_mask_cap.z))) * float(m3t1.w < 0.5) * fading;
 
@@ -1068,7 +1069,8 @@ namespace {
             float3 relVertexPos = right * fixed_quad[repeat_ID].x * wh.x + up * fixed_quad[repeat_ID].y * wh.y;
             output_position = _transform(float4(ptcpos + relVertexPos, 1.0), frame_plmVPMatrix);
             float3 rgb = _lerp(_tex2d(0, float2(t0, ptcc)).xyz, _tex2d(0, float2(t1, ptcc)).xyz, tf);
-            output_uv = const_uvStartSize.xy + fixed_uv[repeat_ID] * const_uvStartSize.zw;
+            float  frame = _min(_floor(m3t0.y * 255.0 + 0.5), const_reserved_swtch.x - 1.0);
+            output_uv = const_uvStartSize.xy + float2((frame + fixed_uv[repeat_ID].x) / const_reserved_swtch.x, fixed_uv[repeat_ID].y) * const_uvStartSize.zw;
             output_tint = float4(rgb, map3.x);
             output_wpos = ptcpos + relVertexPos;
         }
