@@ -1714,6 +1714,89 @@ namespace test {
         return true;
     }
 
+    bool util_space_map_ray_elongated_and_far_boxes_test(const API &api) {
+        using Ids = std::vector<core::SpaceMap::ObjectId>;
+        const std::pair<math::vector3f, int> layout[] = {
+            {{0.5f, 0.0f, 0.0f}, 1}, {{3.0f, 2.0f, 2.5f}, 1}, {{-2.0f, 1.0f, 0.5f}, 2}, {{5.5f, -2.5f, -2.0f}, 2},
+        };
+        const math::vector3f offsets[] = {{0.0f, 0.0f, 0.0f}, {2000.0f, -3000.0f, 1500.0f}, {-1500.0f, 500.0f, -2500.0f}};
+
+        for (const math::vector3f &offset : offsets) {
+            core::SpaceMap maps[] = {core::SpaceMap(0.25f), core::SpaceMap(1.0f), core::SpaceMap(4.0f)};
+            std::vector<math::bound3f> boxes;
+            for (const auto &[center, axis] : layout) {
+                math::vector3f h = {0.1f, 0.1f, 0.1f};
+                h.flat[axis] = 3.0f;
+                const math::vector3f c = center + offset;
+                boxes.push_back({c.x - h.x, c.y - h.y, c.z - h.z, c.x + h.x, c.y + h.y, c.z + h.z});
+                for (auto &map : maps) {
+                    map.addObject(boxes.back());
+                }
+            }
+            const auto matches = [&](const math::vector3f &start, const Ids &expected) {
+                const math::vector3f dir = {20.0f, 0.0f, 0.0f};
+                Ids brute;
+                for (core::SpaceMap::ObjectId i = 0; i < boxes.size(); i++) {
+                    if (math::intersectSegmentBBox(start, dir, boxes[i])) {
+                        brute.push_back(i);
+                    }
+                }
+                bool result = brute == expected;
+                for (const auto &map : maps) {
+                    Ids along;
+                    map.nearestObjectsAlongTheRay(start, dir, [&along](core::SpaceMap::ObjectId id) { along.push_back(id); return false; });
+                    std::sort(along.begin(), along.end());
+                    result = result && along == expected;
+                }
+                if (!result) {
+                    api.platform->logMsg("[CHECK FAILED] offset %d, ray (%f, %f, %f)", int(&offset - offsets), start.x, start.y, start.z);
+                }
+                return result;
+            };
+
+            for (core::SpaceMap::ObjectId i = 0; i < boxes.size(); i++) {
+                for (const float side : {-1.0f, 1.0f}) {
+                    math::vector3f start = layout[i].first + offset;
+                    start.x -= 10.0f;
+                    start.flat[layout[i].second] += side * 2.8f;
+                    EXPECT_TRUE(matches(start, Ids({i})));
+                    start.flat[layout[i].second] += side * 0.3f;
+                    EXPECT_TRUE(matches(start, Ids()));
+                }
+            }
+        }
+
+        return true;
+    }
+
+    bool util_space_map_ray_growing_box_test(const API &api) {
+        using Ids = std::vector<core::SpaceMap::ObjectId>;
+        const auto tall = [](float height) {
+            return math::bound3f{0.4f, -0.5f * height, -0.1f, 0.6f, 0.5f * height, 0.1f};
+        };
+
+        for (const float cellSize : {0.25f, 1.0f, 4.0f}) {
+            core::SpaceMap map (cellSize);
+            const auto trace = [&map](float y) {
+                Ids along;
+                map.nearestObjectsAlongTheRay({-10.0f, y, 0.0f}, {20.0f, 0.0f, 0.0f}, [&along](core::SpaceMap::ObjectId id) { along.push_back(id); return true; });
+                return along;
+            };
+
+            const auto id = map.addObject(tall(0.5f));
+            EXPECT_TRUE(trace(0.0f) == Ids({id}));
+            EXPECT_TRUE(trace(5.0f).empty());
+            map.moveObject(id, tall(12.0f));
+            EXPECT_TRUE(trace(0.0f) == Ids({id}));
+            EXPECT_TRUE(trace(5.0f) == Ids({id}));
+            map.moveObject(id, tall(0.5f));
+            EXPECT_TRUE(trace(0.0f) == Ids({id}));
+            EXPECT_TRUE(trace(5.0f).empty());
+        }
+
+        return true;
+    }
+
     bool util_random_source_test(const API &api) {
         util::RandomSource a (42, 7), b (42, 7), otherSeed (43, 7), otherSeq (42, 8);
         int seedDiffs = 0, seqDiffs = 0;
@@ -1914,6 +1997,8 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_ray_check_result_test);
         REGISTER_UNIT_TEST(util_space_map_ray_boundary_segments_test);
         REGISTER_UNIT_TEST(util_space_map_ray_cell_size_test);
+        REGISTER_UNIT_TEST(util_space_map_ray_elongated_and_far_boxes_test);
+        REGISTER_UNIT_TEST(util_space_map_ray_growing_box_test);
         REGISTER_UNIT_TEST(util_random_source_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_on_remove_test);
