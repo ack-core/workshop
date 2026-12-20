@@ -1,6 +1,6 @@
 
 #include "runner.h"
-#include <mutex>
+#include <atomic>
 
 namespace test {
     bool platform_uniquty_test(const API &api) {
@@ -1129,7 +1129,7 @@ namespace test {
         void init(const API &api) override {
             for (int i = 0; i < TASKS_COUNT; i++) {
                 api.platform->executeAsync(std::make_unique<LoggingTask>(_log, i));
-                _syncMainOrDestroy[i] = _log.find('M', i) != std::string::npos || _log.find('D', i) != std::string::npos;
+                _syncMainOrDestroy[i] = _log.counts[MAIN][i] + _log.counts[DESTROY][i] != 0;
             }
             auto task = std::make_unique<foundation::CommonAsyncTask<Context>>([](Context &) {}, [this](Context &ctx) {
                 _useCountInMain = ctx.shared.use_count();
@@ -1139,19 +1139,14 @@ namespace test {
         }
         bool testResult(const API &api) override {
             EXPECT_FALSE(api.platform->isAsyncWorkInProgress());
-            EXPECT_EQ(_log.entries.size(), std::size_t(TASKS_COUNT * 6));
-            std::string mainOrder;
-            for (std::size_t p = 0; p < _log.entries.size(); p += 2) {
-                if (_log.entries[p] == 'M') {
-                    mainOrder += _log.entries[p + 1];
-                }
-            }
-            EXPECT_EQ(mainOrder, "0123");
             for (int i = 0; i < TASKS_COUNT; i++) {
                 EXPECT_FALSE(_syncMainOrDestroy[i]);
-                EXPECT_LT(_log.find('B', i), _log.find('M', i));
-                EXPECT_LT(_log.find('M', i), _log.find('D', i));
-                EXPECT_LT(_log.find('D', i), _log.entries.size());
+                EXPECT_EQ(_log.counts[BACKGROUND][i], 1);
+                EXPECT_EQ(_log.counts[MAIN][i], 1);
+                EXPECT_EQ(_log.counts[DESTROY][i], 1);
+                EXPECT_LT(_log.stamps[BACKGROUND][i], _log.stamps[MAIN][i]);
+                EXPECT_LT(_log.stamps[MAIN][i], _log.stamps[DESTROY][i]);
+                EXPECT_LT(i == 0 ? 0 : _log.stamps[MAIN][i - 1], _log.stamps[MAIN][i]);
             }
             EXPECT_EQ(_useCountInMain, 2);
             EXPECT_EQ(_shared.use_count(), 1);
@@ -1159,31 +1154,23 @@ namespace test {
         }
 
     private:
+        static constexpr int TASKS_COUNT = 4;
+        enum Stage { BACKGROUND, MAIN, DESTROY };
         struct Log {
-            std::mutex mutex;
-            std::string entries;
-            void add(char stage, int index) {
-                std::lock_guard<std::mutex> guard(mutex);
-                entries += stage;
-                entries += char('0' + index);
-            }
-            std::size_t find(char stage, int index) {
-                std::lock_guard<std::mutex> guard(mutex);
-                const char entry[] = {stage, char('0' + index), 0};
-                for (std::size_t p = 0; p < entries.size(); p += 2) {
-                    if (entries.compare(p, 2, entry) == 0) {
-                        return p;
-                    }
-                }
-                return std::string::npos;
+            std::atomic<int> sequence = 0;
+            int stamps[3][TASKS_COUNT] = {};
+            int counts[3][TASKS_COUNT] = {};
+            void add(Stage stage, int index) {
+                stamps[stage][index] = ++sequence;
+                counts[stage][index]++;
             }
         };
         class LoggingTask : public foundation::AsyncTask {
         public:
             LoggingTask(Log &log, int index) : _log(log), _index(index) {}
-            ~LoggingTask() override { _log.add('D', _index); }
-            void executeInBackground() override { _log.add('B', _index); }
-            void executeInMainThread() override { _log.add('M', _index); }
+            ~LoggingTask() override { _log.add(DESTROY, _index); }
+            void executeInBackground() override { _log.add(BACKGROUND, _index); }
+            void executeInMainThread() override { _log.add(MAIN, _index); }
 
         private:
             Log &_log;
@@ -1192,7 +1179,6 @@ namespace test {
         struct Context {
             std::shared_ptr<int> shared;
         };
-        static constexpr int TASKS_COUNT = 4;
         Log _log;
         bool _syncMainOrDestroy[TASKS_COUNT] = {};
         std::shared_ptr<int> _shared = std::make_shared<int>(0);
