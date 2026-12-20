@@ -986,6 +986,68 @@ namespace test {
         EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc.data(), layout), nullptr);
         return true;
     }
+
+    bool shader_prefixed_names_after_operators_test(const API& api) {
+        // 'output_', 'input_', 'const_' and 'frame_' names are substituted right after operators, but not inside other names
+        //
+        const char* shaderSrc = R"(
+            const {
+                level : float4
+                mask : int4
+            }
+            inout {
+                uv : float2
+                index : int1
+                flag : uint1
+            }
+            fndef getDepth(float1 v) -> float1 {
+                return v>0.5?const_level.z:frame_rtBounds.x;
+            }
+            vssrc {
+                output_index = repeat_ID%const_mask.x;
+                output_flag = uint1(repeat_ID>const_mask.y)|uint1(repeat_ID<const_mask.z);
+                output_uv = (repeat_ID&1)!=0?frame_rtBounds.xy:-frame_rtBounds.zw;
+                output_position = float4(output_uv, getDepth(0.5), 1.0);
+            }
+            fssrc {
+                if (!(input_flag>0u)) { _discard(); }
+                float1 k = input_uv.x<const_level.x?const_level.y:input_uv.y;
+                int1 i = input_index&const_mask.w|input_index^1;
+                output_color[0] = float4(k, float1(i), float1(~input_flag&1u), 1.0);
+            }
+        )";
+        const char* localsSrc = R"(
+            vssrc {
+                float2 myinput_uv = float2(0.5, 0.5);
+                float1 lastoutput_value = myinput_uv.x;
+                output_position = float4(myinput_uv, lastoutput_value, 1.0);
+            }
+            fssrc {
+                float1 myconst_k = 0.5;
+                float1 keyframe_t = myconst_k * 2.0;
+                output_color[0] = float4(myconst_k, keyframe_t, 0.0, 1.0);
+            }
+        )";
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 4
+        };
+        std::string error = "dirty";
+        const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(shaderSrc, layout, error);
+        EXPECT_EQ(vs.empty(), false);
+        EXPECT_EQ(fs.empty(), false);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_EQ(constLength, 32);
+        EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, layout), nullptr);
+
+        const auto &[localsVs, localsFs, localsConstLength] = foundation::makePlatformShaderSource(localsSrc, layout, error);
+        EXPECT_NOT_EQ(localsVs.find("myinput_uv"), std::string::npos);
+        EXPECT_NOT_EQ(localsVs.find("lastoutput_value"), std::string::npos);
+        EXPECT_NOT_EQ(localsFs.find("myconst_k"), std::string::npos);
+        EXPECT_NOT_EQ(localsFs.find("keyframe_t"), std::string::npos);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_NOT_EQ(api.rendering->createShader(localsSrc, layout), nullptr);
+        return true;
+    }
 }
 
 namespace test {
@@ -1016,5 +1078,6 @@ namespace test {
         REGISTER_UNIT_TEST(shader_fndef_body_features_test);
         REGISTER_UNIT_TEST(shader_fndef_fragment_only_features_test);
         REGISTER_UNIT_TEST(shader_fndef_signature_types_test);
+        REGISTER_UNIT_TEST(shader_prefixed_names_after_operators_test);
     }
 }
