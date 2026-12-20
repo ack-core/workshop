@@ -1,5 +1,6 @@
 
 #include "runner.h"
+#include <mutex>
 
 namespace test {
     bool platform_uniquty_test(const API &api) {
@@ -1119,6 +1120,86 @@ namespace test {
     };
 }
 
+namespace test {
+    class platform_custom_async_task_lifecycle_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<platform_custom_async_task_lifecycle_test>();
+        }
+        void init(const API &api) override {
+            for (int i = 0; i < TASKS_COUNT; i++) {
+                api.platform->executeAsync(std::make_unique<LoggingTask>(_log, i));
+                _syncMainOrDestroy[i] = _log.find('M', i) != std::string::npos || _log.find('D', i) != std::string::npos;
+            }
+            auto task = std::make_unique<foundation::CommonAsyncTask<Context>>([](Context &) {}, [this](Context &ctx) {
+                _useCountInMain = ctx.shared.use_count();
+            });
+            task->shared = _shared;
+            api.platform->executeAsync(std::move(task));
+        }
+        bool testResult(const API &api) override {
+            EXPECT_FALSE(api.platform->isAsyncWorkInProgress());
+            EXPECT_EQ(_log.entries.size(), std::size_t(TASKS_COUNT * 6));
+            std::string mainOrder;
+            for (std::size_t p = 0; p < _log.entries.size(); p += 2) {
+                if (_log.entries[p] == 'M') {
+                    mainOrder += _log.entries[p + 1];
+                }
+            }
+            EXPECT_EQ(mainOrder, "0123");
+            for (int i = 0; i < TASKS_COUNT; i++) {
+                EXPECT_FALSE(_syncMainOrDestroy[i]);
+                EXPECT_LT(_log.find('B', i), _log.find('M', i));
+                EXPECT_LT(_log.find('M', i), _log.find('D', i));
+                EXPECT_LT(_log.find('D', i), _log.entries.size());
+            }
+            EXPECT_EQ(_useCountInMain, 2);
+            EXPECT_EQ(_shared.use_count(), 1);
+            return true;
+        }
+
+    private:
+        struct Log {
+            std::mutex mutex;
+            std::string entries;
+            void add(char stage, int index) {
+                std::lock_guard<std::mutex> guard(mutex);
+                entries += stage;
+                entries += char('0' + index);
+            }
+            std::size_t find(char stage, int index) {
+                std::lock_guard<std::mutex> guard(mutex);
+                const char entry[] = {stage, char('0' + index), 0};
+                for (std::size_t p = 0; p < entries.size(); p += 2) {
+                    if (entries.compare(p, 2, entry) == 0) {
+                        return p;
+                    }
+                }
+                return std::string::npos;
+            }
+        };
+        class LoggingTask : public foundation::AsyncTask {
+        public:
+            LoggingTask(Log &log, int index) : _log(log), _index(index) {}
+            ~LoggingTask() override { _log.add('D', _index); }
+            void executeInBackground() override { _log.add('B', _index); }
+            void executeInMainThread() override { _log.add('M', _index); }
+
+        private:
+            Log &_log;
+            int _index;
+        };
+        struct Context {
+            std::shared_ptr<int> shared;
+        };
+        static constexpr int TASKS_COUNT = 4;
+        Log _log;
+        bool _syncMainOrDestroy[TASKS_COUNT] = {};
+        std::shared_ptr<int> _shared = std::make_shared<int>(0);
+        long _useCountInMain = 0;
+    };
+}
+
 
 namespace test {
     void registerPlatformTests(TestRunner& runner) {
@@ -1152,5 +1233,6 @@ namespace test {
         REGISTER_STEP_TEST(platform_execute_async_test);
         REGISTER_STEP_TEST(platform_async_work_in_progress_test);
         REGISTER_STEP_TEST(platform_async_task_order_and_nesting_test);
+        REGISTER_STEP_TEST(platform_custom_async_task_lifecycle_test);
     }
 }
