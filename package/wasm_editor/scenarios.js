@@ -309,10 +309,11 @@ module.exports = {
         await ACTION(page, 'button_resource_edit');
         await EXPECT_VISIBLE(page, 'voxel_mesh_edit_1');
         await EXPECT_TRUE(page, `() => (${animations})() == 'attack,death,idle,walk'`);
-        await ACTION(page, 'inspect_mesh_anim_list', 'walk');
-        await EXPECT_TRUE(page, () => testing_value('inspect_mesh_anim_name') == 'walk');
+        await ACTION(page, 'inspect_mesh_anim_list', 'idle');
+        await EXPECT_TRUE(page, () => testing_value('inspect_mesh_anim_name') == 'idle');
         await ACTION(page, 'button_mesh_anim_delete');
-        await EXPECT_TRUE(page, `() => (${animations})() == 'attack,death,idle'`);
+        await EXPECT_TRUE(page, `() => (${animations})() == 'attack,death,walk'`);
+        await EXPECT_TRUE(page, () => Number(testing_value('inspect_mesh_anim_last')) > 0);
         await EXPECT_TRUE(page, () => document.getElementById('inspect_mesh_anim_list').selectedIndex == 0);
         await EXPECT_TRUE(page, () => testing_value('inspect_mesh_anim_name') == document.getElementById('inspect_mesh_anim_list').value);
         await EXPECT_TRUE(page, () => document.getElementById('inspect_mesh_frame').min == testing_value('inspect_mesh_anim_first'));
