@@ -315,6 +315,14 @@ module.exports = {
         await EXPECT_TRUE(page, `() => (${animations})() == 'attack,death,idle'`);
         await EXPECT_TRUE(page, () => document.getElementById('inspect_mesh_anim_list').selectedIndex == 0);
         await EXPECT_TRUE(page, () => testing_value('inspect_mesh_anim_name') == document.getElementById('inspect_mesh_anim_list').value);
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_mesh_frame').min == testing_value('inspect_mesh_anim_first'));
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_mesh_frame').max == testing_value('inspect_mesh_anim_last'));
+        await page.evaluate(() => {
+            const slider = document.getElementById('inspect_mesh_frame');
+            slider.value = slider.max;
+            slider.dispatchEvent(new Event('input'));
+        });
+        await EXPECT_TRUE(page, () => testing_value('inspect_mesh_frame') == testing_value('inspect_mesh_anim_last'));
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
     },
     scenario_particles_emission_time: async page => {
