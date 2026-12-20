@@ -945,6 +945,47 @@ namespace test {
         EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, layout), nullptr);
         return true;
     }
+
+    bool shader_fndef_signature_types_test(const API& api) {
+        // 'fndef' accepts empty parameter lists and every code type as parameter and return type
+        //
+        const std::string chain = R"(
+                uint4 a = packU4(int3(one(), 2, 3), uint2(uint1(4), uint1(5)), 0.5);
+                int3 b = toI3(toI4(a, float3(1.0, 2.0, 3.0), one()), a.xyz, a.w);
+                uint1 c = toU1(toU2(toU3(toI2(b, float2(0.5, 0.5), one()), a, a.x), b.xy, a.y), float4(1.0, 1.0, 1.0, 1.0), b.z);
+                float4 d = zero() + float4(toF2(toF1(c, toI4(a, float3(0.0, 0.0, 0.0), b.x), 0.25), b.xy, c), 0.0, 1.0);
+        )";
+        const std::string shaderSrc = R"(
+            fndef zero() -> float4 { return float4(0.0, 0.0, 0.0, 0.0); }
+            fndef one() -> int1 { return 1; }
+            fndef packU4(int3 a, uint2 b, float1 c) -> uint4 { return uint4(uint3(a), b.x + uint1(c)); }
+            fndef toI4(uint4 a, float3 b, int1 c) -> int4 { return int4(a) + int4(int3(b), c); }
+            fndef toI3(int4 a, uint3 b, uint1 c) -> int3 { return a.xyz + int3(b) * int1(c); }
+            fndef toI2(int3 a, float2 b, int1 c) -> int2 { return a.xy + int2(b) * c; }
+            fndef toU3(int2 a, uint4 b, uint1 c) -> uint3 { return uint3(uint2(a), c) + b.xyz; }
+            fndef toU2(uint3 a, int2 b, uint1 c) -> uint2 { return a.xy * c + uint2(b); }
+            fndef toU1(uint2 a, float4 b, int1 c) -> uint1 { return a.x + uint1(b.w) + uint1(c); }
+            fndef toF1(uint1 a, int4 b, float1 c) -> float1 { return float1(a) * c + float1(b.x); }
+            fndef toF2(float1 a, int2 b, uint1 c) -> float2 { return float2(b) * a + float2(float1(c), 0.0); }
+            vssrc {)" + chain + R"(
+                output_position = d;
+            }
+            fssrc {)" + chain + R"(
+                output_color[0] = d;
+            }
+        )";
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 4
+        };
+        std::string error = "dirty";
+        const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(shaderSrc.data(), layout, error);
+        EXPECT_EQ(vs.empty(), false);
+        EXPECT_EQ(fs.empty(), false);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_EQ(constLength, 0);
+        EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc.data(), layout), nullptr);
+        return true;
+    }
 }
 
 namespace test {
@@ -974,5 +1015,6 @@ namespace test {
         REGISTER_UNIT_TEST(shader_header_blocks_repeated_and_empty_test);
         REGISTER_UNIT_TEST(shader_fndef_body_features_test);
         REGISTER_UNIT_TEST(shader_fndef_fragment_only_features_test);
+        REGISTER_UNIT_TEST(shader_fndef_signature_types_test);
     }
 }
