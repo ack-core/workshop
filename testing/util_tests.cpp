@@ -887,6 +887,52 @@ namespace test {
         return true;
     }
 
+    bool util_description_serialize_repeated_blocks_test(const API &api) {
+        const std::string text = util::Description::serialize(util::Description::parse(
+            "item { x : integer[2] = 1 2 tag : string = \"a\" sub { y : number = 0.5 } sub { y : number = 1.5 } } "
+            "item { x : integer = 3 } item { } "
+            "a : integer[2] = 1 2 a { z : bool = true } a : integer = 3"
+        ));
+        EXPECT_EQ(text,
+            "a : integer[2] = 1  2\r\n"
+            "a {\r\n"
+            "    z : bool = true\r\n"
+            "}\r\n\r\n"
+            "a : integer = 3\r\n"
+            "item {\r\n"
+            "    sub {\r\n"
+            "        y : number = 0.5000\r\n"
+            "    }\r\n\r\n"
+            "    sub {\r\n"
+            "        y : number = 1.5000\r\n"
+            "    }\r\n\r\n"
+            "    tag : string = \"a\"\r\n"
+            "    x : integer[2] = 1  2\r\n"
+            "}\r\n\r\n"
+            "item {\r\n"
+            "    x : integer = 3\r\n"
+            "}\r\n\r\n"
+            "item {\r\n"
+            "}\r\n\r\n"
+        );
+
+        const util::Description desc = util::Description::parse(text);
+        const std::vector<const util::Description *> items = desc.getDescriptions("item");
+        EXPECT_EQ(items.size(), 3u);
+        EXPECT_EQ(items[0]->getIntegers("x"), std::vector<std::int64_t>({1, 2}));
+        EXPECT_EQ(items[1]->getIntegers("x"), std::vector<std::int64_t>({3}));
+        EXPECT_TRUE(items[2]->getIntegers("x").empty());
+        const std::vector<const util::Description *> subs = items[0]->getDescriptions("sub");
+        EXPECT_EQ(subs.size(), 2u);
+        EXPECT_EQ_F(*subs[0]->getNumber("y"), 0.5f);
+        EXPECT_EQ_F(*subs[1]->getNumber("y"), 1.5f);
+        EXPECT_EQ(desc.getIntegers("a"), std::vector<std::int64_t>({1, 2, 3}));
+        EXPECT_EQ(desc.getDescriptions("a").size(), 1u);
+        EXPECT_EQ(util::Description::serialize(desc), text);
+
+        return true;
+    }
+
     bool util_description_collections_test(const API &api) {
         util::Description desc;
         desc.setInteger("a", 1);
@@ -1975,6 +2021,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_description_serialize_test);
         REGISTER_UNIT_TEST(util_description_serialize_text_test);
         REGISTER_UNIT_TEST(util_description_serialize_mixed_types_test);
+        REGISTER_UNIT_TEST(util_description_serialize_repeated_blocks_test);
         REGISTER_UNIT_TEST(util_description_collections_test);
         REGISTER_UNIT_TEST(util_description_typed_arrays_parse_test);
         REGISTER_UNIT_TEST(util_description_typed_arrays_serialize_test);
