@@ -1425,6 +1425,179 @@ namespace test {
 }
 
 namespace test {
+    class resource_provider_ground_files_base : public resource_provider_invalid_files_base {
+    protected:
+        struct Voxel {
+            std::int16_t x, y, z;
+            std::uint8_t color, mask, scaleX, scaleY, scaleZ, reserved;
+            bool operator==(const Voxel &other) const { return x == other.x && y == other.y && z == other.z && color == other.color; }
+        };
+
+        static constexpr Voxel SOURCE[5] = { {1, 2, 3, 5, 0, 1, 1, 1}, {4, 5, 6, 6, 0, 1, 0, 1}, {7, -8, 9, 7, 0, 2, 1, 1}, {0, 0, 0, 8, 0, 1, 1, 0}, {-10, 11, 12, 9, 0, 1, 1, 3} };
+
+        void _load(const API &api, util::callback<void(const Bytes &, const Bytes &)> &&completion) {
+            api.platform->loadFile("resource_provider_tests/resource_provider_texture_lum8_texels_test.png", [api, completion = std::move(completion)](ByteDataPtr &&data, std::size_t size) mutable {
+                api.platform->loadFile("resource_provider_tests/resource_provider_ground_vegetation_entries_test.png", [texture = Bytes(data.get(), data.get() + size), completion = std::move(completion)](ByteDataPtr &&data, std::size_t size) mutable {
+                    completion(texture, Bytes(data.get(), data.get() + size));
+                });
+            });
+        }
+        static Bytes _ground(const Bytes &texture, const Bytes &map, bool withMap, std::uint32_t entriesCount) {
+            const std::string desc = "vegetation { color : integer = 1 geometry : integer = 0 } vegetation { color : integer = 2 geometry : integer = 2 } vegetation { color : integer = 1 } vegetation { color : integer = 1 }";
+            Bytes voxmesh;
+            _put(voxmesh, 2);
+            _put(voxmesh, 3);
+            voxmesh.insert(voxmesh.end(), reinterpret_cast<const std::uint8_t *>(SOURCE), reinterpret_cast<const std::uint8_t *>(SOURCE + 3));
+            _put(voxmesh, 2);
+            voxmesh.insert(voxmesh.end(), reinterpret_cast<const std::uint8_t *>(SOURCE + 3), reinterpret_cast<const std::uint8_t *>(SOURCE + 5));
+
+            Bytes data;
+            _put(data, "GROUND");
+            data.resize(16);
+            _put(data, 1, 3);
+            _put(data, std::uint32_t(desc.size()));
+            _put(data, desc);
+            _put(data, 3, 2);
+            _put(data, 0, 8 * 3);
+            _put(data, 0, 3);
+
+            const std::uint32_t textureOffset = std::uint32_t(data.size() + 20 + 32);
+            const std::uint32_t mapOffset = textureOffset + std::uint32_t(texture.size());
+            const std::uint32_t voxmeshOffset = mapOffset + std::uint32_t(map.size());
+            _put(data, entriesCount);
+            _put(data, textureOffset);
+            _put(data, std::uint32_t(texture.size()));
+            _put(data, withMap ? mapOffset : 0);
+            _put(data, withMap ? std::uint32_t(map.size()) : 0);
+            _put(data, textureOffset);
+            _put(data, std::uint32_t(texture.size()));
+            _put(data, voxmeshOffset);
+            _put(data, std::uint32_t(voxmesh.size()));
+            _put(data, textureOffset);
+            _put(data, 0);
+            _put(data, textureOffset);
+            _put(data, std::uint32_t(texture.size()));
+            data.insert(data.end(), texture.begin(), texture.end());
+            data.insert(data.end(), map.begin(), map.end());
+            data.insert(data.end(), voxmesh.begin(), voxmesh.end());
+            return data;
+        }
+    };
+}
+
+namespace test {
+    class resource_provider_ground_vegetation_entries_test : public resource_provider_ground_files_base {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<resource_provider_ground_vegetation_entries_test>();
+        }
+        void init(const API &api) override {
+            _load(api, [this, api](const Bytes &texture, const Bytes &map) {
+                _files.emplace_back("resource_provider_tests/vegetation_ground.grd", _ground(texture, map, true, 4));
+                _steps.emplace_back([this] {
+                    _provider->getOrLoadGround("resource_provider_tests/vegetation_ground", [this](const Mesh &, const Texture &, const resource::GroundMapDescription &desc) {
+                        for (const resource::GroundMapDescription::Vegetation &item : desc.vegetation) {
+                            _mapIndexes.emplace_back(item.mapIndex);
+                            _textures.emplace_back(item.texture);
+                            for (const auto &frame : item.voxmesh) {
+                                const Voxel *voxels = reinterpret_cast<const Voxel *>(frame.second.get());
+                                _voxels.emplace_back(voxels, voxels + frame.first);
+                            }
+                        }
+                        _mapEqual = desc.map && std::memcmp(desc.map.get(), _mapPixels().data(), 100) == 0;
+                        _next();
+                    });
+                });
+                _start(api);
+            });
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_mapIndexes == std::vector<std::uint8_t>({0, 1, 0}));
+            EXPECT_EQ(_textures.size(), 3);
+            EXPECT_NOT_EQ(_textures[0], nullptr);
+            EXPECT_EQ(_textures[0]->getWidth(), 4);
+            EXPECT_EQ(_textures[0]->getHeight(), 4);
+            EXPECT_EQ(_textures[0]->getFormat(), foundation::RenderTextureFormat::R8UN);
+            EXPECT_EQ(_textures[1], nullptr);
+            EXPECT_NOT_EQ(_textures[2], nullptr);
+            EXPECT_EQ(_textures[2]->getWidth(), 4);
+            EXPECT_EQ(_textures[2]->getFormat(), foundation::RenderTextureFormat::R8UN);
+            EXPECT_EQ(_voxels.size(), 2);
+            EXPECT_TRUE(_voxels[0] == std::vector<Voxel>({SOURCE[0], SOURCE[2]}));
+            EXPECT_TRUE(_voxels[1] == std::vector<Voxel>({SOURCE[4]}));
+            EXPECT_TRUE(_mapEqual);
+            return true;
+        }
+
+    private:
+        static std::vector<std::uint8_t> _mapPixels() {
+            std::vector<std::uint8_t> result;
+            for (std::uint8_t i = 0; i < 25; i++) {
+                result.insert(result.end(), {std::uint8_t(10 * i), std::uint8_t(250 - 10 * i), i, 255});
+            }
+            return result;
+        }
+
+        std::vector<std::uint8_t> _mapIndexes;
+        std::vector<Texture> _textures;
+        std::vector<std::vector<Voxel>> _voxels;
+        bool _mapEqual = false;
+    };
+}
+
+namespace test {
+    class resource_provider_ground_map_and_count_test : public resource_provider_ground_files_base {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<resource_provider_ground_map_and_count_test>();
+        }
+        void init(const API &api) override {
+            _load(api, [this, api](const Bytes &texture, const Bytes &map) {
+                _files.emplace_back("resource_provider_tests/vegetation_ground_nomap.grd", _ground(texture, map, false, 4));
+                _files.emplace_back("resource_provider_tests/vegetation_ground_count.grd", _ground(texture, map, true, 3));
+                _steps.emplace_back([this] {
+                    _provider->getOrLoadGround("resource_provider_tests/vegetation_ground_nomap", [this](const Mesh &mesh, const Texture &, const resource::GroundMapDescription &desc) {
+                        _noMapMesh = mesh;
+                        _noMapEmpty = desc.map == nullptr;
+                        _noMapVegetation = desc.vegetation.size();
+                        _next();
+                    });
+                });
+                _steps.emplace_back([this] {
+                    _provider->getOrLoadGround("resource_provider_tests/vegetation_ground_count", [this](const Mesh &mesh, const Texture &texture, const resource::GroundMapDescription &) {
+                        _countLoaded = true;
+                        _countMesh = mesh;
+                        _countTexture = texture;
+                        _groundsCount = _stats().groundsCount;
+                        _next();
+                    });
+                });
+                _start(api);
+            });
+        }
+        bool testResult(const API &api) override {
+            EXPECT_NOT_EQ(_noMapMesh, nullptr);
+            EXPECT_TRUE(_noMapEmpty);
+            EXPECT_EQ(_noMapVegetation, 3);
+            EXPECT_TRUE(_countLoaded);
+            EXPECT_EQ(_countMesh, nullptr);
+            EXPECT_EQ(_countTexture, nullptr);
+            EXPECT_EQ(_groundsCount, 1);
+            return true;
+        }
+
+    private:
+        Mesh _noMapMesh;
+        Mesh _countMesh;
+        Texture _countTexture;
+        std::size_t _noMapVegetation = 0;
+        std::size_t _groundsCount = 0;
+        bool _noMapEmpty = false;
+        bool _countLoaded = false;
+    };
+}
+
+namespace test {
     void registerResourceProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(resource_provider_non_uniquity_test);
         REGISTER_UNIT_TEST(resource_provider_prefabs_test);
@@ -1446,6 +1619,8 @@ namespace test {
         REGISTER_STEP_TEST(resource_provider_invalid_emitter_and_description_test);
         REGISTER_STEP_TEST(resource_provider_invalid_ground_and_mesh_test);
         REGISTER_STEP_TEST(resource_provider_voxel_mesh_offset_and_bounds_test);
+        REGISTER_STEP_TEST(resource_provider_ground_vegetation_entries_test);
+        REGISTER_STEP_TEST(resource_provider_ground_map_and_count_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_cube_texture_faces_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_rgba8_texels_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_lum8_texels_test);
