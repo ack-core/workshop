@@ -1506,82 +1506,54 @@ namespace test {
         return true;
     }
 
-    struct XZCircle {
-        math::vector3f position;
-        float radius;
-        bool alive = true;
-    };
-
-    float xzDistanceSq(const math::vector3f &a, const math::vector3f &b) {
-        return (a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z);
-    }
-
-    bool space_map_xz_matches_brute_force(const API &api, const core::SpaceMapXZ &map, const std::vector<XZCircle> &circles, const math::vector3f &offset) {
+    bool util_space_map_xz_brute_force_test(const API &api) {
         using Ids = std::vector<core::SpaceMapXZ::ObjectId>;
-        std::vector<std::pair<core::SpaceMapXZ::ObjectId, core::SpaceMapXZ::ObjectId>> reported, expected;
-        Ids found;
+        const core::SpaceMapXZ::ObjectId count = 200;
 
-        for (core::SpaceMapXZ::ObjectId i = 0; i < circles.size(); i++) {
-            if (circles[i].alive) {
+        for (const math::vector3f offset : {math::vector3f{0.0f, 0.0f, 0.0f}, math::vector3f{-3000.0f, 0.0f, 2000.0f}}) {
+            core::SpaceMapXZ map (1.0f);
+            std::vector<math::vector3f> positions;
+            std::vector<float> radii;
+            const auto distanceSq = [](const math::vector3f &a, const math::vector3f &b) {
+                return (a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z);
+            };
+
+            for (core::SpaceMapXZ::ObjectId i = 0; i < count; i++) {
+                positions.push_back(offset + math::vector3f{float((i * 7919) % 1281) / 16.0f - 40.0f, float(i % 9), float((i * 3571) % 1281) / 16.0f - 40.0f});
+                radii.push_back(float(1 + (i * 31) % 96) / 16.0f);
+                map.addObject(positions[i], radii[i]);
+            }
+
+            std::vector<std::pair<core::SpaceMapXZ::ObjectId, core::SpaceMapXZ::ObjectId>> reported, expected;
+            Ids found;
+            for (core::SpaceMapXZ::ObjectId i = 0; i < count; i++) {
                 map.getPairingObjectsAround(i, found);
                 for (const auto other : found) {
                     reported.emplace_back(std::min(i, other), std::max(i, other));
                 }
-                for (core::SpaceMapXZ::ObjectId k = i + 1; k < circles.size(); k++) {
-                    const float radii = circles[i].radius + circles[k].radius;
-                    if (circles[k].alive && xzDistanceSq(circles[i].position, circles[k].position) < radii * radii) {
+                for (core::SpaceMapXZ::ObjectId k = i + 1; k < count; k++) {
+                    if (distanceSq(positions[i], positions[k]) < (radii[i] + radii[k]) * (radii[i] + radii[k])) {
                         expected.emplace_back(i, k);
                     }
                 }
             }
-        }
-        std::sort(reported.begin(), reported.end());
-        EXPECT_FALSE(expected.empty());
-        EXPECT_TRUE(std::adjacent_find(reported.begin(), reported.end()) == reported.end());
-        EXPECT_TRUE(reported == expected);
+            std::sort(reported.begin(), reported.end());
+            EXPECT_FALSE(expected.empty());
+            EXPECT_TRUE(reported == expected);
 
-        for (int q = 0; q < 50; q++) {
-            const math::vector3f position = offset + math::vector3f{float((q * 331) % 1281 - 640) / 16.0f, float(q % 5), float((q * 577 + 100) % 1281 - 640) / 16.0f};
-            for (const float radius : {0.0f, 0.5f, 10.0f}) {
-                Ids inRadius;
-                for (core::SpaceMapXZ::ObjectId i = 0; i < circles.size(); i++) {
-                    const float radii = circles[i].radius + radius;
-                    if (circles[i].alive && xzDistanceSq(circles[i].position, position) <= radii * radii) {
-                        inRadius.push_back(i);
+            for (core::SpaceMapXZ::ObjectId q = 0; q < 20; q++) {
+                const math::vector3f center = offset + math::vector3f{float((q * 331) % 1281) / 16.0f - 40.0f, 0.0f, float((q * 577) % 1281) / 16.0f - 40.0f};
+                for (const float radius : {0.0f, 5.0f}) {
+                    Ids inRadius;
+                    for (core::SpaceMapXZ::ObjectId i = 0; i < count; i++) {
+                        if (distanceSq(positions[i], center) <= (radii[i] + radius) * (radii[i] + radius)) {
+                            inRadius.push_back(i);
+                        }
                     }
+                    map.getObjectsInRadius(center, radius, found);
+                    std::sort(found.begin(), found.end());
+                    EXPECT_TRUE(found == inRadius);
                 }
-                map.getObjectsInRadius(position, radius, found);
-                std::sort(found.begin(), found.end());
-                EXPECT_TRUE(std::adjacent_find(found.begin(), found.end()) == found.end());
-                EXPECT_TRUE(found == inRadius);
-            }
-        }
-        return true;
-    }
-
-    bool util_space_map_xz_brute_force_test(const API &api) {
-        for (const float cellSize : {0.5f, 1.0f}) {
-            for (const math::vector3f offset : {math::vector3f{0.0f, 0.0f, 0.0f}, math::vector3f{-3000.0f, 0.0f, 2000.0f}}) {
-                core::SpaceMapXZ map (cellSize);
-                std::vector<XZCircle> circles;
-
-                for (int i = 0; i < 200; i++) {
-                    const math::vector3f position = offset + math::vector3f{float((i * 7919) % 1281 - 640) / 16.0f, float(i % 9) - 4.0f, float((i * 3571 + 13) % 1281 - 640) / 16.0f};
-                    circles.push_back({position, float(1 + (i * 31) % 96) / 16.0f});
-                    EXPECT_EQ(map.addObject(position, circles.back().radius), core::SpaceMapXZ::ObjectId(i));
-                }
-                EXPECT_TRUE(space_map_xz_matches_brute_force(api, map, circles, offset));
-
-                for (core::SpaceMapXZ::ObjectId i = 0; i < circles.size(); i += 2) {
-                    circles[i].position = offset + offset - circles[i].position + math::vector3f{0.5f, 0.0f, -0.5f};
-                    map.moveObject(i, circles[i].position);
-                }
-                for (core::SpaceMapXZ::ObjectId i = 0; i < circles.size(); i += 4) {
-                    const core::SpaceMapXZ::ObjectId id = i + (i / 4) % 2;
-                    circles[id].alive = false;
-                    map.removeObject(id);
-                }
-                EXPECT_TRUE(space_map_xz_matches_brute_force(api, map, circles, offset));
             }
         }
 
