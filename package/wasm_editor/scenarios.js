@@ -301,6 +301,31 @@ module.exports = {
         });
         await EXPECT_TRUE(page, () => testing_value('inspect_mesh_frame') == '23');
     },
+    scenario_voxel_mesh_animation_is_deleted: async page => {
+        const animations = () => [...document.getElementById('inspect_mesh_anim_list').options].map(o => o.value).sort().join();
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_10');
+        await ACTION(page, 'node_resource_list', 'meshes/knight');
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'voxel_mesh_edit_1');
+        await EXPECT_TRUE(page, `() => (${animations})() == 'attack,death,idle,walk'`);
+        await ACTION(page, 'inspect_mesh_anim_list', 'idle');
+        await EXPECT_TRUE(page, () => testing_value('inspect_mesh_anim_name') == 'idle');
+        await ACTION(page, 'button_mesh_anim_delete');
+        await EXPECT_TRUE(page, `() => (${animations})() == 'attack,death,walk'`);
+        await EXPECT_TRUE(page, () => Number(testing_value('inspect_mesh_anim_last')) > 0);
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_mesh_anim_list').selectedIndex == 0);
+        await EXPECT_TRUE(page, () => testing_value('inspect_mesh_anim_name') == document.getElementById('inspect_mesh_anim_list').value);
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_mesh_frame').min == testing_value('inspect_mesh_anim_first'));
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_mesh_frame').max == testing_value('inspect_mesh_anim_last'));
+        await page.evaluate(() => {
+            const slider = document.getElementById('inspect_mesh_frame');
+            slider.value = slider.max;
+            slider.dispatchEvent(new Event('input'));
+        });
+        await EXPECT_TRUE(page, () => testing_value('inspect_mesh_frame') == testing_value('inspect_mesh_anim_last'));
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
+    },
     scenario_particles_emission_time: async page => {
         const slide = value => page.evaluate(value => {
             const slider = document.getElementById('inspect_ptc_time_offset');
