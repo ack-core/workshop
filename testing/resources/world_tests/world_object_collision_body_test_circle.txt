@@ -1,0 +1,3 @@
+type : integer = 1
+mass : number = 1.0
+radius : number = 0.5

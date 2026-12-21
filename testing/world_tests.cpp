@@ -129,8 +129,61 @@ namespace test {
 }
 
 namespace test {
+    class world_object_collision_body_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<world_object_collision_body_test>();
+        }
+        void init(const API &api) override {
+            std::vector<std::uint8_t> data = {'P', 'R', 'E', 'F', 'A', 'B', 'S', '!', 2, 0, 0, 0};
+            for (const std::string str : {
+                PLAIN, "root { type : integer = 10 resourcePath : string = \"resource_provider_tests/resource_provider_voxel_mesh_loading_test\" }",
+                COLLIDING, "root { type : integer = 31 resourcePath : string = \"world_tests/world_object_collision_body_test_circle\" }"
+            }) {
+                const std::uint32_t size = std::uint32_t(str.length() + 5);
+                data.insert(data.end(), reinterpret_cast<const std::uint8_t *>(&size), reinterpret_cast<const std::uint8_t *>(&size) + 4);
+                data.insert(data.end(), str.begin(), str.end());
+                data.push_back(0);
+            }
+            _provider = resource::ResourceProvider::instance(api.platform, api.rendering);
+            _provider->setPrefabsData(data.data(), data.size());
+            _world = core::WorldInterface::instance(api.platform, _provider, api.scene, api.raycast, api.simulation);
+            _plain = _world->createObject(PLAIN);
+            _colliding = _world->createObject(COLLIDING);
+            _plain->loadResources([](core::WorldInterface::Object &) {});
+            _colliding->loadResources([](core::WorldInterface::Object &) {});
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_colliding->getCollisionBody() == nullptr);
+
+            _provider->update(0.0f);
+            _world->update(0.0f);
+            EXPECT_TRUE(_colliding->isLoaded());
+            EXPECT_TRUE(_plain->getCollisionBody() == nullptr);
+            EXPECT_TRUE(_colliding->getCollisionBody() != nullptr);
+            EXPECT_EQ_F(_colliding->getCollisionBody()->getRadius(), 0.5f);
+
+            _plain = nullptr;
+            _colliding = nullptr;
+            _world->update(0.0f);
+            return true;
+        }
+
+    private:
+        static constexpr const char *PLAIN = "prefabs/plain";
+        static constexpr const char *COLLIDING = "prefabs/colliding";
+
+        resource::ResourceProviderPtr _provider;
+        core::WorldInterfacePtr _world;
+        core::WorldInterface::ObjectPtr _plain;
+        core::WorldInterface::ObjectPtr _colliding;
+    };
+}
+
+namespace test {
     void registerWorldTests(TestRunner &runner) {
         REGISTER_STEP_TEST(world_statistics_test);
+        REGISTER_STEP_TEST(world_object_collision_body_test);
         REGISTER_PIXEL_TEST("world_tests", world_object_mesh_effect_test);
     }
 }
