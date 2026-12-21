@@ -1061,12 +1061,12 @@ namespace test {
             return std::make_unique<rendering_vertex_attribute_formats_test>();
         }
         void init(const API &api) override {
-            // 3x3 grid of quads, each instance checks one non-float attribute of a single vertex: green if decoded value is expected, red otherwise
+            // 4x4 grid of quads, each instance checks one non-float attribute of a single vertex: green if decoded value is expected, red otherwise
             //
             const char *shaderSrc = R"(
                 fixed {
-                    quad[4] : float2 = [0.0, 0.0][0.5, 0.0][0.0, -0.5][0.5, -0.5]
-                    offset[9] : float2 = [-0.9, 0.9][-0.3, 0.9][0.3, 0.9][-0.9, 0.3][-0.3, 0.3][0.3, 0.3][-0.9, -0.3][-0.3, -0.3][0.3, -0.3]
+                    quad[4] : float2 = [0.0, 0.0][0.4, 0.0][0.0, -0.4][0.4, -0.4]
+                    offset[14] : float2 = [-0.9, 0.9][-0.45, 0.9][0.0, 0.9][0.45, 0.9][-0.9, 0.45][-0.45, 0.45][0.0, 0.45][0.45, 0.45][-0.9, 0.0][-0.45, 0.0][0.0, 0.0][0.45, 0.0][-0.9, -0.45][-0.45, -0.45]
                 }
                 inout {
                     color : float4
@@ -1083,6 +1083,11 @@ namespace test {
                     if (index == 6) { diff = vertex_b4n - float4(1.0, 0.0, 0.2, 0.8); }
                     if (index == 7) { diff = float4(float(vertex_i1) + 100000.0, 0.0, 0.0, 0.0); }
                     if (index == 8) { diff = float4(float2(vertex_u2) - float2(3000000000.0, 7.0), 0.0, 0.0); }
+                    if (index == 9) { diff = float4(vertex_h2 - float2(1.0, -2.0), 0.0, 0.0); }
+                    if (index == 10) { diff = float4(vertex_s4) - float4(-1.0, 32767.0, -32768.0, 5.0); }
+                    if (index == 11) { diff = float4(float2(vertex_us2) - float2(65535.0, 2.0), 0.0, 0.0); }
+                    if (index == 12) { diff = float4(vertex_s2n - float2(-1.0, 0.5), 0.0, 0.0); }
+                    if (index == 13) { diff = vertex_us4n - float4(0.0, 1.0, 0.5, 0.2); }
                     float err = _dot(_abs(diff), float4(1.0, 1.0, 1.0, 1.0));
                     output_position = float4(fixed_quad[repeat_ID] + fixed_offset[instance_ID], 0.5, 1.0);
                     output_color = _select(float4(1.0, 0.0, 0.0, 1.0), float4(0.0, 1.0, 0.0, 1.0), err < 0.01);
@@ -1101,6 +1106,11 @@ namespace test {
                 { 255, 0, 51, 204 },
                 -100000,
                 { 3000000000u, 7 },
+                { 0x3C00, 0xC000 },
+                { -1, 32767, -32768, 5 },
+                { 65535, 2 },
+                { -32768, 16384 },
+                { 0, 65535, 32768, 13107 },
             };
             _shader = api.rendering->createShader(shaderSrc, _layout);
             _data = api.rendering->createData(_layout, &vertex, 1);
@@ -1108,7 +1118,7 @@ namespace test {
         void updateAndDraw(const API &api) override {
             api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
                 rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
-                rendering.draw(_data, 9);
+                rendering.draw(_data, 14);
             });
         }
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
@@ -1122,16 +1132,21 @@ namespace test {
                 return p[0] == r && p[1] == g && p[2] == 0 && p[3] == 255;
             };
 
-            EXPECT_TRUE(pixelIs(90, 90, 0, 255));     // HALF4
-            EXPECT_TRUE(pixelIs(243, 90, 0, 255));    // SHORT2
-            EXPECT_TRUE(pixelIs(397, 90, 0, 255));    // USHORT4
-            EXPECT_TRUE(pixelIs(90, 243, 0, 255));    // SHORT4_NRM
-            EXPECT_TRUE(pixelIs(243, 243, 0, 255));   // USHORT2_NRM
-            EXPECT_TRUE(pixelIs(397, 243, 0, 255));   // BYTE4
-            EXPECT_TRUE(pixelIs(90, 397, 0, 255));    // BYTE4_NRM
-            EXPECT_TRUE(pixelIs(243, 397, 0, 255));   // INT1
-            EXPECT_TRUE(pixelIs(397, 397, 0, 255));   // UINT2
-            EXPECT_TRUE(pixelIs(490, 490, 0, 0));     // empty
+            EXPECT_TRUE(pixelIs(77, 77, 0, 255));     // HALF4
+            EXPECT_TRUE(pixelIs(192, 77, 0, 255));    // SHORT2
+            EXPECT_TRUE(pixelIs(307, 77, 0, 255));    // USHORT4
+            EXPECT_TRUE(pixelIs(422, 77, 0, 255));    // SHORT4_NRM
+            EXPECT_TRUE(pixelIs(77, 192, 0, 255));    // USHORT2_NRM
+            EXPECT_TRUE(pixelIs(192, 192, 0, 255));   // BYTE4
+            EXPECT_TRUE(pixelIs(307, 192, 0, 255));   // BYTE4_NRM
+            EXPECT_TRUE(pixelIs(422, 192, 0, 255));   // INT1
+            EXPECT_TRUE(pixelIs(77, 307, 0, 255));    // UINT2
+            EXPECT_TRUE(pixelIs(192, 307, 0, 255));   // HALF2
+            EXPECT_TRUE(pixelIs(307, 307, 0, 255));   // SHORT4
+            EXPECT_TRUE(pixelIs(422, 307, 0, 255));   // USHORT2
+            EXPECT_TRUE(pixelIs(77, 422, 0, 255));    // SHORT2_NRM
+            EXPECT_TRUE(pixelIs(192, 422, 0, 255));   // USHORT4_NRM
+            EXPECT_TRUE(pixelIs(307, 422, 0, 0));     // empty
             return true;
         }
 
@@ -1146,6 +1161,11 @@ namespace test {
             std::uint8_t b4n[4];
             std::int32_t i1;
             std::uint32_t u2[2];
+            std::uint16_t h2[2];
+            std::int16_t s4[4];
+            std::uint16_t us2[2];
+            std::int16_t s2n[2];
+            std::uint16_t us4n[4];
         };
 
         const foundation::InputLayout _layout = foundation::InputLayout {
@@ -1160,6 +1180,11 @@ namespace test {
                 {"b4n", foundation::InputAttributeFormat::BYTE4_NRM},
                 {"i1", foundation::InputAttributeFormat::INT1},
                 {"u2", foundation::InputAttributeFormat::UINT2},
+                {"h2", foundation::InputAttributeFormat::HALF2},
+                {"s4", foundation::InputAttributeFormat::SHORT4},
+                {"us2", foundation::InputAttributeFormat::USHORT2},
+                {"s2n", foundation::InputAttributeFormat::SHORT2_NRM},
+                {"us4n", foundation::InputAttributeFormat::USHORT4_NRM},
             }
         };
 
