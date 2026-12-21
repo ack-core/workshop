@@ -1999,19 +1999,17 @@ namespace test {
             auto blocksAre = [frame](int left, int w, int h, auto &&expected) {
                 for (int i = 0; i < w * h; i++) {
                     const std::uint8_t *p = frame + ((32 + 16 * (i / w) + 8) * foundation::TESTING_RENDER_WIDTH + left + 16 * (i % w) + 8) * 4;
-                    const std::array<int, 3> rgb = expected(i);
-                    for (int c = 0; c < 3; c++) {
-                        if (std::abs(p[c] - rgb[c]) > 1) return false;
-                    }
+                    const math::vector3i rgb = expected(i);
+                    if (std::abs(p[0] - rgb.x) > 1 || std::abs(p[1] - rgb.y) > 1 || std::abs(p[2] - rgb.z) > 1) return false;
                 }
                 return true;
             };
 
-            EXPECT_TRUE(blocksAre(32, 3, 3, [](int i) { return std::array<int, 3>{ 20 * i + 40, 0, 0 }; }));
-            EXPECT_TRUE(blocksAre(128, 5, 2, [](int i) { return std::array<int, 3>{ 20 * i + 20, 220 - 20 * i, 0 }; }));
-            EXPECT_TRUE(blocksAre(256, 3, 2, [](int i) { return std::array<int, 3>{ ((i + 1) * 255 + 4) / 8, 0, 0 }; }));
-            EXPECT_TRUE(blocksAre(352, 3, 3, [](int i) { return std::array<int, 3>{ 20 * i + 40, 200 - 20 * i, 10 * i + 100 }; }));
-            EXPECT_TRUE(blocksAre(240, 1, 1, [](int i) { return std::array<int, 3>{ 0, 0, 0 }; }));
+            EXPECT_TRUE(blocksAre(32, 3, 3, [](int i) { return math::vector3i(20 * i + 40, 0, 0); }));
+            EXPECT_TRUE(blocksAre(128, 5, 2, [](int i) { return math::vector3i(20 * i + 20, 220 - 20 * i, 0); }));
+            EXPECT_TRUE(blocksAre(256, 3, 2, [](int i) { return math::vector3i(((i + 1) * 255 + 4) / 8, 0, 0); }));
+            EXPECT_TRUE(blocksAre(352, 3, 3, [](int i) { return math::vector3i(20 * i + 40, 200 - 20 * i, 10 * i + 100); }));
+            EXPECT_TRUE(blocksAre(240, 1, 1, [](int i) { return math::vector3i(0); }));
             return true;
         }
 
