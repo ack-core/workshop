@@ -443,4 +443,21 @@ module.exports = {
         await EXPECT_TRUE(page, () => Number(testing_value('inspect_collision_shape_p2')) == -2.7633);
         await EXPECT_TRUE(page, `() => testing_scene_stat().lineSetsCount == ${lineSets}`);
     },
+    scenario_collision_circle_radius_is_changed: async page => {
+        await EXPECT_TRUE(page, () => testing_scene_stat().lineSetsCount != null);
+        const lineSets = await page.evaluate(() => testing_scene_stat().lineSetsCount) + 1;
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_31');
+        await ACTION(page, 'node_resource_list', 'collision/test_circle_xz');
+        await EXPECT_TRUE(page, `() => testing_scene_stat().lineSetsCount == ${lineSets}`);
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'collision_edit_0_actor');
+        await EXPECT_HIDDEN(page, 'collision_edit_0_obstacle');
+        await EXPECT_TRUE(page, () => Number(testing_value('inspect_collision_shape_mass')) == 100);
+        await EXPECT_TRUE(page, () => Number(testing_value('inspect_collision_shape_radius')) == 5);
+        await ACTION(page, 'inspect_collision_shape_radius', '15');
+        await EXPECT_TRUE(page, () => Number(testing_value('inspect_collision_shape_radius')) == 15);
+        await EXPECT_TRUE(page, () => Number(testing_value('inspect_collision_shape_mass')) == 100);
+        await EXPECT_TRUE(page, `() => testing_scene_stat().lineSetsCount == ${lineSets}`);
+    },
 };
