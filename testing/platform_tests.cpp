@@ -982,6 +982,69 @@ namespace test {
 }
 
 namespace test {
+    class platform_file_special_char_names_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<platform_file_special_char_names_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            const auto load = [&](const char *path, std::string &out) {
+                api.platform->loadFile(path, [&out](ByteDataPtr &&data, std::size_t size) {
+                    out += data ? std::string(reinterpret_cast<const char *>(data.get()), size) : "<null>";
+                    out += "|";
+                });
+            };
+            for (const char *path : PATHS) {
+                api.platform->saveFile(path, reinterpret_cast<const std::uint8_t *>(path), std::strlen(path), [this](bool result) {
+                    _saved += result ? "1" : "0";
+                });
+            }
+            for (const char *path : PATHS) {
+                load(path, _loadedAfterSave);
+            }
+            for (const char *path : PATHS) {
+                api.platform->saveFile(path, nullptr, 0, [this](bool result) {
+                    _deleted += result ? "1" : "0";
+                });
+            }
+            for (const char *path : PATHS) {
+                load(path, _loadedAfterDelete);
+            }
+        }
+        bool testResult(const API &api) override {
+            std::string expected;
+            for (const char *path : PATHS) {
+                expected += std::string(path) + "|";
+            }
+            EXPECT_EQ(_saved, "11111111");
+            EXPECT_EQ(_loadedAfterSave, expected);
+            EXPECT_EQ(_deleted, "11111111");
+            EXPECT_EQ(_loadedAfterDelete, "<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|");
+            EXPECT_EQ(api.platform->getStatistics().fileSaveTasksCount, 0);
+            EXPECT_EQ(api.platform->getStatistics().fileLoadTasksCount, 0);
+            return true;
+        }
+
+    private:
+        static constexpr const char *PATHS[] = {
+            "platform_tests/sp ec.txt",
+            "platform_tests/hash",
+            "platform_tests/dir with space/a b.txt",
+            "platform_tests/sp%20ec.txt",
+            "platform_tests/plus+amp&eq=.txt",
+            "platform_tests/hash#tag.txt",
+            "platform_tests/multi.dot.name.v2.bin",
+            "platform_tests/tilde~at@bang!(1).txt",
+        };
+        std::string _saved;
+        std::string _deleted;
+        std::string _loadedAfterSave;
+        std::string _loadedAfterDelete;
+    };
+}
+
+namespace test {
     class platform_execute_async_test : public StepTestInterface {
     public:
         static auto make() -> std::unique_ptr<StepTestInterface> {
@@ -1216,6 +1279,7 @@ namespace test {
         REGISTER_STEP_TEST(platform_file_binary_nested_save_test);
         REGISTER_STEP_TEST(platform_file_queue_order_and_data_copy_test);
         REGISTER_STEP_TEST(platform_file_invalid_paths_and_path_copy_test);
+        REGISTER_STEP_TEST(platform_file_special_char_names_test);
         REGISTER_STEP_TEST(platform_execute_async_test);
         REGISTER_STEP_TEST(platform_async_work_in_progress_test);
         REGISTER_STEP_TEST(platform_async_task_order_and_nesting_test);

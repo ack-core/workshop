@@ -206,7 +206,7 @@ const imports = {
             const u16path = new Uint16Array(memory.buffer, block, pathLen);
             const path = String.fromCharCode(...u16path);
 
-            fileQueue = fileQueue.then(() => fetch(path, {cache: "no-store"})).then(response => {
+            fileQueue = fileQueue.then(() => fetch(path.split('/').map(encodeURIComponent).join('/'), {cache: "no-store"})).then(response => {
                 if (response.ok) {
                     return response.arrayBuffer();
                 }

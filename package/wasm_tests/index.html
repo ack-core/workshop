@@ -40,7 +40,7 @@
         // Minimal FileSystemDirectoryHandle used by js_save. Files are written by testing.js server into the 'data' directory files are read from
         function remoteDirectory(path) {
             return {
-                getDirectoryHandle: async (name) => remoteDirectory(path + name + "/"),
+                getDirectoryHandle: async (name) => remoteDirectory(path + encodeURIComponent(name) + "/"),
                 getFileHandle: async (name) => ({
                     createWritable: async () => {
                         let content = null;
@@ -48,13 +48,13 @@
                             write: async (data) => { content = data; },
                             truncate: async (size) => {},
                             close: async () => {
-                                const response = await fetch(path + name, { method: "PUT", body: content });
+                                const response = await fetch(path + encodeURIComponent(name), { method: "PUT", body: content });
                                 if (!response.ok) throw response.status + " " + response.statusText;
                             }
                         };
                     },
                     remove: async () => {
-                        const response = await fetch(path + name, { method: "DELETE" });
+                        const response = await fetch(path + encodeURIComponent(name), { method: "DELETE" });
                         if (!response.ok) throw response.status + " " + response.statusText;
                     }
                 })
