@@ -48,6 +48,7 @@ namespace core {
 
 namespace core {
     static math::transform3f g_identity;
+    static core::SimulationInterface::BodyPtr g_emptyBody;
 
     class ObjectNode {
     public:
@@ -139,7 +140,7 @@ namespace core {
         auto getVelocity() const -> const math::vector3f override;
         void setAnimationScale(float scale) override;
         void setImmovable(bool immovable) override;
-        auto getCollisionRadius() const -> float override;
+        auto getCollisionBody() const -> const core::SimulationInterface::BodyPtr & override;
         
         void play(const char *name, bool looped, util::callback<void(WorldInterface::Object &)> &&completion) override;
         void update(float dtSec);
@@ -577,12 +578,8 @@ namespace core {
             _collisionNode->body->setMovable(!immovable);
         }
     }
-    float ObjectImpl::getCollisionRadius() const {
-        if (_collisionNode) {
-            return _collisionNode->body->getRadius();
-        }
-
-        return 0.0f;
+    const core::SimulationInterface::BodyPtr &ObjectImpl::getCollisionBody() const {
+        return _collisionNode ? _collisionNode->body : g_emptyBody;
     }
     void ObjectImpl::play(const char *name, bool looped, util::callback<void(WorldInterface::Object &)> &&completion) {
         const std::string src = name;

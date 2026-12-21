@@ -76,7 +76,7 @@ namespace core {
             virtual auto getVelocity() const -> const math::vector3f = 0;
             virtual void setAnimationScale(float scale) = 0;
             virtual void setImmovable(bool immovable) = 0;
-            virtual auto getCollisionRadius() const -> float = 0;
+            virtual auto getCollisionBody() const -> const core::SimulationInterface::BodyPtr & = 0;
             
             // Play animation
             // @name - name of the animation node
