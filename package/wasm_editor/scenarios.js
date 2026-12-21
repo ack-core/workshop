@@ -340,7 +340,16 @@ module.exports = {
         await EXPECT_FALSE(page, `() => ['', 'attack', 'death', 'idle', 'walk'].includes('${name}')`);
         await EXPECT_TRUE(page, `() => testing_value('inspect_mesh_anim_name') == '${name}'`);
         await EXPECT_TRUE(page, () => ['first', 'last', 'time'].map(k => Number(testing_value('inspect_mesh_anim_' + k))).join() == '0,0,100');
-        await EXPECT_TRUE(page, () => document.getElementById('inspect_mesh_frame').min == '0' && document.getElementById('inspect_mesh_frame').max == '0');
+        await ACTION(page, 'inspect_mesh_anim_last', '9');
+        await ACTION(page, 'inspect_mesh_anim_first', '5');
+        await EXPECT_TRUE(page, () => ['first', 'last', 'time'].map(k => Number(testing_value('inspect_mesh_anim_' + k))).join() == '5,9,100');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_mesh_frame').min == '5' && document.getElementById('inspect_mesh_frame').max == '9');
+        await page.evaluate(() => {
+            const slider = document.getElementById('inspect_mesh_frame');
+            slider.value = slider.max;
+            slider.dispatchEvent(new Event('input'));
+        });
+        await EXPECT_TRUE(page, () => testing_value('inspect_mesh_frame') == '9');
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
     },
     scenario_particles_emission_time: async page => {
