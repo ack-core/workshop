@@ -1134,6 +1134,88 @@ namespace test {
         EXPECT_LT(5.5f + 1.0e-3f, thinSideB->getTransform().v3.z);
         return true;
     }
+
+    bool simulationVariableStepCircleVelocity(const API &api) {
+        const math::vector3f velocity = {2, 0, -1};
+        core::SimulationInterface::BodyPtr body = addTestCircle(api, {0, 0, 0}, velocity);
+
+        for (float dt : {0.1f, 0.5f, 0.02f}) {
+            const math::vector3f position = body->getTransform().v3.xyz;
+            api.simulation->update(dt);
+            EXPECT_LT((body->getTransform().v3.xyz - position - velocity * dt).length(), 1.0e-4f);
+            EXPECT_LT((body->getVelocity() - velocity).length(), 1.0e-4f);
+        }
+        return true;
+    }
+
+    bool simulationVariableStepDampingAndGravity(const API &api) {
+        core::SimulationInterface::BodyPtr split = addTestCircle(api, {0, 0, 0}, {4, 0, 0});
+        core::SimulationInterface::BodyPtr single = addTestCircle(api, {0, 0, 10}, {4, 0, 0});
+        split->setDamping(25.0f);
+        single->setDamping(25.0f);
+
+        single->setEnabled(false);
+        api.simulation->update(0.25f);
+        api.simulation->update(0.75f);
+        split->setEnabled(false);
+        single->setEnabled(true);
+        api.simulation->update(1.0f);
+        single->setEnabled(false);
+        EXPECT_EQ_F(split->getVelocity().x, 1.0f);
+        EXPECT_EQ_F(single->getVelocity().x, 1.0f);
+
+        core::SimulationInterface::BodyPtr falling = addTestCircle(api, {0, 0, 20}, {0, 0, 0});
+        api.simulation->setGravity({1, 0, 0});
+        api.simulation->update(0.2f);
+        api.simulation->update(0.3f);
+        api.simulation->setGravity({0, 0, 0});
+        EXPECT_EQ_F(falling->getVelocity().x, 0.5f);
+        return true;
+    }
+
+    bool simulationVariableStepConvexSpin(const API &api) {
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 900});
+        core::SimulationInterface::BodyPtr hitter = addTestCircle(api, {1.3f, 0, 900.4f}, {0, 0, 0});
+
+        api.simulation->update(0.1f);
+        hitter->setEnabled(false);
+        const float a0 = getTestYaw(convex);
+        api.simulation->update(0.1f);
+        const float a1 = getTestYaw(convex);
+        api.simulation->update(0.4f);
+        const float a2 = getTestYaw(convex);
+
+        EXPECT_LT(1.0e-3f, std::fabs(a1 - a0));
+        EXPECT_LT(std::fabs((a2 - a1) / (a1 - a0) - 4.0f), 1.0e-3f);
+        return true;
+    }
+
+    bool simulationZeroStepStopsBodies(const API &api) {
+        core::SimulationInterface::BodyPtr circle = addTestCircle(api, {0, 0, 0}, {2, 0, -1});
+        core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 910});
+        core::SimulationInterface::BodyPtr hitter = addTestCircle(api, {1.3f, 0, 910.4f}, {0, 0, 0});
+
+        api.simulation->update(0.1f);
+        hitter->setEnabled(false);
+        api.simulation->update(0.1f);
+        const math::vector3f circlePos = circle->getTransform().v3.xyz;
+        const math::vector3f convexPos = convex->getTransform().v3.xyz;
+        const float yaw = getTestYaw(convex);
+        EXPECT_LT(1.0e-3f, convex->getVelocity().length());
+
+        api.simulation->update(0.0f);
+        EXPECT_EQ_F((circle->getTransform().v3.xyz - circlePos).length(), 0.0f);
+        EXPECT_EQ_F((convex->getTransform().v3.xyz - convexPos).length(), 0.0f);
+        EXPECT_EQ_F(getTestYaw(convex), yaw);
+        EXPECT_EQ_F(circle->getVelocity().length(), 0.0f);
+        EXPECT_EQ_F(convex->getVelocity().length(), 0.0f);
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F((circle->getTransform().v3.xyz - circlePos).length(), 0.0f);
+        EXPECT_EQ_F((convex->getTransform().v3.xyz - convexPos).length(), 0.0f);
+        EXPECT_EQ_F(getTestYaw(convex), yaw);
+        return true;
+    }
 }
 
 namespace test {
@@ -1230,6 +1312,10 @@ namespace test {
         REGISTER_UNIT_TEST(simulationConstraintChainNoCollision);
         REGISTER_UNIT_TEST(simulationCirclesDifferentRadii);
         REGISTER_UNIT_TEST(simulationCircleRadiusContactBoundaries);
+        REGISTER_UNIT_TEST(simulationVariableStepCircleVelocity);
+        REGISTER_UNIT_TEST(simulationVariableStepDampingAndGravity);
+        REGISTER_UNIT_TEST(simulationVariableStepConvexSpin);
+        REGISTER_UNIT_TEST(simulationZeroStepStopsBodies);
         REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
     }
 }
