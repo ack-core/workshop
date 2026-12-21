@@ -220,6 +220,75 @@ namespace test {
         return true;
     }
 
+    bool shader_fixed_integer_types_test(const API& api) {
+        // 'fixed' block accepts int2-4, uint1/3/4 and single-element arrays readable from vertex, fndef and fragment code
+        //
+        const char* shaderSrc = R"(
+            fixed {
+                cell : int2 = [1, 2]
+                box : int3 = [0, 1, 2]
+                ids[2] : int4 = [0, 1, 2, 3][4, 5, 6, 7]
+                flag : uint1 = [1]
+                bits : uint3 = [1, 2, 4]
+                masks[3] : uint4 = [1, 0, 0, 0][0, 1, 0, 0][0, 0, 1, 0]
+                one[1] : float4 = [0.5, 0.5, 0.5, 1.0]
+            }
+            fndef pick(int1 index) -> float4 {
+                int4 id = fixed_ids[index & 0x1];
+                uint4 mask = fixed_masks[index % 3];
+                return float4(float1(id.x + fixed_cell.y), float1(fixed_box.z), float1(mask.y), float1(fixed_bits.x * fixed_flag));
+            }
+            vssrc {
+                int4 id = fixed_ids[repeat_ID & 0x1];
+                uint4 mask = fixed_masks[repeat_ID % 3];
+                float1 x = float1(id.x + fixed_cell.x + fixed_box.y) * 0.1;
+                float1 y = float1(mask.x + fixed_bits.z + fixed_flag) * 0.1;
+                output_position = float4(x, y, 0.5, 1.0) * fixed_one[0];
+            }
+            fssrc {
+                int1 index = int1(_fragcoord().x) & 0x1;
+                int4 id = fixed_ids[index];
+                uint4 mask = fixed_masks[index + 1];
+                float4 color = float4(float1(id.w + fixed_cell.x), float1(fixed_box.x), float1(mask.z + fixed_bits.y), float1(fixed_flag));
+                output_color[0] = (color + pick(index)) * fixed_one[0];
+            }
+        )";
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 4
+        };
+        std::string error = "dirty";
+        const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(shaderSrc, layout, error);
+        EXPECT_EQ(vs.empty(), false);
+        EXPECT_EQ(fs.empty(), false);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_EQ(constLength, 0);
+        EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, layout), nullptr);
+        return true;
+    }
+
+    bool shader_fixed_array_count_mismatch_test(const API& api) {
+        // 'fixed' arrays with fewer or more value groups than declared are ill-formed
+        //
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 1
+        };
+        const std::string code = " vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); } fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
+        const std::string sources[] = {
+            "fixed { ids[3] : int4 = [0, 1, 2, 3][4, 5, 6, 7] }" + code,
+            "fixed { masks[2] : uint4 = [1, 0, 0, 0][0, 1, 0, 0][0, 0, 1, 0] }" + code,
+        };
+        for (const std::string &src : sources) {
+            std::string error;
+            const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(src.data(), layout, error);
+            EXPECT_EQ(vs.empty(), true);
+            EXPECT_EQ(fs.empty(), true);
+            EXPECT_EQ(constLength, 0);
+            EXPECT_EQ(error, "shader has ill-formed 'fixed' block");
+            EXPECT_EQ(api.rendering->createShader(src.data(), layout, true), nullptr);
+        }
+        return true;
+    }
+
     bool shader_const_block_test(const API& api) {
         // 'const' block allows only float4, int4, uint4, matrix4 types (and arrays of them)
         //
@@ -1059,6 +1128,8 @@ namespace test {
         REGISTER_UNIT_TEST(shader_variable_types_test);
         REGISTER_UNIT_TEST(shader_fixed_block_test);
         REGISTER_UNIT_TEST(shader_fixed_matrix_types_test);
+        REGISTER_UNIT_TEST(shader_fixed_integer_types_test);
+        REGISTER_UNIT_TEST(shader_fixed_array_count_mismatch_test);
         REGISTER_UNIT_TEST(shader_const_block_test);
         REGISTER_UNIT_TEST(shader_const_block_length_test);
         REGISTER_UNIT_TEST(shader_ill_formed_source_result_test);
