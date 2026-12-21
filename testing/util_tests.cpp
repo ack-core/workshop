@@ -1506,6 +1506,60 @@ namespace test {
         return true;
     }
 
+    bool util_space_map_xz_brute_force_test(const API &api) {
+        using Ids = std::vector<core::SpaceMapXZ::ObjectId>;
+        const core::SpaceMapXZ::ObjectId count = 200;
+
+        for (const math::vector3f offset : {math::vector3f{0.0f, 0.0f, 0.0f}, math::vector3f{-3000.0f, 0.0f, 2000.0f}}) {
+            core::SpaceMapXZ map (1.0f);
+            std::vector<math::vector3f> positions;
+            std::vector<float> radii;
+            const auto distanceSq = [](const math::vector3f &a, const math::vector3f &b) {
+                return (a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z);
+            };
+
+            for (core::SpaceMapXZ::ObjectId i = 0; i < count; i++) {
+                positions.push_back(offset + math::vector3f{float((i * 7919) % 1281) / 16.0f - 40.0f, float(i % 9), float((i * 3571) % 1281) / 16.0f - 40.0f});
+                radii.push_back(float(1 + (i * 31) % 96) / 16.0f);
+                map.addObject(positions[i], radii[i]);
+            }
+
+            std::vector<std::pair<core::SpaceMapXZ::ObjectId, core::SpaceMapXZ::ObjectId>> reported, expected;
+            Ids found;
+            for (core::SpaceMapXZ::ObjectId i = 0; i < count; i++) {
+                map.getPairingObjectsAround(i, found);
+                for (const auto other : found) {
+                    reported.emplace_back(std::min(i, other), std::max(i, other));
+                }
+                for (core::SpaceMapXZ::ObjectId k = i + 1; k < count; k++) {
+                    if (distanceSq(positions[i], positions[k]) < (radii[i] + radii[k]) * (radii[i] + radii[k])) {
+                        expected.emplace_back(i, k);
+                    }
+                }
+            }
+            std::sort(reported.begin(), reported.end());
+            EXPECT_FALSE(expected.empty());
+            EXPECT_TRUE(reported == expected);
+
+            for (core::SpaceMapXZ::ObjectId q = 0; q < 20; q++) {
+                const math::vector3f center = offset + math::vector3f{float((q * 331) % 1281) / 16.0f - 40.0f, 0.0f, float((q * 577) % 1281) / 16.0f - 40.0f};
+                for (const float radius : {0.0f, 5.0f}) {
+                    Ids inRadius;
+                    for (core::SpaceMapXZ::ObjectId i = 0; i < count; i++) {
+                        if (distanceSq(positions[i], center) <= (radii[i] + radius) * (radii[i] + radius)) {
+                            inRadius.push_back(i);
+                        }
+                    }
+                    map.getObjectsInRadius(center, radius, found);
+                    std::sort(found.begin(), found.end());
+                    EXPECT_TRUE(found == inRadius);
+                }
+            }
+        }
+
+        return true;
+    }
+
     bool util_space_map_ray_test(const API &api) {
         core::SpaceMap map (1.0f);
         std::vector<core::SpaceMap::ObjectId> along;
@@ -1992,6 +2046,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_id_reuse_test);
         REGISTER_UNIT_TEST(util_space_map_huge_radius_test);
         REGISTER_UNIT_TEST(util_space_map_cell_size_test);
+        REGISTER_UNIT_TEST(util_space_map_xz_brute_force_test);
         REGISTER_UNIT_TEST(util_space_map_ray_test);
         REGISTER_UNIT_TEST(util_space_map_diagonal_ray_test);
         REGISTER_UNIT_TEST(util_space_map_ray_check_result_test);
