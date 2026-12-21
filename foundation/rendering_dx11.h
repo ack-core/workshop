@@ -12,7 +12,7 @@ namespace foundation {
 
     class Direct3D11Shader : public RenderShader {
     public:
-        Direct3D11Shader(const InputLayout &layout, const std::vector<D3D11_INPUT_ELEMENT_DESC> &elements, const ComPtr<ID3DBlob> &vsBinary, const ComPtr<ID3D11InputLayout> &inputLayout, const ComPtr<ID3D11VertexShader> &vs, const ComPtr<ID3D11PixelShader> &ps, const ComPtr<ID3D11Buffer> &cb, std::uint32_t constBufferLength);
+        Direct3D11Shader(const InputLayout &layout, const ComPtr<ID3D11VertexShader> &vs, const ComPtr<ID3D11PixelShader> &ps, const ComPtr<ID3D11Buffer> &cb, std::uint32_t constBufferLength);
         ~Direct3D11Shader() override;
 
         auto getInputLayout() const -> const InputLayout & override;
@@ -20,10 +20,6 @@ namespace foundation {
 
         void apply(const ComPtr<ID3D11DeviceContext1> &context) const;
         void updateConstants(const ComPtr<ID3D11DeviceContext1> &context, const void *constants) const;
-
-        const ComPtr<ID3DBlob> vsBinary;
-        std::vector<D3D11_INPUT_ELEMENT_DESC> elements;
-        std::unordered_map<std::uint32_t, ComPtr<ID3D11InputLayout>> inputLayouts; // by per-instance step rate
 
     private:
         const InputLayout _layout;
@@ -99,18 +95,19 @@ namespace foundation {
 
     class Direct3D11Data : public RenderData {
     public:
-        Direct3D11Data(const ComPtr<ID3D11Buffer> &vertexes, const ComPtr<ID3D11Buffer> &indexes, std::uint32_t vcnt, std::uint32_t icnt, std::uint32_t stride);
+        Direct3D11Data(const ComPtr<ID3D11Buffer> &vertexes, const ComPtr<ID3D11ShaderResourceView> &vertexView, const ComPtr<ID3D11Buffer> &indexes, std::uint32_t vcnt, std::uint32_t icnt, std::uint32_t stride);
         ~Direct3D11Data() override;
 
         auto getVertexCount() const -> std::uint32_t override;
         auto getIndexCount() const -> std::uint32_t override;
         auto getStride() const -> std::uint32_t override;
 
-        auto getVertexes() const -> ID3D11Buffer *;
+        auto getVertexView() const -> ID3D11ShaderResourceView *;
         auto getIndexes() const -> ID3D11Buffer *;
 
     private:
         ComPtr<ID3D11Buffer> _vertexes;
+        ComPtr<ID3D11ShaderResourceView> _vertexView;
         ComPtr<ID3D11Buffer> _indexes;
         std::uint32_t _vcount;
         std::uint32_t _icount;
@@ -152,8 +149,7 @@ namespace foundation {
     private:
         bool _createDefaultTargets();
         void _applyTextures(const std::pair<RenderTexturePtr, SamplerType> *textures, std::size_t size);
-        void _applyDrawConstants(std::uint32_t instanceCount);
-        void _applyInputLayout(std::uint32_t stepRate);
+        void _applyDrawConstants(std::uint32_t instanceCount, std::uint32_t vertexOffset, ID3D11ShaderResourceView *vertexView);
 
         struct FrameConstants {
             math::transform3f plmVPMatrix = math::transform3f::identity();
@@ -170,7 +166,6 @@ namespace foundation {
 
         std::unordered_map<std::string, std::weak_ptr<RenderShader>> _shaders;
         std::shared_ptr<Direct3D11Shader> _currentShader;
-        ID3D11InputLayout *_currentInputLayout = nullptr;
         RenderTopology _currentTopology = RenderTopology::TRIANGLES;
         bool _isForTarget = false;
 
@@ -181,8 +176,9 @@ namespace foundation {
         ComPtr<ID3D11RenderTargetView> _defaultRTView;
         ComPtr<ID3D11DepthStencilView> _defaultDepthView;
         ComPtr<ID3D11Buffer> _frameConstantsBuffer;
-        ComPtr<ID3D11Buffer> _drawConstantsBuffer;              // instance count of a draw call for repeated layouts
+        ComPtr<ID3D11Buffer> _drawConstantsBuffer;              // instance count and vertex byte offset of a draw call
         ComPtr<ID3D11Buffer> _dynamicBuffer;                    // ring buffer for dynamic vertexes and indexes
+        ComPtr<ID3D11ShaderResourceView> _dynamicBufferView;
 
         static const std::uint32_t DYNAMIC_BUFFER_LENGTH = 1024 * 1024;
         std::uint32_t _dynamicBufferOffset = DYNAMIC_BUFFER_LENGTH; // forces discard on the first use

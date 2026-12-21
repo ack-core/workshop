@@ -21,33 +21,6 @@ namespace {
     std::uint64_t g_frameVertexCount = 0;
     foundation::RenderingInterface::StatInfo g_statistics;
 
-    const DXGI_FORMAT g_vertexFormatTable[] = { // index is InputAttributeFormat value
-        DXGI_FORMAT_R16G16_FLOAT,
-        DXGI_FORMAT_R16G16B16A16_FLOAT,
-        DXGI_FORMAT_R32_FLOAT,
-        DXGI_FORMAT_R32G32_FLOAT,
-        DXGI_FORMAT_R32G32B32_FLOAT,
-        DXGI_FORMAT_R32G32B32A32_FLOAT,
-        DXGI_FORMAT_R16G16_SINT,
-        DXGI_FORMAT_R16G16B16A16_SINT,
-        DXGI_FORMAT_R16G16_UINT,
-        DXGI_FORMAT_R16G16B16A16_UINT,
-        DXGI_FORMAT_R16G16_SNORM,
-        DXGI_FORMAT_R16G16B16A16_SNORM,
-        DXGI_FORMAT_R16G16_UNORM,
-        DXGI_FORMAT_R16G16B16A16_UNORM,
-        DXGI_FORMAT_R8G8B8A8_UINT,
-        DXGI_FORMAT_R8G8B8A8_UNORM,
-        DXGI_FORMAT_R32_SINT,
-        DXGI_FORMAT_R32G32_SINT,
-        DXGI_FORMAT_R32G32B32_SINT,
-        DXGI_FORMAT_R32G32B32A32_SINT,
-        DXGI_FORMAT_R32_UINT,
-        DXGI_FORMAT_R32G32_UINT,
-        DXGI_FORMAT_R32G32B32_UINT,
-        DXGI_FORMAT_R32G32B32A32_UINT,
-    };
-
     const struct {
         DXGI_FORMAT format;
         std::uint32_t pixelSize;
@@ -71,14 +44,20 @@ namespace {
         D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST,
         D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP,
     };
+
+    HRESULT createRawView(ID3D11Device1 *device, ID3D11Buffer *buffer, std::uint32_t length, ID3D11ShaderResourceView **view) {
+        D3D11_SHADER_RESOURCE_VIEW_DESC desc = {};
+        desc.Format = DXGI_FORMAT_R32_TYPELESS;
+        desc.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
+        desc.BufferEx.NumElements = length / 4;
+        desc.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+        return device->CreateShaderResourceView(buffer, &desc, view);
+    }
 }
 
 namespace foundation {
-    Direct3D11Shader::Direct3D11Shader(const InputLayout &layout, const std::vector<D3D11_INPUT_ELEMENT_DESC> &elements, const ComPtr<ID3DBlob> &vsBinary, const ComPtr<ID3D11InputLayout> &inputLayout, const ComPtr<ID3D11VertexShader> &vs, const ComPtr<ID3D11PixelShader> &ps, const ComPtr<ID3D11Buffer> &cb, std::uint32_t constBufferLength)
-        : elements(elements)
-        , vsBinary(vsBinary)
-        , inputLayouts{{layout.repeat > 1 ? 1u : 0u, inputLayout}}
-        , _layout(layout)
+    Direct3D11Shader::Direct3D11Shader(const InputLayout &layout, const ComPtr<ID3D11VertexShader> &vs, const ComPtr<ID3D11PixelShader> &ps, const ComPtr<ID3D11Buffer> &cb, std::uint32_t constBufferLength)
+        : _layout(layout)
         , _constBufferLength(constBufferLength)
         , _vshader(vs)
         , _pshader(ps)
@@ -227,8 +206,9 @@ namespace foundation {
 }
 
 namespace foundation {
-    Direct3D11Data::Direct3D11Data(const ComPtr<ID3D11Buffer> &vertexes, const ComPtr<ID3D11Buffer> &indexes, std::uint32_t vcnt, std::uint32_t icnt, std::uint32_t stride)
+    Direct3D11Data::Direct3D11Data(const ComPtr<ID3D11Buffer> &vertexes, const ComPtr<ID3D11ShaderResourceView> &vertexView, const ComPtr<ID3D11Buffer> &indexes, std::uint32_t vcnt, std::uint32_t icnt, std::uint32_t stride)
         : _vertexes(vertexes)
+        , _vertexView(vertexView)
         , _indexes(indexes)
         , _vcount(vcnt)
         , _icount(icnt)
@@ -253,8 +233,8 @@ namespace foundation {
         return _stride;
     }
 
-    auto Direct3D11Data::getVertexes() const -> ID3D11Buffer * {
-        return _vertexes.Get();
+    auto Direct3D11Data::getVertexView() const -> ID3D11ShaderResourceView * {
+        return _vertexView.Get();
     }
 
     auto Direct3D11Data::getIndexes() const -> ID3D11Buffer * {
@@ -270,7 +250,7 @@ namespace foundation {
         unsigned flags = D3D11_CREATE_DEVICE_DEBUG | D3D11_CREATE_DEVICE_SINGLETHREADED;
 
         D3D_FEATURE_LEVEL features[] = {
-            D3D_FEATURE_LEVEL_10_0,
+            D3D_FEATURE_LEVEL_11_0,
         };
 
         D3D_FEATURE_LEVEL featureLevel;
@@ -337,10 +317,11 @@ namespace foundation {
         D3D11_BUFFER_DESC dynamicDesc = {};
         dynamicDesc.ByteWidth = DYNAMIC_BUFFER_LENGTH;
         dynamicDesc.Usage = D3D11_USAGE_DYNAMIC;
-        dynamicDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER | D3D11_BIND_INDEX_BUFFER;
+        dynamicDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_INDEX_BUFFER;
         dynamicDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        dynamicDesc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
 
-        if ((hresult = _device->CreateBuffer(&dynamicDesc, nullptr, &_dynamicBuffer)) != S_OK) {
+        if ((hresult = _device->CreateBuffer(&dynamicDesc, nullptr, &_dynamicBuffer)) != S_OK || (hresult = createRawView(_device.Get(), _dynamicBuffer.Get(), DYNAMIC_BUFFER_LENGTH, &_dynamicBufferView)) != S_OK) {
             _platform->logError("[RENDER] Dynamic buffer creation failed with result = %p", hresult);
             return;
         }
@@ -544,29 +525,14 @@ namespace foundation {
             }
         }
 
-        std::vector<D3D11_INPUT_ELEMENT_DESC> elements;
-        const D3D11_INPUT_CLASSIFICATION classification = layout.repeat > 1 ? D3D11_INPUT_PER_INSTANCE_DATA : D3D11_INPUT_PER_VERTEX_DATA;
-
-        for (std::size_t i = 0; i < layout.attributes.size(); i++) {
-            const DXGI_FORMAT format = g_vertexFormatTable[int(layout.attributes[i].format)];
-            elements.emplace_back(D3D11_INPUT_ELEMENT_DESC{"VTX", UINT(i), format, 0, D3D11_APPEND_ALIGNED_ELEMENT, classification, layout.repeat > 1 ? 1u : 0u});
-        }
-
-        ComPtr<ID3D11InputLayout> inputLayout;
         ComPtr<ID3D11VertexShader> vertexShader;
         ComPtr<ID3D11PixelShader> pixelShader;
 
-        if (D3DCompile(vs.data(), vs.length(), "vs", nullptr, nullptr, "main", "vs_4_0", D3DCOMPILE_DEBUG, 0, &vsBinary, &errorBlob) == S_OK) {
-            if (D3DCompile(fs.data(), fs.length(), "ps", nullptr, nullptr, "main", "ps_4_0", D3DCOMPILE_DEBUG, 0, &psBinary, &errorBlob) == S_OK) {
+        if (D3DCompile(vs.data(), vs.length(), "vs", nullptr, nullptr, "main", "vs_5_0", D3DCOMPILE_DEBUG, 0, &vsBinary, &errorBlob) == S_OK) {
+            if (D3DCompile(fs.data(), fs.length(), "ps", nullptr, nullptr, "main", "ps_5_0", D3DCOMPILE_DEBUG, 0, &psBinary, &errorBlob) == S_OK) {
                 if ((hresult = _device->CreateVertexShader(vsBinary->GetBufferPointer(), vsBinary->GetBufferSize(), nullptr, &vertexShader)) == S_OK) {
-                    if (elements.empty() == false) {
-                        if ((hresult = _device->CreateInputLayout(elements.data(), UINT(elements.size()), vsBinary->GetBufferPointer(), vsBinary->GetBufferSize(), &inputLayout)) != S_OK && suppressErrors == false) {
-                            _platform->logError("[Direct3D11Rendering::createShader] input layout creation failed with result = %p", hresult);
-                        }
-                    }
-
                     if ((hresult = _device->CreatePixelShader(psBinary->GetBufferPointer(), psBinary->GetBufferSize(), nullptr, &pixelShader)) == S_OK) {
-                        result = std::make_shared<Direct3D11Shader>(layout, elements, vsBinary, inputLayout, vertexShader, pixelShader, constBuffer, constLength);
+                        result = std::make_shared<Direct3D11Shader>(layout, vertexShader, pixelShader, constBuffer, constLength);
                     }
                     else if (suppressErrors == false) {
                         _platform->logError("[Direct3D11Rendering::createShader] pixel shader creation failed with result = %p", hresult);
@@ -733,17 +699,19 @@ namespace foundation {
 
         HRESULT hresult;
         ComPtr<ID3D11Buffer> vbuffer, ibuffer;
+        ComPtr<ID3D11ShaderResourceView> vview;
         const std::uint32_t stride = layout.getStride();
 
         D3D11_BUFFER_DESC vdesc = {};
         vdesc.ByteWidth = vcnt * stride;
         vdesc.Usage = D3D11_USAGE_IMMUTABLE;
-        vdesc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        vdesc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        vdesc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
 
         D3D11_SUBRESOURCE_DATA vdata = {};
         vdata.pSysMem = data;
 
-        if ((hresult = _device->CreateBuffer(&vdesc, &vdata, &vbuffer)) != S_OK) {
+        if ((hresult = _device->CreateBuffer(&vdesc, &vdata, &vbuffer)) != S_OK || (hresult = createRawView(_device.Get(), vbuffer.Get(), vdesc.ByteWidth, &vview)) != S_OK) {
             _platform->logError("[Direct3D11Rendering::createData] vertex buffer creation failed with result = %p", hresult);
             return nullptr;
         }
@@ -763,7 +731,7 @@ namespace foundation {
             }
         }
 
-        return std::make_shared<Direct3D11Data>(vbuffer, ibuffer, vcnt, icnt, stride);
+        return std::make_shared<Direct3D11Data>(vbuffer, vview, ibuffer, vcnt, icnt, stride);
     }
 
     auto Direct3D11Rendering::getBackBufferSize() const -> math::vector2f {
@@ -810,8 +778,8 @@ namespace foundation {
         }
 
         // textures of this target can be still bound as shader resources by the previous pass
-        ID3D11ShaderResourceView *const nullResources[MAX_TEXTURES] = {nullptr};
-        _context->VSSetShaderResources(0, MAX_TEXTURES, nullResources);
+        ID3D11ShaderResourceView *const nullResources[MAX_TEXTURES + 1] = {nullptr};
+        _context->VSSetShaderResources(0, MAX_TEXTURES + 1, nullResources);
         _context->PSSetShaderResources(0, MAX_TEXTURES, nullResources);
         _context->OMSetRenderTargets(rtCount, rtViews, depthView);
 
@@ -850,31 +818,16 @@ namespace foundation {
         _context->RSSetScissorRects(1, &rect);
     }
 
-    void Direct3D11Rendering::_applyDrawConstants(std::uint32_t instanceCount) {
+    void Direct3D11Rendering::_applyDrawConstants(std::uint32_t instanceCount, std::uint32_t vertexOffset, ID3D11ShaderResourceView *vertexView) {
         D3D11_MAPPED_SUBRESOURCE mapped;
 
         if (_context->Map(_drawConstantsBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped) == S_OK) {
-            *static_cast<std::uint32_t *>(mapped.pData) = instanceCount;
+            static_cast<std::uint32_t *>(mapped.pData)[0] = instanceCount;
+            static_cast<std::uint32_t *>(mapped.pData)[1] = vertexOffset;
             _context->Unmap(_drawConstantsBuffer.Get(), 0);
         }
-    }
 
-    void Direct3D11Rendering::_applyInputLayout(std::uint32_t stepRate) {
-        ComPtr<ID3D11InputLayout> &inputLayout = _currentShader->inputLayouts[stepRate];
-
-        if (inputLayout == nullptr && _currentShader->elements.empty() == false) {
-            for (D3D11_INPUT_ELEMENT_DESC &element : _currentShader->elements) {
-                element.InstanceDataStepRate = stepRate;
-            }
-
-            ID3DBlob *vsBinary = _currentShader->vsBinary.Get();
-            _device->CreateInputLayout(_currentShader->elements.data(), UINT(_currentShader->elements.size()), vsBinary->GetBufferPointer(), vsBinary->GetBufferSize(), &inputLayout);
-        }
-
-        if (_currentInputLayout != inputLayout.Get()) {
-            _currentInputLayout = inputLayout.Get();
-            _context->IASetInputLayout(_currentInputLayout);
-        }
+        _context->VSSetShaderResources(MAX_TEXTURES, 1, &vertexView);
     }
 
     void Direct3D11Rendering::_applyTextures(const std::pair<RenderTexturePtr, SamplerType> *textures, std::size_t size) {
@@ -910,14 +863,9 @@ namespace foundation {
     void Direct3D11Rendering::draw(std::uint32_t vertexCount) {
         if (_currentShader) {
             const InputLayout &layout = _currentShader->getInputLayout();
-            ID3D11Buffer *const nullBuffer = nullptr;
-            const UINT zero = 0;
-
-            _context->IASetVertexBuffers(0, 1, &nullBuffer, &zero, &zero);
-            _applyInputLayout(layout.repeat > 1 ? 1 : 0);
+            _applyDrawConstants(1, 0, nullptr);
 
             if (layout.repeat > 1) {
-                _applyDrawConstants(1);
                 _context->DrawInstanced(layout.repeat, vertexCount, 0, 0);
                 g_frameVertexCount += layout.repeat * vertexCount;
             }
@@ -936,15 +884,9 @@ namespace foundation {
             start = std::min(start, total);
             count = std::min(count, total - start);
 
-            ID3D11Buffer *const vbuffer = platformData->getVertexes();
-            const UINT stride = platformData->getStride();
-            const UINT offset = layout.repeat > 1 ? start * stride : 0;
-
-            _context->IASetVertexBuffers(0, 1, &vbuffer, &stride, &offset);
-            _applyInputLayout(layout.repeat > 1 ? instanceCount : 0);
+            _applyDrawConstants(instanceCount, layout.repeat > 1 ? start * platformData->getStride() : 0, platformData->getVertexView());
 
             if (layout.repeat > 1) {
-                _applyDrawConstants(instanceCount);
                 _context->DrawInstanced(layout.repeat, count * instanceCount, 0, 0);
                 g_frameVertexCount += layout.repeat * count * instanceCount;
             }
@@ -986,17 +928,14 @@ namespace foundation {
                 }
                 _context->Unmap(_dynamicBuffer.Get(), 0);
 
-                const UINT offset = _dynamicBufferOffset;
-                _context->IASetVertexBuffers(0, 1, _dynamicBuffer.GetAddressOf(), &stride, &offset);
-                _applyInputLayout(layout.repeat > 1 ? 1 : 0);
+                _applyDrawConstants(1, _dynamicBufferOffset, _dynamicBufferView.Get());
 
                 if (layout.repeat > 1) {
-                    _applyDrawConstants(1);
                     _context->DrawInstanced(layout.repeat, vcnt, 0, 0);
                     g_frameVertexCount += layout.repeat * vcnt;
                 }
                 else if (ilen) {
-                    _context->IASetIndexBuffer(_dynamicBuffer.Get(), DXGI_FORMAT_R32_UINT, offset + vlen);
+                    _context->IASetIndexBuffer(_dynamicBuffer.Get(), DXGI_FORMAT_R32_UINT, _dynamicBufferOffset + vlen);
                     _context->DrawIndexed(icnt, 0, 0);
                     g_frameVertexCount += icnt;
                 }
