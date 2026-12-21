@@ -13,7 +13,7 @@ import os
 import struct
 import sys
 
-from voxscale import VOX_READ_MAIN, VoxChunk, VoxError, read_chunks
+from vox_scale import VOX_READ_MAIN, VoxChunk, VoxError, read_chunks
 
 
 def read_vox(path: str) -> (bytes, [VoxChunk]):

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 """
 Tool to adjust an image to existing palette
-Example: python adjust_colors.py --palette ../resources/palette.png --source untitled.png 45.235.4t13.1 53.20.3t12.1 147.60.4t0.1
+Example: python png_adjust_colors.py --palette ../resources/palette.png --source untitled.png 45.235.4t13.1 53.20.3t12.1 147.60.4t0.1
 """
 
 import argparse

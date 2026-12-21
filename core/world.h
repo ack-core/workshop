@@ -17,9 +17,9 @@ namespace core {
         enum class NodeType : std::size_t {
             PREFAB    = 0,
             ANIMATION = 1,
-            VOXEL     = 10,
+            VOXEL     = 10, //
             LOWPOLY   = 11,
-            GROUND    = 12, 
+            GROUND    = 12, //
             PARTICLES = 20, // TODO: angle, transparency rendering
             TRAILS    = 21,
             LIGHT     = 22,
@@ -27,7 +27,7 @@ namespace core {
             IMPOSTERS = 24,
             RAYCAST   = 30, // TODO: extended moving tool
             COLLISION = 31, // TODO: space-tree
-            HELPER    = 32,
+            HELPER    = 32, 
             SOUND     = 40,
             HAPTIC    = 41,
             _count

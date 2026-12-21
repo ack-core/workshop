@@ -465,26 +465,6 @@ namespace foundation {
         }
     }
 
-    void WASMRendering::setWireframeEnabled(bool enabled) {
-        webgl_setWireframe(enabled);
-    }
-
-    void WASMRendering::setCullingRect(const math::vector2f &lt, const math::vector2f &rb) {
-        webgl_setScissor(std::int32_t(lt.x), std::int32_t(lt.y), std::max(0, std::int32_t(rb.x - lt.x)), std::max(0, std::int32_t(rb.y - lt.y)));
-    }
-
-    void WASMRendering::applyShaderConstants(const void *constants) {
-        if (_currentShader) {
-            const std::uint32_t requiredLength = _currentShader->getConstBufferLength();
-            
-            if (requiredLength) {
-                std::uint8_t *buffer = _getUploadBuffer(requiredLength);
-                memcpy(buffer, constants, _currentShader->getConstBufferLength());
-                webgl_applyConstants(DRAW_CONST_BINDING_INDEX, buffer, _currentShader->getConstBufferLength());
-            }
-        }
-    }
-    
     void WASMRendering::applyTextures(const std::initializer_list<std::pair<RenderTexturePtr, SamplerType>> &textures) {
         if (_currentShader) {
             for (std::size_t i = 0; i < textures.size(); i++) {
@@ -502,7 +482,27 @@ namespace foundation {
             }
         }
     }
-    
+
+    void WASMRendering::applyShaderConstants(const void *constants) {
+        if (_currentShader) {
+            const std::uint32_t requiredLength = _currentShader->getConstBufferLength();
+
+            if (requiredLength) {
+                std::uint8_t *buffer = _getUploadBuffer(requiredLength);
+                memcpy(buffer, constants, _currentShader->getConstBufferLength());
+                webgl_applyConstants(DRAW_CONST_BINDING_INDEX, buffer, _currentShader->getConstBufferLength());
+            }
+        }
+    }
+
+    void WASMRendering::setWireframeEnabled(bool enabled) {
+        webgl_setWireframe(enabled);
+    }
+
+    void WASMRendering::setCullingRect(const math::vector2f &lt, const math::vector2f &rb) {
+        webgl_setScissor(std::int32_t(lt.x), std::int32_t(lt.y), std::max(0, std::int32_t(rb.x - lt.x)), std::max(0, std::int32_t(rb.y - lt.y)));
+    }
+
     void WASMRendering::draw(std::uint32_t vertexCount) {
         if (_currentShader) {
             const InputLayout &layout = _currentShader->getInputLayout();

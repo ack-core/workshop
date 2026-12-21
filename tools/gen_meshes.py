@@ -7,11 +7,21 @@ Format:
 1 uint32 - 127 (0x7f)
 1 uint32 - flags (0x0)
 6 int16  - bounds of non-empty voxels (min x, y, z inclusive, max x, y, z exclusive)
-1 uint32 - N
+1 int32  - N
 N uint8  - description as string + zero at the end
-1 uint32 - frame count
-1 uint32 - voxel count in frame
-voxels
+1 int32  - F - frame count
+F frame  - Frame data
+
+Frame format:
+1 int32  - V - voxel count
+V voxel  - Voxel data
+
+Voxel format:
+3 int16  - position x, y, z
+1 uint8  - palette color index
+1 uint8  - visible faces mask (6 bits)
+3 uint8  - size (1, 1, 1)
+1 uint8  - reserved (0)
 """
 
 import os

@@ -647,29 +647,6 @@ namespace foundation {
         }
     }
 
-    void MetalRendering::setWireframeEnabled(bool enabled) {
-        _isWireframe = enabled;
-        [_currentRenderCommandEncoder setTriangleFillMode:enabled ? MTLTriangleFillModeLines : MTLTriangleFillModeFill];
-    }
-
-    void MetalRendering::setCullingRect(const math::vector2f &lt, const math::vector2f &rb) {
-        const float x = std::clamp(lt.x, 0.0f, _frameConstants.rtBounds.x);
-        const float y = std::clamp(lt.y, 0.0f, _frameConstants.rtBounds.y);
-        const float r = std::clamp(rb.x, x, _frameConstants.rtBounds.x);
-        const float b = std::clamp(rb.y, y, _frameConstants.rtBounds.y);
-        [_currentRenderCommandEncoder setScissorRect:MTLScissorRect{NSUInteger(x), NSUInteger(y), NSUInteger(r - x), NSUInteger(b - y)}];
-    }
-
-    void MetalRendering::applyShaderConstants(const void *constants) {
-        if (_currentRenderCommandEncoder && _currentShader) {
-            const std::uint32_t constBufferLength = _currentShader->getConstBufferLength();
-
-            if (constBufferLength) {
-                _appendConstantBuffer(constants, constBufferLength, DRAW_CONST_BINDING_INDEX);
-            }
-        }
-    }
-
     void MetalRendering::_applyTextures(const std::pair<RenderTexturePtr, foundation::SamplerType> *textures, std::size_t size) {
         if (_currentRenderCommandEncoder && _currentShader) {
             if (size <= MAX_TEXTURES) { // TODO: apply fisrt MAX_TEXTURES textures anyway
@@ -699,7 +676,30 @@ namespace foundation {
     void MetalRendering::applyTextures(const std::vector<std::pair<RenderTexturePtr, foundation::SamplerType>> &textures) {
         _applyTextures(textures.data(), textures.size());
     }
-    
+
+    void MetalRendering::applyShaderConstants(const void *constants) {
+        if (_currentRenderCommandEncoder && _currentShader) {
+            const std::uint32_t constBufferLength = _currentShader->getConstBufferLength();
+
+            if (constBufferLength) {
+                _appendConstantBuffer(constants, constBufferLength, DRAW_CONST_BINDING_INDEX);
+            }
+        }
+    }
+
+    void MetalRendering::setWireframeEnabled(bool enabled) {
+        _isWireframe = enabled;
+        [_currentRenderCommandEncoder setTriangleFillMode:enabled ? MTLTriangleFillModeLines : MTLTriangleFillModeFill];
+    }
+
+    void MetalRendering::setCullingRect(const math::vector2f &lt, const math::vector2f &rb) {
+        const float x = std::clamp(lt.x, 0.0f, _frameConstants.rtBounds.x);
+        const float y = std::clamp(lt.y, 0.0f, _frameConstants.rtBounds.y);
+        const float r = std::clamp(rb.x, x, _frameConstants.rtBounds.x);
+        const float b = std::clamp(rb.y, y, _frameConstants.rtBounds.y);
+        [_currentRenderCommandEncoder setScissorRect:MTLScissorRect{NSUInteger(x), NSUInteger(y), NSUInteger(r - x), NSUInteger(b - y)}];
+    }
+
     void MetalRendering::draw(std::uint32_t vertexCount) {
         if (_currentRenderCommandEncoder && _currentShader) {
             const InputLayout &layout = _currentShader->getInputLayout();

@@ -9,8 +9,6 @@
 #include <vector>
 #include <optional>
 
-// TODO: 8 textures max
-
 namespace foundation {
     enum class RenderTopology : std::uint8_t {
         POINTS = 0,
@@ -269,16 +267,6 @@ namespace foundation {
         //
         virtual void applyShader(const RenderShaderPtr &shader, foundation::RenderTopology topology, foundation::BlendType blendType, foundation::DepthBehavior depthBehavior) = 0;
 
-        // Draw triangle topologies as edges. Affects all next draw calls until it is changed
-        //
-        virtual void setWireframeEnabled(bool enabled) = 0;
-
-        // Limit drawing to a rectangle of the current target. Affects all next draw calls inside the current 'forTarget' pass
-        // @lt          - left-top corner in pixels, origin is the top-left corner of the target
-        // @rb          - right-bottom corner in pixels
-        //
-        virtual void setCullingRect(const math::vector2f &lt, const math::vector2f &rb) = 0;
-
         // Apply textures and their sampling type
         // @textures    - texture can be nullptr (texture at i-th position will not be set)
         // @count       - number of textures
@@ -290,7 +278,17 @@ namespace foundation {
         // @constants   - pointer to data for 'const' block. Must have size in bytes according to 'const' block from shader source. Cannot be null
         //
         virtual void applyShaderConstants(const void *constants) = 0;
-        
+
+        // Draw triangle topologies as edges. Affects all next draw calls until it is changed
+        //
+        virtual void setWireframeEnabled(bool enabled) = 0;
+
+        // Limit drawing to a rectangle of the current target. Affects all next draw calls inside the current 'forTarget' pass
+        // @lt          - left-top corner in pixels, origin is the top-left corner of the target
+        // @rb          - right-bottom corner in pixels
+        //
+        virtual void setCullingRect(const math::vector2f& lt, const math::vector2f& rb) = 0;
+
         // Draw vertexes
         //
         virtual void draw(std::uint32_t vertexCount = 1) = 0;

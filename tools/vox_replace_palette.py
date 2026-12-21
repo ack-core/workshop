@@ -14,8 +14,8 @@ import struct
 import sys
 import png
 
-from adjust_colors import rgb_distance_sq
-from voxscale import VOX_READ_MAIN, VoxError, read_chunks
+from png_adjust_colors import rgb_distance_sq
+from vox_scale import VOX_READ_MAIN, VoxError, read_chunks
 
 PALETTE_COLORS = 256
 

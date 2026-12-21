@@ -123,7 +123,7 @@ def scale_vox(src: str, dst: str, factor: int):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="voxscale", description="Tool to scale a *.vox model up by an integer factor")
+    parser = argparse.ArgumentParser(prog="vox_scale", description="Tool to scale a *.vox model up by an integer factor")
     parser.add_argument("-s", "--src", type=str, required=True, help="Source *.vox file")
     parser.add_argument("-d", "--dst", type=str, required=True, help="Destination *.vox file")
     parser.add_argument("-f", "--factor", type=int, default=DEFAULT_FACTOR,
