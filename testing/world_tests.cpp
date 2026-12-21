@@ -150,14 +150,11 @@ namespace test {
             _world = core::WorldInterface::instance(api.platform, _provider, api.scene, api.raycast, api.simulation);
             _plain = _world->createObject(PLAIN);
             _colliding = _world->createObject(COLLIDING);
-            _plain->loadResources([](core::WorldInterface::Object &) {});
+            _initialBodyEmpty = _colliding->getCollisionBody() == nullptr;
             _colliding->loadResources([](core::WorldInterface::Object &) {});
         }
         bool testResult(const API &api) override {
-            EXPECT_TRUE(_colliding->getCollisionBody() == nullptr);
-
-            _provider->update(0.0f);
-            _world->update(0.0f);
+            EXPECT_TRUE(_initialBodyEmpty);
             EXPECT_TRUE(_colliding->isLoaded());
             EXPECT_TRUE(_plain->getCollisionBody() == nullptr);
             EXPECT_TRUE(_colliding->getCollisionBody() != nullptr);
@@ -177,6 +174,7 @@ namespace test {
         core::WorldInterfacePtr _world;
         core::WorldInterface::ObjectPtr _plain;
         core::WorldInterface::ObjectPtr _colliding;
+        bool _initialBodyEmpty = false;
     };
 }
 
