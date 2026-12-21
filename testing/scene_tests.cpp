@@ -412,7 +412,7 @@ namespace test {
             api.platform->setSuppressOutput(true, false);
             _scene = api.scene;
             _scene->setWireframeEnabled(true);
-            _scene->setCameraLookAt({60.0f, 50.0f, 60.0f}, {0.0f, 0.0f, 0.0f});
+            _scene->setCameraLookAt({42.0f, 36.0f, 42.0f}, {0.0f, 0.0f, 0.0f});
             api.resourceProvider->getOrLoadVoxelMesh("scene_tests/scene_voxel_mesh_merge_castle_test", [this](const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) {
                 _mesh = _scene->addVoxelMesh(voxels, frameOffsets, desc);
                 _mesh->setPosition({-25.0f, -22.0f, -25.0f});
