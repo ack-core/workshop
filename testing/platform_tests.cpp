@@ -1,5 +1,6 @@
 
 #include "runner.h"
+#include <atomic>
 
 namespace test {
     bool platform_uniquty_test(const API &api) {
@@ -1119,6 +1120,72 @@ namespace test {
     };
 }
 
+namespace test {
+    class platform_custom_async_task_lifecycle_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<platform_custom_async_task_lifecycle_test>();
+        }
+        void init(const API &api) override {
+            for (int i = 0; i < TASKS_COUNT; i++) {
+                api.platform->executeAsync(std::make_unique<LoggingTask>(_log, i));
+                _syncMainOrDestroy[i] = _log.counts[MAIN][i] + _log.counts[DESTROY][i] != 0;
+            }
+            auto task = std::make_unique<foundation::CommonAsyncTask<Context>>([](Context &) {}, [this](Context &ctx) {
+                _useCountInMain = ctx.shared.use_count();
+            });
+            task->shared = _shared;
+            api.platform->executeAsync(std::move(task));
+        }
+        bool testResult(const API &api) override {
+            EXPECT_FALSE(api.platform->isAsyncWorkInProgress());
+            for (int i = 0; i < TASKS_COUNT; i++) {
+                EXPECT_FALSE(_syncMainOrDestroy[i]);
+                EXPECT_EQ(_log.counts[BACKGROUND][i], 1);
+                EXPECT_EQ(_log.counts[MAIN][i], 1);
+                EXPECT_EQ(_log.counts[DESTROY][i], 1);
+                EXPECT_LT(_log.stamps[BACKGROUND][i], _log.stamps[MAIN][i]);
+                EXPECT_LT(_log.stamps[MAIN][i], _log.stamps[DESTROY][i]);
+                EXPECT_LT(i == 0 ? 0 : _log.stamps[MAIN][i - 1], _log.stamps[MAIN][i]);
+            }
+            EXPECT_EQ(_useCountInMain, 2);
+            EXPECT_EQ(_shared.use_count(), 1);
+            return true;
+        }
+
+    private:
+        static constexpr int TASKS_COUNT = 4;
+        enum Stage { BACKGROUND, MAIN, DESTROY };
+        struct Log {
+            std::atomic<int> sequence = 0;
+            int stamps[3][TASKS_COUNT] = {};
+            int counts[3][TASKS_COUNT] = {};
+            void add(Stage stage, int index) {
+                stamps[stage][index] = ++sequence;
+                counts[stage][index]++;
+            }
+        };
+        class LoggingTask : public foundation::AsyncTask {
+        public:
+            LoggingTask(Log &log, int index) : _log(log), _index(index) {}
+            ~LoggingTask() override { _log.add(DESTROY, _index); }
+            void executeInBackground() override { _log.add(BACKGROUND, _index); }
+            void executeInMainThread() override { _log.add(MAIN, _index); }
+
+        private:
+            Log &_log;
+            int _index;
+        };
+        struct Context {
+            std::shared_ptr<int> shared;
+        };
+        Log _log;
+        bool _syncMainOrDestroy[TASKS_COUNT] = {};
+        std::shared_ptr<int> _shared = std::make_shared<int>(0);
+        long _useCountInMain = 0;
+    };
+}
+
 
 namespace test {
     void registerPlatformTests(TestRunner& runner) {
@@ -1152,5 +1219,6 @@ namespace test {
         REGISTER_STEP_TEST(platform_execute_async_test);
         REGISTER_STEP_TEST(platform_async_work_in_progress_test);
         REGISTER_STEP_TEST(platform_async_task_order_and_nesting_test);
+        REGISTER_STEP_TEST(platform_custom_async_task_lifecycle_test);
     }
 }
