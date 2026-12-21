@@ -997,6 +997,44 @@ namespace test {
         return true;
     }
 
+    bool math_swizzle_partial_overlapping_write_test(const API &api) {
+        math::vector4f a(1.0f, 2.0f, 3.0f, 4.0f);
+        a.yzw = a.xyz;
+        EXPECT_TRUE(eq4(a, 1.0f, 1.0f, 2.0f, 3.0f));
+
+        math::vector4f b(1.0f, 2.0f, 3.0f, 4.0f);
+        b.xyz = b.yzw;
+        EXPECT_TRUE(eq4(b, 2.0f, 3.0f, 4.0f, 4.0f));
+
+        math::vector4f c(1.0f, 2.0f, 3.0f, 4.0f);
+        math::vector2f &r = (c.xz = math::vector2f(7.0f, 8.0f));
+        EXPECT_TRUE(eq4(c, 7.0f, 2.0f, 8.0f, 4.0f));
+        EXPECT_TRUE(eq2(r, 7.0f, 2.0f));
+        EXPECT_TRUE(&r.x == &c.x);
+        c.wy = c.xz;
+        EXPECT_TRUE(eq4(c, 7.0f, 8.0f, 8.0f, 7.0f));
+
+        math::vector3f d(1.0f, 2.0f, 3.0f);
+        d.yz = d.xy;
+        EXPECT_TRUE(eq3(d, 1.0f, 1.0f, 2.0f));
+        d.zx = d.zx;
+        EXPECT_TRUE(eq3(d, 1.0f, 1.0f, 2.0f));
+
+        const math::vector4f v4(1.0f, 2.0f, 3.0f, 4.0f);
+        math::vector3f v3(0.0f);
+        v3.zyx = v4.wzy;
+        EXPECT_TRUE(eq3(v3, 2.0f, 3.0f, 4.0f));
+        math::vector2f v2(0.0f);
+        v2.yx = v3.xz;
+        EXPECT_TRUE(eq2(v2, 4.0f, 2.0f));
+
+        EXPECT_TRUE(v4.zw[0] == v4.x);
+        EXPECT_TRUE(v4.wzyx[3] == v4.w);
+        EXPECT_TRUE(v3.zyx.asFlat()[0] == v3.x);
+
+        return true;
+    }
+
     bool math_vector_int_ctors_test(const API &api) {
         EXPECT_TRUE(eq2i(math::vector2i(-3), -3, -3));
         EXPECT_TRUE(eq3i(math::vector3i(7), 7, 7, 7));
@@ -1129,6 +1167,7 @@ namespace test {
         REGISTER_UNIT_TEST(math_quaternion_axis_rotation_test);
         REGISTER_UNIT_TEST(math_swizzle_atv4_test);
         REGISTER_UNIT_TEST(math_swizzle_self_assignment_test);
+        REGISTER_UNIT_TEST(math_swizzle_partial_overlapping_write_test);
         REGISTER_UNIT_TEST(math_vector_int_ctors_test);
         REGISTER_UNIT_TEST(math_vector_comparison_test);
         REGISTER_UNIT_TEST(math_intersect_segment_bbox_test);
