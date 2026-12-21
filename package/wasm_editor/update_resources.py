@@ -16,7 +16,7 @@ import gen_prefabs
 def main():
     print("Updating engine resources...")
     gen_prefabs.main([resourcesRoot + "/prefabs", resourcesRoot + "/ui"], None, binaryRoot + "/data/prefabs.bin")
-    gen_meshes.main(resourcesRoot + "/meshes", binaryRoot + "/data/meshes", 1)
+    gen_meshes.main(resourcesRoot + "/meshes", binaryRoot + "/data/meshes", 2)
     gen_emitters.main(resourcesRoot + "/emitters", binaryRoot + "/data/emitters")
     gen_grounds.main(resourcesRoot + "/grounds", binaryRoot + "/data/grounds", resourcesRoot + "/palette.png")
     print("Copying raycast dir")

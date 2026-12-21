@@ -141,7 +141,7 @@ if (APPTYPE STREQUAL "IS_GAME" OR APPTYPE STREQUAL "IS_EDITOR")
 	)
 	message(STATUS "Generating optimized meshes...")
 	execute_process(
-		COMMAND python ${m_tools_root}/gen_meshes.py -s ${m_resources_root}/meshes -d ${m_binary_root}/data/meshes -o 1 WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+		COMMAND python ${m_tools_root}/gen_meshes.py -s ${m_resources_root}/meshes -d ${m_binary_root}/data/meshes -o 2 WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
 	)
 	message(STATUS "Generating emitters...")
 	execute_process(
@@ -166,7 +166,7 @@ if (APPTYPE STREQUAL "IS_GAME")
 	message(STATUS "Generating game's optimized meshes...")
 	if (EXISTS ${m_game_resources_root}/meshes)
 		execute_process(
-			COMMAND python ${m_tools_root}/gen_meshes.py -s ${m_game_resources_root}/meshes -d ${m_binary_root}/data/meshes -o 1 WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+			COMMAND python ${m_tools_root}/gen_meshes.py -s ${m_game_resources_root}/meshes -d ${m_binary_root}/data/meshes -o 2 WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
 		)
 	endif()
 	message(STATUS "Generating game's emitters...")

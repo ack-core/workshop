@@ -18,6 +18,7 @@ import os
 import argparse
 import struct
 import re
+import itertools
 from pathlib import Path
 
 VOX_READ_MAIN = 20
@@ -28,6 +29,7 @@ class Voxel:
         self.exist = False
         self.color = 0
         self.mask = 0
+        self.scale = [1, 1, 1]
 
 def optimize(data: [(int, int, int, int)], sx: int, sy: int, sz: int, opt: int) -> (int, bytes):
     output = bytearray()
@@ -64,7 +66,32 @@ def optimize(data: [(int, int, int, int)], sx: int, sy: int, sz: int, opt: int) 
                     e.exist = e.mask != 0
 
     if opt >= 2:
-        pass
+        faces = [(0b000001, 2, 0), (0b000010, 0, 0), (0b000100, 1, 0), (0b001000, 2, 1), (0b010000, 0, 1), (0b100000, 1, 1)]
+
+        def box(x: int, y: int, z: int, s: [int]) -> [((int, int, int), Voxel)]:
+            return [(o, matrix[x + o[0]][y + o[1]][z + o[2]]) for o in itertools.product(*map(range, s))]
+
+        def fits(cells: [((int, int, int), Voxel)], s: [int], color: int) -> bool:
+            if not all(v.exist and v.color == color for _, v in cells):
+                return False
+            return all(len({v.mask & bit for o, v in cells if o[axis] == side * (s[axis] - 1)}) == 1 for bit, axis, side in faces)
+
+        for x in range(1, sx + 1):
+            for y in range(1, sy + 1):
+                for z in range(1, sz + 1):
+                    e = matrix[x][y][z]
+                    if not e.exist:
+                        continue
+                    for a in range(3):
+                        while e.scale[a] < 255:
+                            e.scale[a] += 1
+                            if not fits(box(x, y, z, e.scale), e.scale, e.color):
+                                e.scale[a] -= 1
+                                break
+                    for _, v in box(x, y, z, e.scale):
+                        e.mask |= v.mask
+                        v.exist = False
+                    e.exist = True
 
     count = 0
     for x in range(1, sx + 1):
@@ -72,7 +99,7 @@ def optimize(data: [(int, int, int, int)], sx: int, sy: int, sz: int, opt: int) 
             for z in range(1, sz + 1):
                 e = matrix[x][y][z]
                 if e.exist:
-                    voxel = struct.pack("<hhhBBBBBB", x - 1, y - 1, z - 1, e.color, e.mask, 1, 1, 1, 0)
+                    voxel = struct.pack("<hhhBBBBBB", x - 1, y - 1, z - 1, e.color, e.mask, *e.scale, 0)
                     output += voxel
                     count = count + 1
 

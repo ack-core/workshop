@@ -400,6 +400,40 @@ namespace test {
 }
 
 namespace test {
+    class scene_voxel_mesh_merge_castle_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_voxel_mesh_merge_castle_test>();
+        }
+        ~scene_voxel_mesh_merge_castle_test() override {
+            _scene->setWireframeEnabled(false);
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            _scene = api.scene;
+            _scene->setWireframeEnabled(true);
+            _scene->setCameraLookAt({42.0f, 36.0f, 42.0f}, {0.0f, 0.0f, 0.0f});
+            api.resourceProvider->getOrLoadVoxelMesh("scene_tests/scene_voxel_mesh_merge_castle_test", [this](const foundation::RenderDataPtr &voxels, const std::vector<std::uint32_t> &frameOffsets, const util::Description &desc) {
+                _mesh = _scene->addVoxelMesh(voxels, frameOffsets, desc);
+                _mesh->setPosition({-25.0f, -22.0f, -25.0f});
+            });
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 1024;
+        }
+
+    private:
+        core::SceneInterfacePtr _scene;
+        core::SceneInterface::VoxelMeshPtr _mesh;
+    };
+}
+
+namespace test {
     class scene_environment_fog_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -938,6 +972,7 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_bb_extend_test);
 #ifndef PLATFORM_WASM
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_object_types_test);
+        REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_mesh_merge_castle_test);
 #endif
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_disabled_object_types_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_environment_fog_test);
