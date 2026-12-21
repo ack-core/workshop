@@ -18,6 +18,7 @@ import os
 import argparse
 import struct
 import re
+import itertools
 from pathlib import Path
 
 VOX_READ_MAIN = 20
@@ -65,37 +66,32 @@ def optimize(data: [(int, int, int, int)], sx: int, sy: int, sz: int, opt: int) 
                     e.exist = e.mask != 0
 
     if opt >= 2:
-        planes = [(0b001001, 0, 1), (0b010010, 1, 2), (0b100100, 0, 2)]
+        faces = [(0b000001, 2, 0), (0b000010, 0, 0), (0b000100, 1, 0), (0b001000, 2, 1), (0b010000, 0, 1), (0b100000, 1, 1)]
+
+        def box(x: int, y: int, z: int, s: [int]) -> [((int, int, int), Voxel)]:
+            return [(o, matrix[x + o[0]][y + o[1]][z + o[2]]) for o in itertools.product(*map(range, s))]
+
+        def fits(cells: [((int, int, int), Voxel)], s: [int], color: int) -> bool:
+            if not all(v.exist and v.color == color for _, v in cells):
+                return False
+            return all(len({v.mask & bit for o, v in cells if o[axis] == side * (s[axis] - 1)}) == 1 for bit, axis, side in faces)
+
         for x in range(1, sx + 1):
             for y in range(1, sy + 1):
                 for z in range(1, sz + 1):
                     e = matrix[x][y][z]
-                    plane = next((p for p in planes if e.mask & ~p[0] == 0), None)
-                    if not e.exist or plane is None:
+                    if not e.exist:
                         continue
-                    _, a, b = plane
-
-                    def at(da: int, db: int) -> Voxel:
-                        p = [x, y, z]
-                        p[a] += da
-                        p[b] += db
-                        return matrix[p[0]][p[1]][p[2]]
-
-                    def fits(da: int, db: int) -> bool:
-                        n = at(da, db)
-                        return n.exist and n.color == e.color and n.mask == e.mask
-
-                    sa, sb = 1, 1
-                    while sa < 255 and fits(sa, 0):
-                        sa += 1
-                    while sb < 255 and all(fits(i, sb) for i in range(sa)):
-                        sb += 1
-                    for i in range(sa):
-                        for k in range(sb):
-                            at(i, k).exist = False
+                    for a in range(3):
+                        while e.scale[a] < 255:
+                            e.scale[a] += 1
+                            if not fits(box(x, y, z, e.scale), e.scale, e.color):
+                                e.scale[a] -= 1
+                                break
+                    for _, v in box(x, y, z, e.scale):
+                        e.mask |= v.mask
+                        v.exist = False
                     e.exist = True
-                    e.scale[a] = sa
-                    e.scale[b] = sb
 
     count = 0
     for x in range(1, sx + 1):
