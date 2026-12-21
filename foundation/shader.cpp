@@ -144,8 +144,8 @@ namespace {
 #endif
 #ifdef PLATFORM_WINDOWS
     const NativeVertexFormat VTX_CONVERSION_TABLE[] = { // index is InputAttributeFormat value, '@' is byte address in '_vertices'
-        {"float2",  "f16tofloat(_vertices.Load(@).xx >> uint2(0, 16))",                                 4,  2},
-        {"float4",  "f16tofloat(_vertices.Load2(@).xxyy >> uint4(0, 16, 0, 16))",                       8,  4},
+        {"float2",  "f16tof32(_vertices.Load(@).xx >> uint2(0, 16))",                                   4,  2},
+        {"float4",  "f16tof32(_vertices.Load2(@).xxyy >> uint4(0, 16, 0, 16))",                         8,  4},
         {"float",   "asfloat(_vertices.Load(@))",                                                       4,  1},
         {"float2",  "asfloat(_vertices.Load2(@))",                                                      8,  2},
         {"float3",  "asfloat(_vertices.Load3(@))",                                                      12, 3},

@@ -884,7 +884,7 @@ namespace foundation {
             start = std::min(start, total);
             count = std::min(count, total - start);
 
-            _applyDrawConstants(instanceCount, layout.repeat > 1 ? start * platformData->getStride() : 0, platformData->getVertexView());
+            _applyDrawConstants(instanceCount, indexed ? 0 : start * platformData->getStride(), platformData->getVertexView());
 
             if (layout.repeat > 1) {
                 _context->DrawInstanced(layout.repeat, count * instanceCount, 0, 0);
@@ -896,7 +896,7 @@ namespace foundation {
                 g_frameVertexCount += count * instanceCount;
             }
             else {
-                _context->DrawInstanced(count, instanceCount, start, 0);
+                _context->DrawInstanced(count, instanceCount, 0, 0);
                 g_frameVertexCount += count * instanceCount;
             }
         }
