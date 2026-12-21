@@ -28,6 +28,7 @@ class Voxel:
         self.exist = False
         self.color = 0
         self.mask = 0
+        self.scale = [1, 1, 1]
 
 def optimize(data: [(int, int, int, int)], sx: int, sy: int, sz: int, opt: int) -> (int, bytes):
     output = bytearray()
@@ -64,7 +65,37 @@ def optimize(data: [(int, int, int, int)], sx: int, sy: int, sz: int, opt: int) 
                     e.exist = e.mask != 0
 
     if opt >= 2:
-        pass
+        planes = [(0b001001, 0, 1), (0b010010, 1, 2), (0b100100, 0, 2)]
+        for x in range(1, sx + 1):
+            for y in range(1, sy + 1):
+                for z in range(1, sz + 1):
+                    e = matrix[x][y][z]
+                    plane = next((p for p in planes if e.mask & ~p[0] == 0), None)
+                    if not e.exist or plane is None:
+                        continue
+                    _, a, b = plane
+
+                    def at(da: int, db: int) -> Voxel:
+                        p = [x, y, z]
+                        p[a] += da
+                        p[b] += db
+                        return matrix[p[0]][p[1]][p[2]]
+
+                    def fits(da: int, db: int) -> bool:
+                        n = at(da, db)
+                        return n.exist and n.color == e.color and n.mask == e.mask
+
+                    sa, sb = 1, 1
+                    while sa < 255 and fits(sa, 0):
+                        sa += 1
+                    while sb < 255 and all(fits(i, sb) for i in range(sa)):
+                        sb += 1
+                    for i in range(sa):
+                        for k in range(sb):
+                            at(i, k).exist = False
+                    e.exist = True
+                    e.scale[a] = sa
+                    e.scale[b] = sb
 
     count = 0
     for x in range(1, sx + 1):
@@ -72,7 +103,7 @@ def optimize(data: [(int, int, int, int)], sx: int, sy: int, sz: int, opt: int) 
             for z in range(1, sz + 1):
                 e = matrix[x][y][z]
                 if e.exist:
-                    voxel = struct.pack("<hhhBBBBBB", x - 1, y - 1, z - 1, e.color, e.mask, 1, 1, 1, 0)
+                    voxel = struct.pack("<hhhBBBBBB", x - 1, y - 1, z - 1, e.color, e.mask, *e.scale, 0)
                     output += voxel
                     count = count + 1
 
