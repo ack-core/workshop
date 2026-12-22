@@ -164,6 +164,20 @@ namespace test {
         return true;
     }
 
+    bool scene_particles_baking_frame_time_test(const API &api) {
+        const std::uint8_t pixel[] = {10, 10, 10, 10};
+        const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, {pixel});
+        const float expected[] = {0.0f, 0.010f, 0.020f, 0.050f, 0.100f};
+
+        for (std::int64_t i = 0; i < 5; i++) {
+            util::Description desc;
+            desc.setInteger("bakingFrameType", i);
+            EXPECT_EQ_F(api.scene->addParticles(texture, texture, desc)->getBakingFrameTimeSec(), expected[i]);
+        }
+        api.scene->updateAndDraw(0.0f);
+        return true;
+    }
+
     bool scene_camera_look_at_test(const API &api) {
         const math::vector3f position = {10, 10, 10};
         const math::vector3f direction = (math::vector3f(0, 0, 0) - position).normalized();
@@ -958,6 +972,7 @@ namespace test {
     void registerSceneTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(scene_statistics_test);
         REGISTER_UNIT_TEST(scene_render_objects_statistics_test);
+        REGISTER_UNIT_TEST(scene_particles_baking_frame_time_test);
         REGISTER_UNIT_TEST(scene_camera_look_at_test);
         REGISTER_UNIT_TEST(scene_screen_world_projection_test);
         REGISTER_UNIT_TEST(scene_camera_shift_test);
