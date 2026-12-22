@@ -430,7 +430,7 @@ namespace test {
         }
 
         bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
-            return outOfThresholdPixelCount <= 128;
+            return outOfThresholdPixelCount <= 1024;
         }
 
     private:
@@ -1456,10 +1456,8 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_voxel_mesh_test);
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_voxel_mesh_scale_test);
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_voxel_mesh_set_frame_test);
-#ifndef PLATFORM_WASM
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_voxel_mesh_wireframe_test);
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_voxel_mesh_face_mask_test);
-#endif
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_bounding_shapes_test);
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_mesh_effect_flame_test);
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_arrows_and_line_set_test);

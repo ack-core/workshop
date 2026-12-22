@@ -19,6 +19,7 @@
                 <button id="button_load_resources" class="editor_top_button" title="Reload resources" onclick="uiBindings.loadResources()"><img src="editor/circle-up.svg" width="16"></button>
                 <button id="button_center_on_object" class="editor_top_button" title="Center on selected object" onclick="uiBindings.centerOnObject()"><img src="editor/circle-dot.svg" width="16"></button>
                 <button id="button_axis_switch" class="editor_top_button" title="Hide/show axis" onclick="uiBindings.axisSwitch(this)"><img src="editor/axis.svg"></button>
+                <button id="button_wireframe_switch" class="editor_top_button" title="Wireframe on/off" onclick="uiBindings.wireframeSwitch(this)"><img src="editor/wireframe_off.svg"></button>
                 <button id="button_update_switch" class="editor_top_button" title="Update every frame" onclick="uiBindings.updateSwitch(this)">&#x25B6;</button>
             </div>
             <div class="editor_top_spacer"></div>
@@ -410,6 +411,12 @@
                 const nv = img.src.endsWith("axis_off.svg");
                 img.src = nv ? "editor/axis.svg" : "editor/axis_off.svg";
                 uiEditor.sendMsg("editor.axisSwitch", nv.toString());
+            },
+            wireframeSwitch: function(e) {
+                const img = e.firstElementChild;
+                const nv = img.src.endsWith("wireframe_off.svg");
+                img.src = nv ? "editor/wireframe.svg" : "editor/wireframe_off.svg";
+                uiEditor.sendMsg("editor.wireframeSwitch", nv.toString());
             },
             updateSwitch: function(e) {
                 const nv = e.textContent == "▶";

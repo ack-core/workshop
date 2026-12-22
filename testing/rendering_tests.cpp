@@ -2101,10 +2101,8 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_frame_vertex_statistics_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_odd_width_texture_rows_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_odd_size_mip_chain_test);
-#ifndef PLATFORM_WASM
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_state_scope_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_draw_paths_test);
-#endif
     }
 }

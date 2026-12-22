@@ -86,6 +86,7 @@ var gltextures = {};
 var glsamplers = {};
 var glframebuffers = {};
 var glcontext = canvas.getContext("webgl2", { antialias: false, depth: false, stencil: false, desynchronized: true, preserveDrawingBuffer: true });
+var glPolygonMode = glcontext.getExtension("WEBGL_polygon_mode");
 var glEnabledAttribCount = 0;
 var shaderConstantBuffers = [];
 var shaderConstantIndex = 0;
@@ -487,6 +488,9 @@ const imports = {
         webgl_setScissor(x, y, w, h) {
             glcontext.enable(glcontext.SCISSOR_TEST);
             glcontext.scissor(x, y, w, h);
+        },
+        webgl_setWireframe(enabled) {
+            glPolygonMode?.polygonModeWEBGL(glcontext.FRONT_AND_BACK, enabled ? glPolygonMode.LINE_WEBGL : glPolygonMode.FILL_WEBGL);
         },
         webgl_beginTarget: function(frameBufferID, depth, mask, r, g, b, a, d) {
             const target = glframebuffers[frameBufferID];
