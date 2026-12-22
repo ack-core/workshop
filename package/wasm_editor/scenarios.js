@@ -104,6 +104,14 @@ module.exports = {
             await EXPECT_TRUE(page, `() => document.querySelector('#button_axis_switch img').src.endsWith('/${icon}')`);
         }
     },
+    scenario_wireframe_is_switched: async page => {
+        await addVoxelMesh(page);
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
+        for (const icon of ['wireframe.svg', 'wireframe_off.svg', 'wireframe.svg']) {
+            await ACTION(page, 'button_wireframe_switch');
+            await EXPECT_TRUE(page, `() => document.querySelector('#button_wireframe_switch img').src.endsWith('/${icon}')`);
+        }
+    },
     scenario_nodes_are_renamed: async page => {
         for (const name of ['new0', 'new1', 'new2', 'new3']) {
             await ACTION(page, 'button_node_new');
