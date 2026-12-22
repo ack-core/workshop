@@ -332,7 +332,7 @@ namespace test {
     }
 
     static auto atlasSourceValue(int x, int y) -> std::uint8_t {
-        return std::uint8_t(y * 16 + x);
+        return std::uint8_t(x * 10 + y * 4 + (x + y) % 2 * 40);
     }
 
     static auto atlasQuadShows(const std::uint8_t *frame, const AtlasQuadConstants &quad, int ox, int oy, int w, int h, bool r8) -> bool {
