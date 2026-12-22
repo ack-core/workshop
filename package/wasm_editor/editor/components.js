@@ -199,3 +199,158 @@ class GraphEdit {
         return [...this._points].sort((a, b) => a.x - b.x);
     }
 }
+
+class ColorGraphEdit {
+    static hsv2rgb(h, s, v) {
+        const f = (n) => {
+            const k = (n + h * 6.0) % 6.0;
+            return Math.round(255.0 * (v - v * s * Math.max(0.0, Math.min(k, 4.0 - k, 1.0))));
+        };
+        return (f(5) << 16) | (f(3) << 8) | f(1);
+    }
+    static rgb2hsv(c) {
+        const r = ((c >> 16) & 255) / 255.0, g = ((c >> 8) & 255) / 255.0, b = (c & 255) / 255.0;
+        const v = Math.max(r, g, b), d = v - Math.min(r, g, b);
+        const h = d == 0.0 ? 0.0 : v == r ? ((g - b) / d + 6.0) % 6.0 : v == g ? (b - r) / d + 2.0 : (r - g) / d + 4.0;
+        return { h: h / 6.0, s: v == 0.0 ? 0.0 : d / v, v: v };
+    }
+    static css(c) {
+        return "#" + c.toString(16).padStart(6, "0");
+    }
+    constructor(container, title, onChange) {
+        container.innerHTML = `
+            <div class="editor_inspect_row">
+                <label>${title}</label>
+            </div>
+            <div class="editor_inspect_row">
+                <canvas class="editor_inspect_graph" style="flex: 1; width: auto"></canvas>
+                <canvas class="editor_inspect_graph" style="width: 20px"></canvas>
+            </div>
+            <div class="editor_inspect_row">
+                <canvas class="editor_inspect_graph" style="flex: 1; width: auto; height: 16px"></canvas>
+                <button class="editor_top_button" title="Remove point">&#x29BB;</button>
+            </div>`;
+
+        [this._svCanvas, this._hCanvas, this._stripCanvas] = container.querySelectorAll("canvas");
+        this._onChange = onChange;
+        this._margin = 3;
+        this.setValue([]);
+
+        container.querySelector("button").onclick = () => this.pointRemove();
+        this._drag(this._svCanvas, 0, (x, y) => {
+            this._selected.s = x;
+            this._selected.v = 1.0 - y;
+        });
+        this._drag(this._hCanvas, 0, (x, y) => {
+            this._selected.h = y;
+        });
+        this._drag(this._stripCanvas, this._margin, (x, y, isDown) => {
+            if (isDown) {
+                const fw = this._stripCanvas.clientWidth - 2 * this._margin;
+                this._selected = this._points.find(p => Math.abs(p.x - x) * fw < 4);
+                if (this._selected == null) {
+                    this._selected = { x: x, ...ColorGraphEdit.rgb2hsv(this._colorAt(x)) };
+                    this._points.push(this._selected);
+                }
+            }
+            else if (this._selected != this._points[0]) {
+                this._selected.x = x;
+            }
+        });
+    }
+    _drag(canvas, margin, fn) {
+        const pos = (e) => [
+            Math.max(0.0, Math.min((e.offsetX - margin) / (canvas.clientWidth - 2 * margin), 1.0)),
+            Math.max(0.0, Math.min(e.offsetY / canvas.clientHeight, 1.0))
+        ];
+        canvas.onpointerdown = (e) => {
+            canvas.setPointerCapture(e.pointerId);
+            fn(...pos(e), true);
+            this.draw();
+            e.preventDefault();
+        };
+        canvas.onpointermove = (e) => {
+            if (canvas.hasPointerCapture(e.pointerId)) {
+                fn(...pos(e), false);
+                this.draw();
+            }
+        };
+        canvas.onpointerup = () => this._onChange(this.getValue());
+    }
+    _colorAt(x) {
+        const points = this.getValue();
+        const i = points.findLastIndex(p => p.x <= x);
+        const l = points[i], r = points[i + 1] || l;
+        const t = r.x > l.x ? (x - l.x) / (r.x - l.x) : 0.0;
+        const mix = (shift) => Math.round(((l.color >> shift) & 255) * (1.0 - t) + ((r.color >> shift) & 255) * t) << shift;
+        return mix(16) | mix(8) | mix(0);
+    }
+    _resize(canvas) {
+        canvas.width = 2.0 * canvas.clientWidth;
+        canvas.height = 2.0 * canvas.clientHeight;
+        return [canvas.getContext("2d"), canvas.width, canvas.height];
+    }
+    draw() {
+        if (this._svCanvas.clientWidth == 0) {
+            return;
+        }
+        const current = this._selected;
+        let [ctx, w, h] = this._resize(this._svCanvas);
+        ctx.fillStyle = ColorGraphEdit.css(ColorGraphEdit.hsv2rgb(current.h, 1.0, 1.0));
+        ctx.fillRect(0, 0, w, h);
+        for (const [x1, y1, from, to] of [[w, 0, "rgba(255,255,255,1)", "rgba(255,255,255,0)"], [0, h, "rgba(0,0,0,0)", "rgba(0,0,0,1)"]]) {
+            const gradient = ctx.createLinearGradient(0, 0, x1, y1);
+            gradient.addColorStop(0, from);
+            gradient.addColorStop(1, to);
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, w, h);
+        }
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = current.v > 0.5 ? "#000000" : "#ffffff";
+        ctx.beginPath();
+        ctx.arc(current.s * w, (1.0 - current.v) * h, 6, 0, 2 * Math.PI);
+        ctx.stroke();
+
+        [ctx, w, h] = this._resize(this._hCanvas);
+        const hues = ctx.createLinearGradient(0, 0, 0, h);
+        for (let i = 0; i <= 6; i++) {
+            hues.addColorStop(i / 6.0, ColorGraphEdit.css(ColorGraphEdit.hsv2rgb(i / 6.0, 1.0, 1.0)));
+        }
+        ctx.fillStyle = hues;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, current.h * h - 2, w, 4);
+
+        [ctx, w, h] = this._resize(this._stripCanvas);
+        const m = 2 * this._margin, fw = w - 2 * m;
+        const points = this.getValue();
+        const strip = ctx.createLinearGradient(m, 0, m + fw, 0);
+        for (const p of points) {
+            strip.addColorStop(p.x, ColorGraphEdit.css(p.color));
+        }
+        ctx.fillStyle = strip;
+        ctx.fillRect(0, 0, w, h);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#000000";
+        for (const p of this._points) {
+            ctx.fillStyle = p == current ? "#000000" : "#ffffff";
+            ctx.fillRect(m + p.x * fw - 3, 0, 6, h);
+            ctx.strokeRect(m + p.x * fw - 3, 0, 6, h);
+        }
+    }
+    pointRemove() {
+        this._points = this._points.filter(p => p == this._points[0] || p != this._selected);
+        this._selected = this._points[0];
+        this.draw();
+        this._onChange(this.getValue());
+    }
+    setValue(v) {
+        const sorted = v.length ? [...v].sort((a, b) => a.x - b.x) : [{ x: 0.0, color: 0xffffff }];
+        this._points = sorted.map((p, i) => ({ x: i == 0 ? 0.0 : p.x, ...ColorGraphEdit.rgb2hsv(p.color) }));
+        this._selected = this._points[0];
+        this.draw();
+    }
+    getValue() {
+        return [...this._points].sort((a, b) => a.x - b.x).map(p => ({ x: p.x, color: ColorGraphEdit.hsv2rgb(p.h, p.s, p.v) }));
+    }
+}
