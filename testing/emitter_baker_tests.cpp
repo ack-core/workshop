@@ -121,6 +121,13 @@ namespace {
         return api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, { &white });
     }
 
+    auto framePixel(const test::API &api, const std::uint8_t *frame, const math::vector3f &position) -> const std::uint8_t * {
+        const math::vector2f p = api.scene->getScreenCoordinates(position);
+        const std::size_t x = std::size_t(p.x * float(foundation::TESTING_RENDER_WIDTH) / api.platform->getScreenWidth());
+        const std::size_t y = std::size_t(p.y * float(foundation::TESTING_RENDER_HEIGHT) / api.platform->getScreenHeight());
+        return frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+    }
+
     // Looped emitter: particles fly from a point to the point 'offset' (10 units) away during 1 second
     //
     core::EmitterBakerPtr makeFlyingFromPointBaker(const math::vector3f &offset, std::int64_t particles, const char *widthGraph, const char *heightGraph, const char *alphaGraph) {
@@ -1242,14 +1249,67 @@ namespace test {
         }
 
     private:
-        static auto framePixel(const API &api, const std::uint8_t *frame, const math::vector3f &position) -> const std::uint8_t * {
-            const math::vector2f p = api.scene->getScreenCoordinates(position);
-            const std::size_t x = std::size_t(p.x * float(foundation::TESTING_RENDER_WIDTH) / api.platform->getScreenWidth());
-            const std::size_t y = std::size_t(p.y * float(foundation::TESTING_RENDER_HEIGHT) / api.platform->getScreenHeight());
-            return frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+        core::SceneInterface::ParticlesPtr _particles[2];
+    };
+
+    class emitter_baker_color_over_lifetime_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<emitter_baker_color_over_lifetime_test>();
+        }
+        void init(const API &api) override {
+            // Three columns of particles rising 10 units: white, red to blue over lifetime, gray texture tinted with constant color
+            //
+            const std::uint32_t white = 0xffffffff;
+            const std::uint32_t gray = 0xff808080;
+            const char *colorGraphs[3] = {"", "0 0xff0000 1 0x0000ff", "0 0x40ff80"};
+            const std::uint32_t *texels[3] = {&white, &white, &gray};
+            util::Description desc = makeRisingFromPointBaker()->getDescription();
+            desc.setInteger("particlesToEmit", 10);
+
+            api.scene->setCameraLookAt({0.0f, 5.0f, 30.0f}, {0.0f, 5.0f, 0.0f});
+
+            for (std::size_t i = 0; i < 3; i++) {
+                const core::EmitterBakerPtr baker = core::makeEmitterBaker();
+                desc.setString("colorGraphData", colorGraphs[i]);
+                baker->setParameters(desc);
+                baker->refresh();
+                _particles[i] = api.scene->addParticles(api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, { texels[i] }), baker->getMap(api.rendering), desc);
+                _particles[i]->setPosition({-4.0f + 4.0f * float(i), 0.0f, 0.0f});
+                _particles[i]->setTimings(1.5f, 0.0f, {});
+            }
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const auto isClose = [](const std::uint8_t *pixel, int r, int g, int b, int tolerance) {
+                return std::abs(pixel[0] - r) <= tolerance && std::abs(pixel[1] - g) <= tolerance && std::abs(pixel[2] - b) <= tolerance;
+            };
+            const std::uint8_t *corner = frame;
+
+            EXPECT_TRUE(isClose(framePixel(api, frame, {-4.0f, 5.0f, 0.0f}), 255, 255, 255, 4));
+            EXPECT_TRUE(isClose(framePixel(api, frame, {0.0f, 0.0f, 0.0f}), 255, 0, 0, 24));
+            EXPECT_TRUE(isClose(framePixel(api, frame, {0.0f, 5.0f, 0.0f}), 128, 0, 128, 24));
+            EXPECT_TRUE(isClose(framePixel(api, frame, {0.0f, 9.0f, 0.0f}), 26, 0, 230, 24));
+
+            for (int i = 1; i < 9; i++) {
+                const std::uint8_t *lower = framePixel(api, frame, {0.0f, float(i), 0.0f});
+                const std::uint8_t *upper = framePixel(api, frame, {0.0f, float(i + 1), 0.0f});
+                EXPECT_LT(upper[0], lower[0]);
+                EXPECT_LT(lower[2], upper[2]);
+                EXPECT_LT(upper[1], 5);
+            }
+            for (int i = 1; i < 10; i += 4) {
+                EXPECT_TRUE(isClose(framePixel(api, frame, {4.0f, float(i), 0.0f}), 32, 128, 64, 4));
+            }
+
+            for (float x = -4.0f; x < 5.0f; x += 2.0f) {
+                EXPECT_TRUE(isClose(framePixel(api, frame, {x, 4.5f, 0.0f}), corner[0], corner[1], corner[2], 0));
+            }
+            return true;
         }
 
-        core::SceneInterface::ParticlesPtr _particles[2];
+    private:
+        core::SceneInterface::ParticlesPtr _particles[3];
     };
 }
 
@@ -1548,6 +1608,7 @@ namespace test {
         REGISTER_UNIT_TEST(emitter_baker_map_position_size_encoding_test);
         REGISTER_UNIT_TEST(emitter_baker_render_options_test);
         REGISTER_PIXEL_TEST("emitter_baker_tests", emitter_baker_additive_blend_test);
+        REGISTER_PIXEL_TEST("emitter_baker_tests", emitter_baker_color_over_lifetime_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rising_from_square_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_expanding_from_disk_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_trailing_from_point_test);
