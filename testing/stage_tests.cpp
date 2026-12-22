@@ -166,6 +166,103 @@ namespace test {
         return true;
     }
 
+    bool stage_element_clear_children_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        const char *STAGE_TEXTURE = "stage_tests/stage_texture";
+        ui::ImagePtr parent = api.stage->addImage(nullptr, {.offsetAndSize = {10.0f, 20.0f, 32.0f, 32.0f}, .texture = STAGE_TEXTURE});
+        ui::ImagePtr child = api.stage->addImage(parent, {.texture = STAGE_TEXTURE});
+        ui::PivotPtr pivot = api.stage->addPivot(parent, {});
+        ui::TextLinePtr grandchild = api.stage->addTextLine(pivot, {});
+        ui::CropPtr crop = api.stage->addCrop(parent, {});
+        ui::PivotPtr sibling = api.stage->addPivot(nullptr, {});
+        std::weak_ptr<ui::StageInterface::Pivot> siblingChild = api.stage->addPivot(sibling, {});
+
+        EXPECT_EQ(parent->get(), parent);                   // get returns same element
+        EXPECT_EQ(child->get(), child);                     // child get
+        EXPECT_EQ(pivot->get(), pivot);                     // pivot get
+        EXPECT_EQ(grandchild->get(), grandchild);           // grandchild get
+        EXPECT_EQ(crop->get(), crop);                       // crop get
+        api.stage->updateAndDraw(0.0f);
+
+        const math::vector2f size = parent->getSize();
+        const math::vector2f position = parent->getPosition();
+        std::weak_ptr<ui::StageInterface::Image> weakChild = child;
+        std::weak_ptr<ui::StageInterface::Pivot> weakPivot = pivot;
+        std::weak_ptr<ui::StageInterface::TextLine> weakGrandchild = grandchild;
+        std::weak_ptr<ui::StageInterface::Crop> weakCrop = crop;
+        child = nullptr;
+        pivot = nullptr;
+        grandchild = nullptr;
+        crop = nullptr;
+
+        parent->clear();
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_TRUE(weakChild.expired());                   // child image released
+        EXPECT_TRUE(weakPivot.expired());                   // child pivot released
+        EXPECT_TRUE(weakGrandchild.expired());              // grandchild released
+        EXPECT_TRUE(weakCrop.expired());                    // child crop released
+        EXPECT_FALSE(siblingChild.expired());               // sibling subtree untouched
+
+        const ui::StageInterface::StatInfo stats = api.stage->getStatistics();
+        EXPECT_EQ(stats.totalElementsCount, 3);             // parent, sibling and its child
+        EXPECT_EQ(stats.topLevelElementsCount, 2);          // parent and sibling stay
+        EXPECT_EQ(stats.imagesCount, 1);                    // parent image only
+        EXPECT_EQ(stats.pivotsCount, 2);                    // sibling pivots only
+        EXPECT_EQ(stats.cropsCount, 0);                     // crop released
+        EXPECT_EQ(stats.textLinesCount, 0);                 // text line released
+        EXPECT_EQ(parent->getSize(), size);                 // size unchanged
+        EXPECT_EQ(parent->getPosition(), position);         // position unchanged
+        return true;
+    }
+
+    bool stage_element_clear_interaction_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        std::string presses;
+
+        const auto addImage = [&](const ui::ElementPtr &parent, math::vector4f offsetAndSize, const char *name) {
+            ui::ImagePtr image = api.stage->addImage(parent, {.offsetAndSize = offsetAndSize, .texture = "stage_tests/stage_texture"});
+            image->setActionHandler([&presses, name](ui::Action action, float x, float y) {
+                if (action == ui::Action::PRESS) {
+                    presses += name;
+                }
+            });
+            return image;
+        };
+        const auto tap = [&](float x, float y) {
+            presses.clear();
+            stage_send_pointer(api, EventType::START, x, y);
+            stage_send_pointer(api, EventType::FINISH, x, y);
+            return presses;
+        };
+
+        ui::ImagePtr parent = addImage(nullptr, {10.0f, 20.0f, 40.0f, 40.0f}, "P");
+        addImage(parent, {0.0f, 0.0f, 16.0f, 16.0f}, "C");
+        ui::ImagePtr sibling = addImage(nullptr, {80.0f, 20.0f, 16.0f, 16.0f}, "S");
+        addImage(sibling, {0.0f, 0.0f, 16.0f, 16.0f}, "s");
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ(tap(18.0f, 28.0f), "C");                  // child receives press before clear
+        parent->clear();
+        api.stage->updateAndDraw(0.0f);
+        EXPECT_EQ(tap(18.0f, 28.0f), "P");                  // cleared child area reaches parent
+        EXPECT_EQ(tap(88.0f, 28.0f), "s");                  // sibling's child untouched
+
+        ui::ImagePtr fresh = addImage(parent, {20.0f, 10.0f, 16.0f, 16.0f}, "N");
+        api.stage->updateAndDraw(0.0f);
+        EXPECT_EQ(fresh->getPosition(), math::vector2f(30.0f, 30.0f));      // new child positioned by anchor
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 4);       // new child counted
+        EXPECT_EQ(tap(38.0f, 38.0f), "N");                  // new child receives presses
+
+        sibling = addImage(nullptr, {80.0f, 80.0f, 16.0f, 16.0f}, "E");
+        sibling->clear();
+        api.stage->updateAndDraw(0.0f);
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 3);       // clear on childless element is no-op
+        EXPECT_EQ(tap(88.0f, 88.0f), "E");                  // childless element still interactive
+        return true;
+    }
+
     bool stage_interaction_dispatch_order_test(const API &api) {
         api.platform->setSuppressOutput(true, false);
         using EventType = foundation::PlatformPointerEventArgs::EventType;
@@ -585,6 +682,8 @@ namespace test {
         REGISTER_UNIT_TEST(stage_statistics_test);
         REGISTER_UNIT_TEST(stage_child_lifetime_test);
         REGISTER_UNIT_TEST(stage_clear_test);
+        REGISTER_UNIT_TEST(stage_element_clear_children_test);
+        REGISTER_UNIT_TEST(stage_element_clear_interaction_test);
         REGISTER_UNIT_TEST(stage_interaction_dispatch_order_test);
 #if defined(PLATFORM_WASM) || defined(PLATFORM_IOS)
         REGISTER_UNIT_TEST(stage_interactor_multi_pointer_test);
