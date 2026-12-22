@@ -29,6 +29,7 @@ namespace core {
 
     public:
         auto addShape(const util::Description &desc, std::uint64_t uniqueId, std::uint64_t mask) -> ShapePtr override;
+        void setSpaceCellSize(float size) override;
         auto rayCast(const math::vector3f &start, const math::vector3f &dir, float length, std::uint64_t mask) const -> RaycastResult override;
         auto getStatistics() const -> const StatInfo & override;
         void update(float dtSec) override;
@@ -442,6 +443,16 @@ namespace core {
             _platform->logError("[RaycastInterfaceImpl::addShape] Unknown raycast shape type");
         }
         return result;
+    }
+
+    void RaycastInterfaceImpl::setSpaceCellSize(float size) {
+        _spaceMap = SpaceMap(size);
+        _shapesBySpaceId.clear();
+
+        for (const std::shared_ptr<BaseShapeImpl> &shape : _shapes) {
+            shape->spaceId = SpaceMap::INVALID_ID;
+            shape->spaceId = updateSpace(*shape);
+        }
     }
 
     auto RaycastInterfaceImpl::rayCast(const math::vector3f &start, const math::vector3f &dir, float length, std::uint64_t mask) const -> RaycastResult {
