@@ -370,6 +370,48 @@ module.exports = {
         await EXPECT_TRUE(page, () => testing_value('inspect_ptc_emission_time') == '2000');
         await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
     },
+    scenario_particles_color_graph: async page => {
+        const stripColor = kx => `() => {
+            const c = document.querySelectorAll('#inspect_ptc_color_graph canvas')[2];
+            return String(c.getContext('2d').getImageData(Math.floor(c.width * ${kx}), c.height >> 1, 1, 1).data.slice(0, 3));
+        }`;
+        const editEmitter = async (emitter, color) => {
+            await ACTION(page, 'node_resource_list', emitter);
+            await ACTION(page, 'button_resource_edit');
+            await EXPECT_VISIBLE(page, 'inspect_ptc_color_graph');
+            await EXPECT_TRUE(page, `() => (${stripColor(0.75)})() == '${color}'`);
+        };
+        const drag = async (index, from, to) => {
+            const rect = await page.evaluate(index => {
+                const c = document.querySelectorAll('#inspect_ptc_color_graph canvas')[index];
+                c.scrollIntoView({ block: 'center' });
+                const r = c.getBoundingClientRect();
+                return { x: r.x, y: r.y, w: r.width, h: r.height };
+            }, index);
+            await page.mouse.move(rect.x + rect.w * from[0], rect.y + rect.h * from[1]);
+            await page.mouse.down();
+            await page.mouse.move(rect.x + rect.w * to[0], rect.y + rect.h * to[1]);
+            await page.mouse.up();
+        };
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_20');
+        await editEmitter('emitters/basic', '255,255,255');
+        await drag(2, [0.5, 0.5], [0.5, 0.5]);
+        await drag(0, [0.5, 0.5], [2.0, -1.0]);
+        await drag(1, [0.5, 0.5], [0.5, 2.0]);
+        await EXPECT_TRUE(page, `() => (${stripColor(0.75)})() == '255,0,0'`);
+        await drag(2, [0.9, 0.5], [0.9, 0.5]);
+        await drag(0, [0.5, 0.5], [-1.0, 2.0]);
+        await EXPECT_TRUE(page, `() => (${stripColor(0.95)})() == '0,0,0'`);
+        await page.click('#inspect_ptc_color_graph button');
+        await EXPECT_TRUE(page, `() => (${stripColor(0.95)})() == '255,0,0'`);
+        await ACTION(page, 'button_resource_save');
+        await EXPECT_HIDDEN(page, 'processing_popup');
+        await EXPECT_TRUE(page, async () => /colorGraphData : string = "0\.0000 0xffffff 0\.\d{4} 0xff0000"/.test(await fetch('/fs/resources/emitters/basic.txt').then(r => r.text())));
+        await editEmitter('emitters/test', '255,255,255');
+        await ACTION(page, 'button_resource_discard');
+        await editEmitter('emitters/basic', '255,0,0');
+    },
     scenario_raycast_shape_point_is_added: async page => {
         await ACTION(page, 'button_node_new');
         await ACTION(page, 'new_node_30');
