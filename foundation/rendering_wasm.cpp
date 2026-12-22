@@ -15,6 +15,7 @@ extern "C" {
     auto webgl_createTarget(GLenum format, GLenum internal, GLenum type, std::uint32_t w, std::uint32_t h, std::uint32_t count, bool enableDepth, WebGLId *textures) -> WebGLId;
     void webgl_viewPort(std::uint32_t w, std::uint32_t h);
     void webgl_setScissor(std::int32_t x, std::int32_t y, std::int32_t w, std::int32_t h);
+    void webgl_setWireframe(bool enabled);
     void webgl_beginTarget(WebGLId target, WebGLId depth, GLenum cmask, float r, float g, float b, float a, float d);
     void webgl_endTarget(WebGLId target, WebGLId depth);
     void webgl_applyShader(WebGLId shader, std::uint32_t ztype, std::uint32_t btype);
@@ -464,7 +465,9 @@ namespace foundation {
         }
     }
 
-    void WASMRendering::setWireframeEnabled(bool enabled) {}
+    void WASMRendering::setWireframeEnabled(bool enabled) {
+        webgl_setWireframe(enabled);
+    }
 
     void WASMRendering::setCullingRect(const math::vector2f &lt, const math::vector2f &rb) {
         webgl_setScissor(std::int32_t(lt.x), std::int32_t(lt.y), std::max(0, std::int32_t(rb.x - lt.x)), std::max(0, std::int32_t(rb.y - lt.y)));

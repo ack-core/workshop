@@ -51,6 +51,7 @@ onmessage = (msg) => {
                 webgl_readPixels: (ptr, w, h) => { throw "can't access webgl from background" },
                 webgl_viewPort: (w, h) => { throw "can't access webgl from background" },
                 webgl_setScissor: (x, y, w, h) => { throw "can't access webgl from background" },
+                webgl_setWireframe: (enabled) => { throw "can't access webgl from background" },
                 webgl_beginTarget:(frameBufferID, depth, mask, r, g, b, a, d) => { throw "can't access webgl from background" },
                 webgl_endTarget: (frameBufferID, depth) => { throw "can't access webgl from background" },
                 webgl_applyShader: (shaderID, ztype, btype) => { throw "can't access webgl from background" },

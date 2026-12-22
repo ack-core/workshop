@@ -32,6 +32,7 @@ namespace game {
         _handlers["editor.resource.save"] = &EditorMainContext::_stopEditing;
         _handlers["editor.centerOnObject"] = &EditorMainContext::_centerOnObject;
         _handlers["editor.axisSwitch"] = &EditorMainContext::_axisSwitch;
+        _handlers["editor.wireframeSwitch"] = &EditorMainContext::_wireframeSwitch;
         _handlers["editor.updateSwitch"] = &EditorMainContext::_updateSwitch;
         
         _editorEventsToken = _api.platform->addEditorEventHandler([this](const std::string &msg, const std::string &data) {
@@ -340,6 +341,11 @@ namespace game {
     
     bool EditorMainContext::_axisSwitch(const std::string &data) {
         _api.scene->setLinesDrawingEnabled(data == "true");
+        return true;
+    }
+
+    bool EditorMainContext::_wireframeSwitch(const std::string &data) {
+        _api.scene->setWireframeEnabled(data == "true");
         return true;
     }
     

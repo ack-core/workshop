@@ -58,6 +58,7 @@ namespace game {
         bool _stopEditing(const std::string &data);
         bool _centerOnObject(const std::string &data);
         bool _axisSwitch(const std::string &data);
+        bool _wireframeSwitch(const std::string &data);
         bool _updateSwitch(const std::string &data);
     };
 }
