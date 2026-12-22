@@ -10,7 +10,6 @@
 
 // Next:
 // + particle pivot parameter
-// + color graphs
 // +
 
 namespace game {
@@ -80,6 +79,7 @@ namespace game {
         bool _speedGraphSet(const std::string &data);
         bool _alphaGraphSet(const std::string &data);
         bool _angleGraphSet(const std::string &data);
+        bool _colorGraphSet(const std::string &data);
     };
 }
 
