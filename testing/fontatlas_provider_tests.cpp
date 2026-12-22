@@ -1099,6 +1099,165 @@ namespace test {
 }
 
 namespace test {
+    class fontatlas_provider_glyph_texels_test_base : public PixelTestInterface {
+    public:
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-1.0, 1.0][1.0, 1.0][-1.0, -1.0][1.0, -1.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                    output_uv = fixed_uv[repeat_ID];
+                }
+                fssrc {
+                    float r = _tex2d(0, input_uv).r;
+                    output_color[0] = float4(r, r, r, 1.0);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+
+            const resource::FontAtlasProviderPtr &fonts = api.fontAtlasProvider;
+            fonts->prepareFontAtlas(TEXT, FONT_SIZE, 0, [this, fonts]() {
+                fonts->prepareFontAtlas("O", FONT_SIZE, BLUR, [this, fonts]() {
+                    fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _chars);
+                    _texture = fonts->getTextFontAtlas("O", FONT_SIZE, BLUR, _blurred);
+                });
+            });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _texture, foundation::SamplerType::NEAREST } });
+                rendering.draw(1);
+            });
+        }
+
+    protected:
+        static constexpr const char *TEXT = "OIl-";
+        static constexpr std::uint8_t FONT_SIZE = 48;
+        static constexpr int BLUR = 3;
+
+        struct Rect {
+            int l, t, r, b;
+            Rect(const resource::FontCharInfo &ch) : l(int(ch.txLT.x * 512.0f)), t(int(ch.txLT.y * 512.0f)), r(int(ch.txRB.x * 512.0f)), b(int(ch.txRB.y * 512.0f)) {}
+        };
+
+        static std::uint8_t texel(const std::uint8_t *frame, int x, int y) {
+            return frame[(y * foundation::TESTING_RENDER_WIDTH + x) * 4];
+        }
+        static std::uint8_t maxIn(const std::uint8_t *frame, int l, int t, int r, int b) {
+            std::uint8_t result = 0;
+            for (int y = t; y < b; y++) {
+                for (int x = l; x < r; x++) {
+                    result = std::max(result, texel(frame, x, y));
+                }
+            }
+            return result;
+        }
+
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _texture;
+        std::vector<resource::FontCharInfo> _chars, _blurred;
+    };
+
+    class fontatlas_provider_glyph_shapes_texels_test : public fontatlas_provider_glyph_texels_test_base {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<fontatlas_provider_glyph_shapes_texels_test>();
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const auto litCount = [frame](int l, int t, int dx, int dy, int count) {
+                int result = 0;
+                for (int i = 0; i < count; i++) {
+                    result += texel(frame, l + i * dx, t + i * dy) > 0 ? 1 : 0;
+                }
+                return result;
+            };
+
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_chars.size(), 4);
+            for (const resource::FontCharInfo &ch : _chars) {
+                const Rect rc(ch);
+                EXPECT_EQ(maxIn(frame, rc.l - 1, rc.t - 1, rc.r + 1, rc.t), 0);
+                EXPECT_EQ(maxIn(frame, rc.l - 1, rc.b, rc.r + 1, rc.b + 1), 0);
+                EXPECT_EQ(maxIn(frame, rc.l - 1, rc.t, rc.l, rc.b), 0);
+                EXPECT_EQ(maxIn(frame, rc.r, rc.t, rc.r + 1, rc.b), 0);
+            }
+
+            const Rect o(_chars[0]);
+            const int ocx = (o.l + o.r) / 2, ocy = (o.t + o.b) / 2;
+            EXPECT_EQ(maxIn(frame, ocx - 2, ocy - 2, ocx + 3, ocy + 3), 0);
+            EXPECT_EQ(maxIn(frame, o.l, ocy, ocx - 2, ocy + 1), 255);
+            EXPECT_EQ(maxIn(frame, ocx + 3, ocy, o.r, ocy + 1), 255);
+            EXPECT_EQ(maxIn(frame, ocx, o.t, ocx + 1, ocy - 2), 255);
+            EXPECT_EQ(maxIn(frame, ocx, ocy + 3, ocx + 1, o.b), 255);
+
+            for (std::size_t i : { 1, 2 }) {
+                const Rect stem(_chars[i]);
+                const int height = stem.b - stem.t;
+                EXPECT_LT(stem.r - stem.l, height / 4);
+                EXPECT_LT(height * 9 / 10, litCount((stem.l + stem.r) / 2, stem.t, 0, 1, height));
+            }
+
+            const Rect dash(_chars[3]);
+            const int width = dash.r - dash.l;
+            EXPECT_LT(dash.b - dash.t, width / 2);
+            EXPECT_LT(width * 9 / 10, litCount(dash.l, (dash.t + dash.b) / 2, 1, 0, width));
+            EXPECT_LT(dash.b, o.b - (o.b - o.t) / 4);
+            EXPECT_LT(o.t + (o.b - o.t) / 4, dash.t);
+            return true;
+        }
+    };
+
+    class fontatlas_provider_blur_glyph_texels_test : public fontatlas_provider_glyph_texels_test_base {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<fontatlas_provider_blur_glyph_texels_test>();
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_chars.size(), 4);
+            EXPECT_EQ(_blurred.size(), 1);
+
+            const Rect o(_chars[0]);
+            const Rect bo(_blurred[0]);
+            const int dx = bo.l + BLUR - o.l, dy = bo.t + BLUR - o.t;
+            EXPECT_EQ(bo.r - bo.l, o.r - o.l + 2 * BLUR);
+            EXPECT_EQ(bo.b - bo.t, o.b - o.t + 2 * BLUR);
+
+            for (int y = o.t; y < o.b; y++) {
+                for (int x = o.l; x < o.r; x++) {
+                    const std::uint8_t sharp = texel(frame, x, y);
+                    const std::uint8_t blurred = texel(frame, x + dx, y + dy);
+                    EXPECT_FALSE(blurred < sharp);
+                    EXPECT_FALSE(sharp == 255 && blurred != 255);
+                }
+            }
+
+            const int cx = (bo.l + bo.r) / 2, cy = (bo.t + bo.b) / 2;
+            const std::uint8_t halo[4] = {
+                texel(frame, bo.l + BLUR - 1, cy),
+                texel(frame, bo.r - BLUR, cy),
+                texel(frame, cx, bo.t + BLUR - 1),
+                texel(frame, cx, bo.b - BLUR),
+            };
+            for (std::uint8_t h : halo) {
+                EXPECT_LT(0, h);
+                EXPECT_LT(h, maxIn(frame, bo.l, cy, cx, cy + 1));
+            }
+            EXPECT_LT(texel(frame, cx, cy), maxIn(frame, bo.l, cy, cx, cy + 1));
+            return true;
+        }
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
@@ -1114,6 +1273,8 @@ namespace test {
         REGISTER_STEP_TEST(fontatlas_provider_released_during_rasterization_test);
         REGISTER_STEP_TEST(fontatlas_provider_large_blur_rows_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_texture_content_test);
+        REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_glyph_shapes_texels_test);
+        REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_blur_glyph_texels_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_levels_atlas_test);
