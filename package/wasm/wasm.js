@@ -386,8 +386,8 @@ const imports = {
             glcontext.texStorage2D(glcontext.TEXTURE_2D, mipCount, internal, w, h);
 
             for (let i = 0; i < mipCount; i++) {
-                const mw = w >> i;
-                const mh = h >> i;
+                const mw = Math.max(w >> i, 1);
+                const mh = Math.max(h >> i, 1);
                 const mipData = texelArray(type, mipPtrs[i], mw * mh * size);
                 glcontext.pixelStorei(glcontext.UNPACK_ALIGNMENT, 1);
                 glcontext.texSubImage2D(glcontext.TEXTURE_2D, i, 0, 0, mw, mh, format, type, mipData);

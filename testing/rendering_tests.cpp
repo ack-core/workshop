@@ -1931,6 +1931,152 @@ namespace test {
 }
 
 namespace test {
+    const char *TEXEL_BLOCKS_SHADER = R"(
+        fixed {
+            quad[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+        }
+        const {
+            rect : float4
+            uvScale : float4
+        }
+        inout {
+            uv : float2
+        }
+        vssrc {
+            float2 p = const_rect.xy + fixed_quad[repeat_ID] * const_rect.zw;
+            output_position = float4(p.x / 256.0 - 1.0, 1.0 - p.y / 256.0, 0.5, 1.0);
+            output_uv = fixed_quad[repeat_ID] * const_uvScale.x;
+        }
+        fssrc {
+            output_color[0] = float4(_tex2d(0, input_uv).xyz, 1.0);
+        }
+    )";
+
+    void drawTexelBlocks(foundation::RenderingInterface &rendering, const foundation::RenderTexturePtr &texture, float x, float y, float w, float h, float uvScale) {
+        const math::vector4f constants[2] = { { x, y, w, h }, { uvScale, 0.0f, 0.0f, 0.0f } };
+        rendering.applyTextures({ { texture, foundation::SamplerType::NEAREST } });
+        rendering.applyShaderConstants(constants);
+        rendering.draw(1);
+    }
+
+    class rendering_odd_width_texture_rows_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_odd_width_texture_rows_test>();
+        }
+        void init(const API &api) override {
+            // Each texel is drawn as 16x16 px block, rows of R8UN 3x3, RG8UN 5x2, R16F 3x2 aren't 4-byte aligned
+            //
+            std::uint8_t r8[9], rg8[20];
+            std::uint32_t rgba8[9];
+            const std::uint16_t r16[6] = { 0x3000, 0x3400, 0x3600, 0x3800, 0x3900, 0x3A00 };
+            for (int i = 0; i < 10; i++) {
+                rg8[i * 2 + 0] = std::uint8_t(20 * i + 20);
+                rg8[i * 2 + 1] = std::uint8_t(220 - 20 * i);
+            }
+            for (int i = 0; i < 9; i++) {
+                r8[i] = std::uint8_t(20 * i + 40);
+                rgba8[i] = 0xff000000 | ((10 * i + 100) << 16) | ((200 - 20 * i) << 8) | (20 * i + 40);
+            }
+            _shader = api.rendering->createShader(TEXEL_BLOCKS_SHADER, foundation::InputLayout { .repeat = 4 });
+            _r8 = api.rendering->createTexture(foundation::RenderTextureFormat::R8UN, 3, 3, { r8 });
+            _rg8 = api.rendering->createTexture(foundation::RenderTextureFormat::RG8UN, 5, 2, { rg8 });
+            _r16 = api.rendering->createTexture(foundation::RenderTextureFormat::R16F, 3, 2, { r16 });
+            _rgba8 = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 3, 3, { rgba8 });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                drawTexelBlocks(rendering, _r8, 32.0f, 32.0f, 48.0f, 48.0f, 1.0f);
+                drawTexelBlocks(rendering, _rg8, 128.0f, 32.0f, 80.0f, 32.0f, 1.0f);
+                drawTexelBlocks(rendering, _r16, 256.0f, 32.0f, 48.0f, 32.0f, 1.0f);
+                drawTexelBlocks(rendering, _rgba8, 352.0f, 32.0f, 48.0f, 48.0f, 1.0f);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+
+            auto blocksAre = [frame](int left, int w, int h, auto &&expected) {
+                for (int i = 0; i < w * h; i++) {
+                    const std::uint8_t *p = frame + ((32 + 16 * (i / w) + 8) * foundation::TESTING_RENDER_WIDTH + left + 16 * (i % w) + 8) * 4;
+                    const math::vector3i rgb = expected(i);
+                    if (std::abs(p[0] - rgb.x) > 1 || std::abs(p[1] - rgb.y) > 1 || std::abs(p[2] - rgb.z) > 1) return false;
+                }
+                return true;
+            };
+
+            EXPECT_TRUE(blocksAre(32, 3, 3, [](int i) { return math::vector3i(20 * i + 40, 0, 0); }));
+            EXPECT_TRUE(blocksAre(128, 5, 2, [](int i) { return math::vector3i(20 * i + 20, 220 - 20 * i, 0); }));
+            EXPECT_TRUE(blocksAre(256, 3, 2, [](int i) { return math::vector3i(((i + 1) * 255 + 4) / 8, 0, 0); }));
+            EXPECT_TRUE(blocksAre(352, 3, 3, [](int i) { return math::vector3i(20 * i + 40, 200 - 20 * i, 10 * i + 100); }));
+            EXPECT_TRUE(blocksAre(240, 1, 1, [](int i) { return math::vector3i(0); }));
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _r8, _rg8, _r16, _rgba8;
+    };
+}
+
+namespace test {
+    class rendering_odd_size_mip_chain_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_odd_size_mip_chain_test>();
+        }
+        void init(const API &api) override {
+            // 5x3 texture with gray mip 0, red-green 2x1 mip 1 and blue 1x1 mip 2
+            // 16x16 px quads with UV scale 8 (2.5 texels per pixel) and 16 (5 texels per pixel) sample mip 1 and mip 2
+            // UV step 0.5 per pixel makes even pixel columns sample left mip 1 texel and odd ones the right texel
+            //
+            std::uint32_t mip0[15];
+            for (std::uint32_t i = 0; i < 15; i++) {
+                mip0[i] = 0xff000000 | (0x010101 * (10 * i + 50));
+            }
+            const std::uint32_t mip1[2] = { 0xff0000ff, 0xff00ff00 };
+            const std::uint32_t mip2[1] = { 0xffff0000 };
+            _shader = api.rendering->createShader(TEXEL_BLOCKS_SHADER, foundation::InputLayout { .repeat = 4 });
+            _texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 5, 3, { mip0, mip1, mip2 });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                drawTexelBlocks(rendering, _texture, 32.0f, 32.0f, 80.0f, 48.0f, 1.0f);
+                drawTexelBlocks(rendering, _texture, 160.0f, 32.0f, 16.0f, 16.0f, 8.0f);
+                drawTexelBlocks(rendering, _texture, 224.0f, 32.0f, 16.0f, 16.0f, 16.0f);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_texture->getMipCount(), 3);
+            EXPECT_EQ(_texture->getWidth(), 5);
+            EXPECT_EQ(_texture->getHeight(), 3);
+
+            auto pixelIs = [frame](std::size_t x, std::size_t y, int r, int g, int b) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == g && p[2] == b && p[3] == 255;
+            };
+
+            EXPECT_TRUE(pixelIs(40, 40, 50, 50, 50));       // mip 0 first texel
+            EXPECT_TRUE(pixelIs(104, 72, 190, 190, 190));   // mip 0 last texel
+            EXPECT_TRUE(pixelIs(168, 40, 255, 0, 0));       // mip 1 left texel
+            EXPECT_TRUE(pixelIs(169, 40, 0, 255, 0));       // mip 1 right texel
+            EXPECT_TRUE(pixelIs(174, 46, 255, 0, 0));
+            EXPECT_TRUE(pixelIs(175, 46, 0, 255, 0));
+            EXPECT_TRUE(pixelIs(232, 40, 0, 0, 255));       // mip 2
+            EXPECT_TRUE(pixelIs(200, 40, 0, 0, 0));         // background
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _texture;
+    };
+}
+
+namespace test {
     void registerRenderingTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
@@ -1953,6 +2099,8 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_draw_without_shader_state_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_texture_bindings_state_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_frame_vertex_statistics_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_odd_width_texture_rows_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_odd_size_mip_chain_test);
 #ifndef PLATFORM_WASM
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_state_scope_test);

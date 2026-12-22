@@ -333,7 +333,7 @@ namespace foundation {
             std::uint32_t offset = 0;
             
             for (std::size_t i = 0; i < mipsData.size(); i++) {
-                std::uint32_t miplen = (w >> i) * (h >> i) * fmt.size;
+                std::uint32_t miplen = std::max(w >> i, 1u) * std::max(h >> i, 1u) * fmt.size;
                 memcpy(memory + offset, mipsData.begin()[i], miplen);
                 mptrs[i] = std::uint32_t(memory + offset);
                 offset += miplen;
