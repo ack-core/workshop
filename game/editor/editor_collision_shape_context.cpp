@@ -335,6 +335,7 @@ namespace game {
             if (success) {
                 node->mass = mass;
                 node->radius = radius;
+                node->updateVisual(_api);
             }
             return true;
         }
