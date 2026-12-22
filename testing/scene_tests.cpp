@@ -970,10 +970,8 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_screen_mesh_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_debug_objects_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_bb_extend_test);
-#ifndef PLATFORM_WASM
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_object_types_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_mesh_merge_castle_test);
-#endif
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_disabled_object_types_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_environment_fog_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_ao_enabled_test);
