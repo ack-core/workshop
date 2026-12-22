@@ -411,6 +411,11 @@ module.exports = {
         await editEmitter('emitters/test', '255,255,255');
         await ACTION(page, 'button_resource_discard');
         await editEmitter('emitters/basic', '255,0,0');
+        await page.evaluate(() => {
+            const slider = document.getElementById('inspect_ptc_time_offset');
+            slider.value = '0.5';
+            slider.dispatchEvent(new Event('input'));
+        });
     },
     scenario_raycast_shape_point_is_added: async page => {
         await ACTION(page, 'button_node_new');
