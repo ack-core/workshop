@@ -722,6 +722,18 @@ namespace test {
         return true;
     }
 
+    bool math_color_unsigned_quantization_test(const API &api) {
+        EXPECT_EQ(unsigned(math::color(0.999f, 0.5f, 0.25f, 1.0f)), 0xFF3F7FFEu);
+
+        const math::color overflow(1.5f, 2.0f, 0.0f, 1.0f);
+        EXPECT_EQ(unsigned(overflow), 0xFF00FE7Eu);
+        EXPECT_EQ(unsigned(math::color(0.0f, 0.0f, 0.0f, 1.5f)), 0x7E000000u);
+        EXPECT_EQ(unsigned(math::color(math::vector4f(1.5f, 2.0f, 0.0f, 1.0f))), 0xFF00FE7Eu);
+        EXPECT_TRUE(eq4(math::vector4f(overflow), 1.5f, 2.0f, 0.0f, 1.0f));
+
+        return true;
+    }
+
     bool math_transform3f_camera_test(const API &api) {
         const math::transform3f view = math::transform3f::lookAtRH({5.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 3.0f, 0.0f});
         EXPECT_TRUE(near3(math::vector3f(5.0f, 0.0f, 0.0f).transformed(view, true), 0.0f, 0.0f, 0.0f));
@@ -1157,6 +1169,7 @@ namespace test {
         REGISTER_UNIT_TEST(math_transform2f_multiply_composition_test);
         REGISTER_UNIT_TEST(math_vector_rotated_angle_test);
         REGISTER_UNIT_TEST(math_color_conversion_test);
+        REGISTER_UNIT_TEST(math_color_unsigned_quantization_test);
         REGISTER_UNIT_TEST(math_transform3f_camera_test);
         REGISTER_UNIT_TEST(math_platform_perspective_test);
         REGISTER_UNIT_TEST(math_transform3f_projective_inverted_test);
