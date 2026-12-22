@@ -626,7 +626,10 @@ namespace core {
             _constants.t0_t1_mask_cap.y = aligned + _constants.hpix > 1.0f - std::numeric_limits<float>::epsilon() ? 0.0f : aligned + _constants.hpix;
             _constants.t0_t1_mask_cap.w = fadingTimeSec / _bakingTimeSec;
         }
-        
+        float getBakingFrameTimeSec() const override {
+            return _bakingTimeSec;
+        }
+
     private:
         bool _isLooped;
         float _secondsPerTextureWidth;

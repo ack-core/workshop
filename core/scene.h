@@ -82,6 +82,7 @@ namespace core {
             virtual void setTransform(const math::transform3f &trfm) = 0;
             virtual void setPosition(const math::vector3f &pos) = 0;
             virtual void setTimings(float totalTimeSec, float fadingTimeSec, const std::vector<math::vector3f> &positionHistory) = 0;
+            virtual float getBakingFrameTimeSec() const = 0;
             virtual ~Particles() = default;
         };
         struct CustomMesh {
