@@ -852,8 +852,8 @@
                     <div id="inspect_ptc_height_graph"></div>
                     <div id="inspect_ptc_speed_graph"></div>
                     <div id="inspect_ptc_alpha_graph"></div>
-                    <div id="inspect_ptc_color_graph"></div>
-                    <div id="inspect_ptc_angle_graph"></div>`
+                    <div id="inspect_ptc_angle_graph"></div>
+                    <div id="inspect_ptc_color_graph"></div>`
             });
             graphs.emission = new GraphEdit(document.getElementById("inspect_ptc_emission_graph"), "Emission", 1.0, 0.0, 1.0, 0.0, (points) => {
                 uiEditor.sendMsg("editor.particles.emissionGraph", utility.pointsToString(points));
@@ -870,11 +870,11 @@
             graphs.alpha = new GraphEdit(document.getElementById("inspect_ptc_alpha_graph"), "Alpha", 1.0, 0.0, 1.0, 1.0, (points) => {
                 uiEditor.sendMsg("editor.particles.alphaGraph", utility.pointsToString(points));
             });
-            graphs.color = new ColorGraphEdit(document.getElementById("inspect_ptc_color_graph"), "Color graph", (points) => {
-                uiEditor.sendMsg("editor.particles.colorGraph", points.map(p => p.x.toFixed(4) + " 0x" + p.color.toString(16).padStart(6, "0")).join(" "));
-            });
             graphs.angle = new GraphEdit(document.getElementById("inspect_ptc_angle_graph"), "Angle", 0.0, -360.0, 360.0, 360.0, (points) => {
                 uiEditor.sendMsg("editor.particles.angleGraph", utility.pointsToString(points));
+            });
+            graphs.color = new ColorGraphEdit(document.getElementById("inspect_ptc_color_graph"), "Color graph", (points) => {
+                uiEditor.sendMsg("editor.particles.colorGraph", points.map(p => p.x.toFixed(4) + " 0x" + p.color.toString(16).padStart(6, "0")).join(" "));
             });
 
             uiEditor["engine.particles.editing"] = function(data) {
