@@ -143,31 +143,31 @@ namespace {
     };
 #endif
 #ifdef PLATFORM_WINDOWS
-    const NativeVertexFormat VTX_CONVERSION_TABLE[] = { // index is InputAttributeFormat value
-        {"float2",  "float2", 4,  2},
-        {"float4",  "float4", 8,  4},
-        {"float",   "float",  4,  1},
-        {"float2",  "float2", 8,  2},
-        {"float3",  "float3", 12, 3},
-        {"float4",  "float4", 16, 4},
-        {"int2",    "int2",   4,  2},
-        {"int4",    "int4",   8,  4},
-        {"uint2",   "uint2",  4,  2},
-        {"uint4",   "uint4",  8,  4},
-        {"float2",  "float2", 4,  2},
-        {"float4",  "float4", 8,  4},
-        {"float2",  "float2", 4,  2},
-        {"float4",  "float4", 8,  4},
-        {"uint4",   "uint4",  4,  4},
-        {"float4",  "float4", 4,  4},
-        {"int",     "int",    4,  1},
-        {"int2",    "int2",   8,  2},
-        {"int3",    "int3",   12, 3},
-        {"int4",    "int4",   16, 4},
-        {"uint",    "uint",   4,  1},
-        {"uint2",   "uint2",  8,  2},
-        {"uint3",   "uint3",  12, 3},
-        {"uint4",   "uint4",  16, 4},
+    const NativeVertexFormat VTX_CONVERSION_TABLE[] = { // index is InputAttributeFormat value, '@' is byte address in '_vertices'
+        {"float2",  "f16tof32(_vertices.Load(@).xx >> uint2(0, 16))",                                   4,  2},
+        {"float4",  "f16tof32(_vertices.Load2(@).xxyy >> uint4(0, 16, 0, 16))",                         8,  4},
+        {"float",   "asfloat(_vertices.Load(@))",                                                       4,  1},
+        {"float2",  "asfloat(_vertices.Load2(@))",                                                      8,  2},
+        {"float3",  "asfloat(_vertices.Load3(@))",                                                      12, 3},
+        {"float4",  "asfloat(_vertices.Load4(@))",                                                      16, 4},
+        {"int2",    "(asint(_vertices.Load(@).xx << uint2(16, 0)) >> 16)",                              4,  2},
+        {"int4",    "(asint(_vertices.Load2(@).xxyy << uint4(16, 0, 16, 0)) >> 16)",                    8,  4},
+        {"uint2",   "((_vertices.Load(@).xx >> uint2(0, 16)) & 0xffff)",                                4,  2},
+        {"uint4",   "((_vertices.Load2(@).xxyy >> uint4(0, 16, 0, 16)) & 0xffff)",                      8,  4},
+        {"float2",  "max(float2(asint(_vertices.Load(@).xx << uint2(16, 0)) >> 16) / 32767.0, -1.0)",   4,  2},
+        {"float4",  "max(float4(asint(_vertices.Load2(@).xxyy << uint4(16, 0, 16, 0)) >> 16) / 32767.0, -1.0)", 8, 4},
+        {"float2",  "float2((_vertices.Load(@).xx >> uint2(0, 16)) & 0xffff) / 65535.0",                4,  2},
+        {"float4",  "float4((_vertices.Load2(@).xxyy >> uint4(0, 16, 0, 16)) & 0xffff) / 65535.0",      8,  4},
+        {"uint4",   "((_vertices.Load(@).xxxx >> uint4(0, 8, 16, 24)) & 0xff)",                         4,  4},
+        {"float4",  "float4((_vertices.Load(@).xxxx >> uint4(0, 8, 16, 24)) & 0xff) / 255.0",           4,  4},
+        {"int",     "asint(_vertices.Load(@))",                                                         4,  1},
+        {"int2",    "asint(_vertices.Load2(@))",                                                        8,  2},
+        {"int3",    "asint(_vertices.Load3(@))",                                                        12, 3},
+        {"int4",    "asint(_vertices.Load4(@))",                                                        16, 4},
+        {"uint",    "_vertices.Load(@)",                                                                4,  1},
+        {"uint2",   "_vertices.Load2(@)",                                                               8,  2},
+        {"uint3",   "_vertices.Load3(@)",                                                               12, 3},
+        {"uint4",   "_vertices.Load4(@)",                                                               16, 4},
     };
 #endif
 }
@@ -966,33 +966,23 @@ void formVSBlock(const foundation::InputLayout &layout, const std::string &fixed
     vsout += consts;
     vsout += inoutVS;
 
-    if (layout.repeat > 1) {
-        vsout += "cbuffer _DrawData : register(b2) {\n    uint _instanceCount;\n};\n\n";
-    }
+    vsout += "cbuffer _DrawData : register(b2) {\n    uint _instanceCount;\n    uint _vertexOffset;\n};\n\n";
+    vsout += "ByteAddressBuffer _vertices : register(t" + std::to_string(foundation::RenderingInterface::MAX_TEXTURES) + ");\n\n";
 
     std::string variables;
+    const std::string vertexAddress = "_vertexOffset + uint(vertex_ID) * " + std::to_string(layout.getStride()) + " + ";
+    std::uint32_t attributeOffset = 0;
 
-    if (layout.attributes.size()) {
-        vsout += "struct _VSIn {\n";
-
-        for (std::size_t i = 0; i < layout.attributes.size(); i++) {
-            const foundation::InputLayout::Attribute &attribute = layout.attributes[i];
-            const NativeVertexFormat &fmt = VTX_CONVERSION_TABLE[int(attribute.format)];
-            vsout += indent + fmt.nativeTypeName + " " + attribute.name + " : VTX" + std::to_string(i) + ";\n";
-            variables += indent + "const " + fmt.shaderTypeName + " vertex_" + attribute.name + " = _vertex." + attribute.name + ";\n";
-        }
-
-        vsout += "};\n\n";
+    for (const foundation::InputLayout::Attribute &attribute : layout.attributes) {
+        const NativeVertexFormat &fmt = VTX_CONVERSION_TABLE[int(attribute.format)];
+        std::string load = fmt.nativeTypeName;
+        load.replace(load.find('@'), 1, vertexAddress + std::to_string(attributeOffset));
+        variables += indent + "const " + fmt.shaderTypeName + " vertex_" + attribute.name + " = " + load + ";\n";
+        attributeOffset += fmt.size;
     }
 
     vsout += transformCode(funcs);
-    vsout += "_InOut main(\n";
-
-    if (layout.attributes.size()) {
-        vsout += "    _VSIn _vertex,\n";
-    }
-
-    vsout += "    uint _v_ID : SV_VertexID,\n    uint _i_ID : SV_InstanceID)\n{\n";
+    vsout += "_InOut main(uint _v_ID : SV_VertexID, uint _i_ID : SV_InstanceID) {\n";
 
     if (layout.repeat > 1) {
         vsout += "    const int repeat_ID = _v_ID;\n";
