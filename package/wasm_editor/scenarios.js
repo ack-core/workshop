@@ -105,8 +105,11 @@ module.exports = {
         }
     },
     scenario_wireframe_is_switched: async page => {
-        await addVoxelMesh(page);
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_10');
+        await ACTION(page, 'node_resource_list', 'meshes/ruins');
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
+        await page.evaluate(() => uiBindings.spaceClick(null));
         for (const icon of ['wireframe.svg', 'wireframe_off.svg', 'wireframe.svg']) {
             await ACTION(page, 'button_wireframe_switch');
             await EXPECT_TRUE(page, `() => document.querySelector('#button_wireframe_switch img').src.endsWith('/${icon}')`);
