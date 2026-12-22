@@ -920,6 +920,44 @@ namespace test {
         return true;
     }
 
+    bool math_quaternion_multiply_order_test(const API &api) {
+        const math::vector4f i = {1.0f, 0.0f, 0.0f, 0.0f};
+        const math::vector4f j = {0.0f, 1.0f, 0.0f, 0.0f};
+        const math::vector4f k = {0.0f, 0.0f, 1.0f, 0.0f};
+        EXPECT_TRUE(near4(i.quaternionMultiply(j), 0.0f, 0.0f, -1.0f, 0.0f));
+        EXPECT_TRUE(near4(j.quaternionMultiply(i), 0.0f, 0.0f, 1.0f, 0.0f));
+        EXPECT_TRUE(near4(i.quaternionMultiply(i), 0.0f, 0.0f, 0.0f, -1.0f));
+        EXPECT_TRUE(near4(j.quaternionMultiply(j), 0.0f, 0.0f, 0.0f, -1.0f));
+        EXPECT_TRUE(near4(k.quaternionMultiply(k), 0.0f, 0.0f, 0.0f, -1.0f));
+
+        const float h = std::sqrt(0.5f);
+        const math::vector4f qx = {h, 0.0f, 0.0f, h};
+        const math::vector4f qy = {0.0f, h, 0.0f, h};
+        EXPECT_TRUE(near4(qx.quaternionMultiply(qy), 0.5f, 0.5f, -0.5f, 0.5f));
+        EXPECT_TRUE(near4(qy.quaternionMultiply(qx), 0.5f, 0.5f, 0.5f, 0.5f));
+
+        const math::vector4f a = {0.1f, 0.2f, 0.3f, 0.4f};
+        const math::vector4f b = {-0.5f, 0.3f, 0.2f, 0.7f};
+        const math::vector4f c = {0.6f, -0.1f, 0.4f, -0.2f};
+        const math::vector4f abc = a.quaternionMultiply(b).quaternionMultiply(c);
+        EXPECT_TRUE(near4(a.quaternionMultiply(b.quaternionMultiply(c)), abc.x, abc.y, abc.z, abc.w));
+
+        const math::vector4f ab = a.quaternionMultiply(b);
+        EXPECT_EQ_F(std::sqrt(ab.dot(ab)), std::sqrt(a.dot(a) * b.dot(b)));
+
+        const math::vector4f conj = {-0.1f, -0.2f, -0.3f, 0.4f};
+        EXPECT_TRUE(near4(a.quaternionMultiply(conj), 0.0f, 0.0f, 0.0f, 0.3f));
+        EXPECT_TRUE(near4(conj.quaternionMultiply(a), 0.0f, 0.0f, 0.0f, 0.3f));
+
+        const math::vector4f v = {0.4f, 0.1f, 0.2f, 0.3f};
+        EXPECT_TRUE(near4(v.yzwx.quaternionMultiply(b), ab.x, ab.y, ab.z, ab.w));
+        EXPECT_TRUE(near4(v.yzwx.quaternionMultiply(conj), 0.0f, 0.0f, 0.0f, 0.3f));
+
+        const math::vector4f wzyx = math::vector4f(0.3f, 0.2f, 0.1f, 0.4f).quaternionMultiply(c);
+        EXPECT_TRUE(near4(v.wzyx.quaternionMultiply(c), wzyx.x, wzyx.y, wzyx.z, wzyx.w));
+        return true;
+    }
+
     bool math_quaternion_axis_rotation_test(const API &api) {
         const float h = std::sqrt(0.5f);
         const float hpi = MATH_PI * 0.5f;
@@ -1177,6 +1215,7 @@ namespace test {
         REGISTER_UNIT_TEST(math_bound3f_arbitrary_transform_bounds_test);
         REGISTER_UNIT_TEST(math_ray_geometry_test);
         REGISTER_UNIT_TEST(math_ray_geometry_edge_cases_test);
+        REGISTER_UNIT_TEST(math_quaternion_multiply_order_test);
         REGISTER_UNIT_TEST(math_quaternion_axis_rotation_test);
         REGISTER_UNIT_TEST(math_swizzle_atv4_test);
         REGISTER_UNIT_TEST(math_swizzle_self_assignment_test);
