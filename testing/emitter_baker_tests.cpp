@@ -1265,6 +1265,7 @@ namespace test {
             const char *colorGraphs[3] = {"", "0 0xff0000 1 0x0000ff", "0 0x40ff80"};
             const std::uint32_t *texels[3] = {&white, &white, &gray};
             util::Description desc = makeRisingFromPointBaker()->getDescription();
+            desc.setInteger("particlesToEmit", 10);
 
             api.scene->setCameraLookAt({0.0f, 5.0f, 30.0f}, {0.0f, 5.0f, 0.0f});
 
@@ -1286,9 +1287,9 @@ namespace test {
             const std::uint8_t *corner = frame;
 
             EXPECT_TRUE(isClose(framePixel(api, frame, {-4.0f, 5.0f, 0.0f}), 255, 255, 255, 4));
-            EXPECT_TRUE(isClose(framePixel(api, frame, {0.0f, 0.5f, 0.0f}), 255, 0, 0, 24));
+            EXPECT_TRUE(isClose(framePixel(api, frame, {0.0f, 0.0f, 0.0f}), 255, 0, 0, 24));
             EXPECT_TRUE(isClose(framePixel(api, frame, {0.0f, 5.0f, 0.0f}), 128, 0, 128, 24));
-            EXPECT_TRUE(isClose(framePixel(api, frame, {0.0f, 9.5f, 0.0f}), 0, 0, 255, 24));
+            EXPECT_TRUE(isClose(framePixel(api, frame, {0.0f, 9.0f, 0.0f}), 26, 0, 230, 24));
 
             for (int i = 1; i < 9; i++) {
                 const std::uint8_t *lower = framePixel(api, frame, {0.0f, float(i), 0.0f});
@@ -1301,8 +1302,9 @@ namespace test {
                 EXPECT_TRUE(isClose(framePixel(api, frame, {4.0f, float(i), 0.0f}), 32, 128, 64, 4));
             }
 
-            EXPECT_TRUE(isClose(framePixel(api, frame, {-2.0f, 5.0f, 0.0f}), corner[0], corner[1], corner[2], 0));
-            EXPECT_TRUE(isClose(framePixel(api, frame, {2.0f, 5.0f, 0.0f}), corner[0], corner[1], corner[2], 0));
+            for (float x = -4.0f; x < 5.0f; x += 2.0f) {
+                EXPECT_TRUE(isClose(framePixel(api, frame, {x, 4.5f, 0.0f}), corner[0], corner[1], corner[2], 0));
+            }
             return true;
         }
 
