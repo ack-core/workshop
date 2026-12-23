@@ -298,13 +298,15 @@ namespace test {
 }
 
 namespace test {
-    struct AtlasQuadConstants {
-        math::vector4f centerHalfSize;
-        math::vector4f uvStartSize;
-        math::vector4f grayscale;
-    };
+    class AtlasPixelTest : public PixelTestInterface {
+    protected:
+        struct AtlasQuadConstants {
+            math::vector4f centerHalfSize;
+            math::vector4f uvStartSize;
+            math::vector4f grayscale;
+        };
 
-    static const char *const ATLAS_QUAD_SHADER_SRC = R"(
+        static constexpr const char *ATLAS_QUAD_SHADER_SRC = R"(
         fixed {
             quad[4] : float2 = [-1.0, 1.0][1.0, 1.0][-1.0, -1.0][1.0, -1.0]
             uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
@@ -327,35 +329,36 @@ namespace test {
         }
     )";
 
-    static auto atlasSourceColor(int x, int y) -> std::uint32_t {
-        return 0xff000000 | ((x + y) % 2 * 0x600000) | (y * 17 << 8) | (x * 17);
-    }
+        static auto atlasSourceColor(int x, int y) -> std::uint32_t {
+            return 0xff000000 | ((x + y) % 2 * 0x600000) | (y * 17 << 8) | (x * 17);
+        }
 
-    static auto atlasSourceValue(int x, int y) -> std::uint8_t {
-        return std::uint8_t(x * 10 + y * 4 + (x + y) % 2 * 40);
-    }
+        static auto atlasSourceValue(int x, int y) -> std::uint8_t {
+            return std::uint8_t(x * 10 + y * 4 + (x + y) % 2 * 40);
+        }
 
-    static auto atlasQuadShows(const std::uint8_t *frame, const AtlasQuadConstants &quad, int ox, int oy, int w, int h, bool r8) -> bool {
-        const float hw = 0.5f * foundation::TESTING_RENDER_WIDTH;
-        const float hh = 0.5f * foundation::TESTING_RENDER_HEIGHT;
+        static auto atlasQuadShows(const std::uint8_t *frame, const AtlasQuadConstants &quad, int ox, int oy, int w, int h, bool r8) -> bool {
+            const float hw = 0.5f * foundation::TESTING_RENDER_WIDTH;
+            const float hh = 0.5f * foundation::TESTING_RENDER_HEIGHT;
 
-        for (int j = 0; j < h; j++) {
-            for (int i = 0; i < w; i++) {
-                const int x = int((1.0f + quad.centerHalfSize.x + quad.centerHalfSize.z * ((2.0f * i + 1.0f) / w - 1.0f)) * hw);
-                const int y = int((1.0f - quad.centerHalfSize.y + quad.centerHalfSize.w * ((2.0f * j + 1.0f) / h - 1.0f)) * hh);
-                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
-                const std::uint8_t v = atlasSourceValue(ox + i, oy + j);
-                const std::uint32_t c = r8 ? 0xff000000 | v << 16 | v << 8 | v : atlasSourceColor(ox + i, oy + j);
+            for (int j = 0; j < h; j++) {
+                for (int i = 0; i < w; i++) {
+                    const int x = int((1.0f + quad.centerHalfSize.x + quad.centerHalfSize.z * ((2.0f * i + 1.0f) / w - 1.0f)) * hw);
+                    const int y = int((1.0f - quad.centerHalfSize.y + quad.centerHalfSize.w * ((2.0f * j + 1.0f) / h - 1.0f)) * hh);
+                    const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                    const std::uint8_t v = atlasSourceValue(ox + i, oy + j);
+                    const std::uint32_t c = r8 ? 0xff000000 | v << 16 | v << 8 | v : atlasSourceColor(ox + i, oy + j);
 
-                if (p[0] != (c & 0xff) || p[1] != (c >> 8 & 0xff) || p[2] != (c >> 16 & 0xff) || p[3] != 255) {
-                    return false;
+                    if (p[0] != (c & 0xff) || p[1] != (c >> 8 & 0xff) || p[2] != (c >> 16 & 0xff) || p[3] != 255) {
+                        return false;
+                    }
                 }
             }
+            return true;
         }
-        return true;
-    }
+    };
 
-    class rendering_atlas_render_target_test : public PixelTestInterface {
+    class rendering_atlas_render_target_test : public AtlasPixelTest {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
             return std::make_unique<rendering_atlas_render_target_test>();
@@ -435,7 +438,7 @@ namespace test {
 }
 
 namespace test {
-    class rendering_atlas_formats_and_lifetime_test : public PixelTestInterface {
+    class rendering_atlas_formats_and_lifetime_test : public AtlasPixelTest {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
             return std::make_unique<rendering_atlas_formats_and_lifetime_test>();
