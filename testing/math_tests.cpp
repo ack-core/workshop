@@ -1159,6 +1159,55 @@ namespace test {
         return true;
     }
 
+    bool math_transform_union_views_test(const API &api) {
+        math::transform3f t({1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}, {13, 14, 15, 16});
+        EXPECT_TRUE(&t.m23 == &t.flat[6]);
+        EXPECT_TRUE(&t.row1[2] == &t.flat[6]);
+        EXPECT_TRUE(&t.rv1.data[2] == &t.flat[6]);
+        EXPECT_TRUE(&t.v1.z == &t.flat[6]);
+        EXPECT_TRUE(&t.block.data[6] == &t.flat[6]);
+        t.flat[6] = -7.0f;
+        EXPECT_EQ_F(t.m23, -7.0f);
+        EXPECT_EQ_F(t.row1[2], -7.0f);
+
+        t.rv2 = math::vector4f(0.5f, 0.25f, 2.0f, 0.0f).block;
+        EXPECT_TRUE(eq4(t.row1, 5.0f, 6.0f, -7.0f, 8.0f));
+        EXPECT_TRUE(eq4(t.row2, 0.5f, 0.25f, 2.0f, 0.0f));
+        EXPECT_TRUE(eq4(t.row3, 13.0f, 14.0f, 15.0f, 16.0f));
+
+        t.v1.wzyx = t.v1;
+        EXPECT_TRUE(eq4(t.row0, 1.0f, 2.0f, 3.0f, 4.0f));
+        EXPECT_TRUE(eq4(t.row1, 8.0f, -7.0f, 6.0f, 5.0f));
+        EXPECT_TRUE(eq4(t.row2, 0.5f, 0.25f, 2.0f, 0.0f));
+
+        math::transform3f p = math::transform3f::identity();
+        p.v3.xyz = math::vector3f(7.0f, 8.0f, 9.0f);
+        EXPECT_TRUE(eq4(p.row2, 0.0f, 0.0f, 1.0f, 0.0f));
+        EXPECT_TRUE(eq4(p.row3, 7.0f, 8.0f, 9.0f, 1.0f));
+        EXPECT_TRUE(eq3(math::vector3f(1.0f, 2.0f, 3.0f).transformed(p, true), 8.0f, 10.0f, 12.0f));
+        p.v3.xyz += math::vector3f(1.0f, 2.0f, 3.0f);
+        EXPECT_TRUE(nearTransform(p, math::transform3f::identity().translated({8.0f, 10.0f, 12.0f})));
+
+        math::transform3f copy;
+        copy = p;
+        copy.v3.xyz = math::vector3f(0.0f);
+        EXPECT_TRUE(eq4(copy.row3, 0.0f, 0.0f, 0.0f, 1.0f));
+        EXPECT_TRUE(eq4(p.row3, 8.0f, 10.0f, 12.0f, 1.0f));
+
+        math::transform2f t2({1, 0, 0}, {0, 1, 0}, {0, 0, 1});
+        EXPECT_TRUE(&t2.m32 == &t2.flat[7]);
+        EXPECT_TRUE(&t2.row2[1] == &t2.flat[7]);
+        EXPECT_TRUE(&t2.block.data[7] == &t2.flat[7]);
+        t2.row2[0] = 3.0f;
+        t2.row2[1] = -2.0f;
+        EXPECT_EQ_F(t2.m31, 3.0f);
+        EXPECT_EQ_F(t2.block.data[7], -2.0f);
+        EXPECT_TRUE(eq2(math::vector2f(1.0f, 1.0f).transformed(t2, true), 4.0f, -1.0f));
+        EXPECT_TRUE(eq2(math::vector2f(1.0f, 1.0f).transformed(t2), 1.0f, 1.0f));
+
+        return true;
+    }
+
     bool segmentBBoxCases(const API &api, const math::vector3f &o) {
         const math::bound3f bb = {o.x, o.y, o.z, o.x + 1.0f, o.y + 1.0f, o.z + 1.0f};
         const auto hit = [&](const math::vector3f &start, const math::vector3f &dir) {
@@ -1223,5 +1272,6 @@ namespace test {
         REGISTER_UNIT_TEST(math_vector_int_ctors_test);
         REGISTER_UNIT_TEST(math_vector_comparison_test);
         REGISTER_UNIT_TEST(math_intersect_segment_bbox_test);
+        REGISTER_UNIT_TEST(math_transform_union_views_test);
     }
 }
