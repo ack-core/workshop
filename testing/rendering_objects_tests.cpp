@@ -298,179 +298,58 @@ namespace test {
 }
 
 namespace test {
-    class AtlasPixelTest : public PixelTestInterface {
-    protected:
-        struct AtlasQuadConstants {
-            math::vector4f centerHalfSize;
-            math::vector4f uvStartSize;
-            math::vector4f grayscale;
-        };
-
-        static constexpr const char *ATLAS_QUAD_SHADER_SRC = R"(
-        fixed {
-            quad[4] : float2 = [-1.0, 1.0][1.0, 1.0][-1.0, -1.0][1.0, -1.0]
-            uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
-        }
-        const {
-            centerHalfSize : float4
-            uvStartSize : float4
-            grayscale : float4
-        }
-        inout {
-            uv : float2
-        }
-        vssrc {
-            output_position = float4(const_centerHalfSize.xy + fixed_quad[repeat_ID] * const_centerHalfSize.zw, 0.5, 1.0);
-            output_uv = const_uvStartSize.xy + fixed_uv[repeat_ID] * const_uvStartSize.zw;
-        }
-        fssrc {
-            float4 c = _tex2d(0, input_uv);
-            output_color[0] = _lerp(c, float4(c.r, c.r, c.r, 1.0), const_grayscale.x);
-        }
-    )";
-
-        static auto atlasSourceColor(int x, int y) -> std::uint32_t {
-            return 0xff000000 | ((x + y) % 2 * 0x600000) | (y * 17 << 8) | (x * 17);
-        }
-
-        static auto atlasSourceValue(int x, int y) -> std::uint8_t {
-            return std::uint8_t(x * 10 + y * 4 + (x + y) % 2 * 40);
-        }
-
-        static auto atlasQuadShows(const std::uint8_t *frame, const AtlasQuadConstants &quad, int ox, int oy, int w, int h, bool r8) -> bool {
-            const float hw = 0.5f * foundation::TESTING_RENDER_WIDTH;
-            const float hh = 0.5f * foundation::TESTING_RENDER_HEIGHT;
-
-            for (int j = 0; j < h; j++) {
-                for (int i = 0; i < w; i++) {
-                    const int x = int((1.0f + quad.centerHalfSize.x + quad.centerHalfSize.z * ((2.0f * i + 1.0f) / w - 1.0f)) * hw);
-                    const int y = int((1.0f - quad.centerHalfSize.y + quad.centerHalfSize.w * ((2.0f * j + 1.0f) / h - 1.0f)) * hh);
-                    const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
-                    const std::uint8_t v = atlasSourceValue(ox + i, oy + j);
-                    const std::uint32_t c = r8 ? 0xff000000 | v << 16 | v << 8 | v : atlasSourceColor(ox + i, oy + j);
-
-                    if (p[0] != (c & 0xff) || p[1] != (c >> 8 & 0xff) || p[2] != (c >> 16 & 0xff) || p[3] != 255) {
-                        return false;
-                    }
-                }
-            }
-            return true;
-        }
-    };
-
-    class rendering_atlas_render_target_test : public AtlasPixelTest {
+    class rendering_atlas_render_target_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
             return std::make_unique<rendering_atlas_render_target_test>();
         }
         void init(const API &api) override {
-            // 16x16 render target filled with gradient texture
+            // 16x16 render target filled with red checker and green gradient texture
             // Left quad: whole target, middle quad: 4x4 atlas at (8, 4), right quad: 2x2 nested atlas at (1, 1) of the atlas
             //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-1.0, 1.0][1.0, 1.0][-1.0, -1.0][1.0, -1.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                const {
+                    centerHalfSize : float4
+                    uvStartSize : float4
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(const_centerHalfSize.xy + fixed_quad[repeat_ID] * const_centerHalfSize.zw, 0.5, 1.0);
+                    output_uv = const_uvStartSize.xy + fixed_uv[repeat_ID] * const_uvStartSize.zw;
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, input_uv);
+                }
+            )";
             std::uint32_t pixels[256];
             for (int i = 0; i < 256; i++) {
-                pixels[i] = atlasSourceColor(i % 16, i / 16);
+                pixels[i] = sourceColor(i % 16, i / 16);
             }
-            _shader = api.rendering->createShader(ATLAS_QUAD_SHADER_SRC, foundation::InputLayout { .repeat = 4 });
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
             _texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 16, 16, { pixels });
             _target = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, 16, 16, false);
-            _atlas = api.rendering->createAtlasTexture(_target->getTexture(0), math::vector2i(8, 4), math::vector2i(4, 4));
-            _nested = api.rendering->createAtlasTexture(_atlas, math::vector2i(1, 1), math::vector2i(2, 2));
+            _textures[0] = _target->getTexture(0);
+            _textures[1] = api.rendering->createAtlasTexture(_textures[0], math::vector2i(8, 4), math::vector2i(4, 4));
+            _textures[2] = api.rendering->createAtlasTexture(_textures[1], math::vector2i(1, 1), math::vector2i(2, 2));
         }
         void updateAndDraw(const API &api) override {
             api.rendering->forTarget(_target, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
-                const AtlasQuadConstants full = { { 0.0f, 0.0f, 1.0f, 1.0f }, { 0.0f, 0.0f, 1.0f, 1.0f }, {} };
-
+                const Constants full = { { 0.0f, 0.0f, 1.0f, 1.0f }, { 0.0f, 0.0f, 1.0f, 1.0f } };
                 rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
                 rendering.applyTextures({ { _texture, foundation::SamplerType::NEAREST } });
                 rendering.applyShaderConstants(&full);
                 rendering.draw(1);
             });
             api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
-                const foundation::RenderTexturePtr textures[3] = { _target->getTexture(0), _atlas, _nested };
-
                 rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
                 for (int i = 0; i < 3; i++) {
-                    const AtlasQuadConstants quad = { _quads[i].centerHalfSize, math::vector4f(textures[i]->getUVStart(), textures[i]->getUVSize()), {} };
-                    rendering.applyTextures({ { textures[i], foundation::SamplerType::NEAREST } });
-                    rendering.applyShaderConstants(&quad);
-                    rendering.draw(1);
-                }
-            });
-        }
-        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
-            EXPECT_NOT_EQ(_atlas, nullptr);
-            EXPECT_NOT_EQ(_nested, nullptr);
-            EXPECT_EQ(_atlas->getWidth(), 4);
-            EXPECT_EQ(_atlas->getHeight(), 4);
-            EXPECT_EQ(_atlas->getFormat(), foundation::RenderTextureFormat::RGBA8UN);
-            EXPECT_EQ_F(_atlas->getUVStart().x, 0.5f);
-            EXPECT_EQ_F(_atlas->getUVStart().y, 0.25f);
-            EXPECT_EQ_F(_atlas->getUVSize().x, 0.25f);
-            EXPECT_EQ_F(_atlas->getUVSize().y, 0.25f);
-            EXPECT_EQ(_nested->getWidth(), 2);
-            EXPECT_EQ(_nested->getHeight(), 2);
-            EXPECT_EQ(_nested->getFormat(), foundation::RenderTextureFormat::RGBA8UN);
-            EXPECT_EQ_F(_nested->getUVStart().x, 0.5625f);
-            EXPECT_EQ_F(_nested->getUVStart().y, 0.3125f);
-            EXPECT_EQ_F(_nested->getUVSize().x, 0.125f);
-            EXPECT_EQ_F(_nested->getUVSize().y, 0.125f);
-
-            EXPECT_TRUE(atlasQuadShows(frame, _quads[0], 0, 0, 16, 16, false));
-            EXPECT_TRUE(atlasQuadShows(frame, _quads[1], 8, 4, 4, 4, false));
-            EXPECT_TRUE(atlasQuadShows(frame, _quads[2], 9, 5, 2, 2, false));
-            return true;
-        }
-
-    private:
-        const AtlasQuadConstants _quads[3] = {
-            { { -0.66f, 0.0f, 0.3f, 0.3f } },
-            { { 0.0f, 0.0f, 0.3f, 0.3f } },
-            { { 0.66f, 0.0f, 0.3f, 0.3f } },
-        };
-
-        foundation::RenderShaderPtr _shader;
-        foundation::RenderTexturePtr _texture;
-        foundation::RenderTargetPtr _target;
-        foundation::RenderTexturePtr _atlas;
-        foundation::RenderTexturePtr _nested;
-    };
-}
-
-namespace test {
-    class rendering_atlas_formats_and_lifetime_test : public AtlasPixelTest {
-    public:
-        static auto make() -> std::unique_ptr<PixelTestInterface> {
-            return std::make_unique<rendering_atlas_formats_and_lifetime_test>();
-        }
-        void init(const API &api) override {
-            // Top row: 16x16 R8UN texture in grayscale, its 3x3 atlas at (2, 10)
-            // Bottom row: 16x16 RGBA8UN texture, its 4x4 atlas at (4, 4), 2x2 nested atlas at (1, 2) of 4x4 atlas at (8, 8) with released source and parent
-            //
-            std::uint8_t r8[256];
-            std::uint32_t rgba[256];
-            for (int i = 0; i < 256; i++) {
-                r8[i] = atlasSourceValue(i % 16, i / 16);
-                rgba[i] = atlasSourceColor(i % 16, i / 16);
-            }
-
-            _shader = api.rendering->createShader(ATLAS_QUAD_SHADER_SRC, foundation::InputLayout { .repeat = 4 });
-            _textures[0] = api.rendering->createTexture(foundation::RenderTextureFormat::R8UN, 16, 16, { r8 });
-            _textures[1] = api.rendering->createAtlasTexture(_textures[0], math::vector2i(2, 10), math::vector2i(3, 3));
-            _textures[2] = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 16, 16, { rgba });
-            _textures[3] = api.rendering->createAtlasTexture(_textures[2], math::vector2i(4, 4), math::vector2i(4, 4));
-
-            foundation::RenderTexturePtr source = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 16, 16, { rgba });
-            foundation::RenderTexturePtr parent = api.rendering->createAtlasTexture(source, math::vector2i(8, 8), math::vector2i(4, 4));
-            _textures[4] = api.rendering->createAtlasTexture(parent, math::vector2i(1, 2), math::vector2i(2, 2));
-            source.reset();
-            parent.reset();
-        }
-        void updateAndDraw(const API &api) override {
-            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
-                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
-                for (int i = 0; i < 5; i++) {
-                    const AtlasQuadConstants quad = { _quads[i].centerHalfSize, math::vector4f(_textures[i]->getUVStart(), _textures[i]->getUVSize()), _quads[i].grayscale };
+                    const Constants quad = { _quads[i], math::vector4f(_textures[i]->getUVStart(), _textures[i]->getUVSize()) };
                     rendering.applyTextures({ { _textures[i], foundation::SamplerType::NEAREST } });
                     rendering.applyShaderConstants(&quad);
                     rendering.draw(1);
@@ -479,31 +358,100 @@ namespace test {
         }
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
             EXPECT_NOT_EQ(_textures[1], nullptr);
-            EXPECT_NOT_EQ(_textures[4], nullptr);
-            EXPECT_EQ(_textures[1]->getFormat(), foundation::RenderTextureFormat::R8UN);
-            EXPECT_EQ(_textures[1]->getWidth(), 3);
-            EXPECT_EQ(_textures[1]->getHeight(), 3);
-            EXPECT_EQ(_textures[4]->getFormat(), foundation::RenderTextureFormat::RGBA8UN);
+            EXPECT_NOT_EQ(_textures[2], nullptr);
+            EXPECT_EQ(_textures[1]->getWidth(), 4);
+            EXPECT_EQ(_textures[1]->getHeight(), 4);
+            EXPECT_EQ(_textures[1]->getFormat(), foundation::RenderTextureFormat::RGBA8UN);
+            EXPECT_EQ_F(_textures[1]->getUVStart().x, 0.5f);
+            EXPECT_EQ_F(_textures[1]->getUVStart().y, 0.25f);
+            EXPECT_EQ_F(_textures[1]->getUVSize().x, 0.25f);
+            EXPECT_EQ_F(_textures[1]->getUVSize().y, 0.25f);
+            EXPECT_EQ(_textures[2]->getWidth(), 2);
+            EXPECT_EQ(_textures[2]->getHeight(), 2);
+            EXPECT_EQ_F(_textures[2]->getUVStart().x, 0.5625f);
+            EXPECT_EQ_F(_textures[2]->getUVStart().y, 0.3125f);
+            EXPECT_EQ_F(_textures[2]->getUVSize().x, 0.125f);
+            EXPECT_EQ_F(_textures[2]->getUVSize().y, 0.125f);
 
-            EXPECT_TRUE(atlasQuadShows(frame, _quads[0], 0, 0, 16, 16, true));
-            EXPECT_TRUE(atlasQuadShows(frame, _quads[1], 2, 10, 3, 3, true));
-            EXPECT_TRUE(atlasQuadShows(frame, _quads[2], 0, 0, 16, 16, false));
-            EXPECT_TRUE(atlasQuadShows(frame, _quads[3], 4, 4, 4, 4, false));
-            EXPECT_TRUE(atlasQuadShows(frame, _quads[4], 9, 10, 2, 2, false));
+            EXPECT_TRUE(quadShows(frame, 0, 0, 0, 16, false));
+            EXPECT_TRUE(quadShows(frame, 1, 8, 4, 4, false));
+            EXPECT_TRUE(quadShows(frame, 2, 9, 5, 2, false));
             return true;
         }
 
-    private:
-        const AtlasQuadConstants _quads[5] = {
-            { { -0.66f, 0.5f, 0.3f, 0.3f }, {}, { 1.0f, 0.0f, 0.0f, 0.0f } },
-            { { 0.0f, 0.5f, 0.3f, 0.3f }, {}, { 1.0f, 0.0f, 0.0f, 0.0f } },
-            { { -0.66f, -0.5f, 0.3f, 0.3f } },
-            { { 0.0f, -0.5f, 0.3f, 0.3f } },
-            { { 0.66f, -0.5f, 0.3f, 0.3f } },
+    protected:
+        struct Constants {
+            math::vector4f centerHalfSize;
+            math::vector4f uvStartSize;
         };
 
+        static auto sourceColor(int x, int y) -> std::uint32_t {
+            return 0xff000000 | (y * 17 << 8) | (x * 12 + (x + y) % 2 * 60);
+        }
+
+        bool quadShows(const std::uint8_t *frame, int index, int ox, int oy, int size, bool r8) const {
+            for (int j = 0; j < size; j++) {
+                for (int i = 0; i < size; i++) {
+                    const int x = int((1.0f + _quads[index].x + _quads[index].z * ((2.0f * i + 1.0f) / size - 1.0f)) * 0.5f * foundation::TESTING_RENDER_WIDTH);
+                    const int y = int((1.0f - _quads[index].y + _quads[index].w * ((2.0f * j + 1.0f) / size - 1.0f)) * 0.5f * foundation::TESTING_RENDER_HEIGHT);
+                    const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                    const std::uint32_t c = sourceColor(ox + i, oy + j) & (r8 ? 0xff0000ff : 0xffffffff);
+
+                    if (p[0] != (c & 0xff) || p[1] != (c >> 8 & 0xff) || p[2] != (c >> 16 & 0xff) || p[3] != 255) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        const math::vector4f _quads[3] = { { -0.66f, 0.0f, 0.3f, 0.3f }, { 0.0f, 0.0f, 0.3f, 0.3f }, { 0.66f, 0.0f, 0.3f, 0.3f } };
+        foundation::RenderTexturePtr _textures[3];
+
+    private:
         foundation::RenderShaderPtr _shader;
-        foundation::RenderTexturePtr _textures[5];
+        foundation::RenderTexturePtr _texture;
+        foundation::RenderTargetPtr _target;
+    };
+}
+
+namespace test {
+    class rendering_atlas_r8_and_lifetime_test : public rendering_atlas_render_target_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_atlas_r8_and_lifetime_test>();
+        }
+        void init(const API &api) override {
+            // Left quad: 16x16 R8UN texture (red checker), middle quad: its 3x3 atlas at (2, 10)
+            // Right quad: 2x2 nested atlas at (1, 2) of 4x4 atlas at (8, 8) of 16x16 RGBA8UN texture, source and parent are released
+            //
+            rendering_atlas_render_target_test::init(api);
+
+            std::uint8_t r8[256];
+            std::uint32_t rgba[256];
+            for (int i = 0; i < 256; i++) {
+                rgba[i] = sourceColor(i % 16, i / 16);
+                r8[i] = std::uint8_t(rgba[i]);
+            }
+            foundation::RenderTexturePtr source = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 16, 16, { rgba });
+            foundation::RenderTexturePtr parent = api.rendering->createAtlasTexture(source, math::vector2i(8, 8), math::vector2i(4, 4));
+            _textures[0] = api.rendering->createTexture(foundation::RenderTextureFormat::R8UN, 16, 16, { r8 });
+            _textures[1] = api.rendering->createAtlasTexture(_textures[0], math::vector2i(2, 10), math::vector2i(3, 3));
+            _textures[2] = api.rendering->createAtlasTexture(parent, math::vector2i(1, 2), math::vector2i(2, 2));
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_textures[1], nullptr);
+            EXPECT_NOT_EQ(_textures[2], nullptr);
+            EXPECT_EQ(_textures[1]->getFormat(), foundation::RenderTextureFormat::R8UN);
+            EXPECT_EQ(_textures[1]->getWidth(), 3);
+            EXPECT_EQ(_textures[1]->getHeight(), 3);
+            EXPECT_EQ(_textures[2]->getFormat(), foundation::RenderTextureFormat::RGBA8UN);
+
+            EXPECT_TRUE(quadShows(frame, 0, 0, 0, 16, true));
+            EXPECT_TRUE(quadShows(frame, 1, 2, 10, 3, true));
+            EXPECT_TRUE(quadShows(frame, 2, 9, 10, 2, false));
+            return true;
+        }
     };
 }
 
@@ -2139,7 +2087,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_textured_quad_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_atlas_texture_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_atlas_render_target_test);
-        REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_atlas_formats_and_lifetime_test);
+        REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_atlas_r8_and_lifetime_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_render_target_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_instanced_data_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_triple_instancing_test);
