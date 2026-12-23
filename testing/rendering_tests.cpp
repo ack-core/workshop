@@ -747,6 +747,126 @@ namespace test {
 }
 
 namespace test {
+    class rendering_target_chain_and_reuse_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_target_chain_and_reuse_test>();
+        }
+        void init(const API &api) override {
+            // A (64x32): blue with red top-left quarter, sampled into B (32x64) with green bottom-right quarter
+            // B goes to the left half of the screen, then A is redrawn (blue with yellow bottom-right) to the right half
+            //
+            const char *quadSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, -1.0][1.0, -1.0]
+                }
+                const {
+                    offset : float4
+                    color : float4
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = const_color;
+                }
+            )";
+            const char *textureSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 1.0][1.0, 1.0][0.0, -1.0][1.0, -1.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                const {
+                    offset : float4
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID].x * const_offset.z + const_offset.x, fixed_quad[repeat_ID].y, 0.5, 1.0);
+                    output_uv = fixed_uv[repeat_ID];
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, input_uv);
+                }
+            )";
+            _quadShader = api.rendering->createShader(quadSrc, foundation::InputLayout { .repeat = 4 });
+            _textureShader = api.rendering->createShader(textureSrc, foundation::InputLayout { .repeat = 4 });
+            _a = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, 64, 32, false);
+            _b = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, 32, 64, false);
+        }
+        void updateAndDraw(const API &api) override {
+            const math::color blue = { 0.0f, 0.0f, 1.0f, 1.0f };
+
+            api.rendering->forTarget(_a, nullptr, blue, [&](foundation::RenderingInterface &rendering) {
+                drawQuad(rendering, { -1.0f, 1.0f, 0.0f, 0.0f }, { 1.0f, 0.0f, 0.0f, 1.0f });
+            });
+            api.rendering->forTarget(_b, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                drawTexture(rendering, _a, -1.0f, 2.0f);
+                drawQuad(rendering, { 0.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f, 1.0f });
+            });
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                drawTexture(rendering, _b, -1.0f, 1.0f);
+            });
+            api.rendering->forTarget(_a, nullptr, blue, [&](foundation::RenderingInterface &rendering) {
+                drawQuad(rendering, { 0.0f, 0.0f, 0.0f, 0.0f }, { 1.0f, 1.0f, 0.0f, 1.0f });
+            });
+            api.rendering->forTarget(nullptr, nullptr, std::nullopt, [&](foundation::RenderingInterface &rendering) {
+                drawTexture(rendering, _a, 0.0f, 1.0f);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_quadShader, nullptr);
+            EXPECT_NOT_EQ(_textureShader, nullptr);
+            EXPECT_NOT_EQ(_a, nullptr);
+            EXPECT_NOT_EQ(_b, nullptr);
+
+            auto pixelIs = [frame](std::size_t x, std::size_t y, int r, int g, int b) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == g && p[2] == b && p[3] == 255;
+            };
+
+            const std::size_t w = foundation::TESTING_RENDER_WIDTH;
+            const std::size_t h = foundation::TESTING_RENDER_HEIGHT;
+
+            EXPECT_TRUE(pixelIs(w / 8, h / 4, 255, 0, 0));              // B: first A's red top-left quarter
+            EXPECT_TRUE(pixelIs(w * 3 / 8, h / 4, 0, 0, 255));          // B: first A's blue top-right
+            EXPECT_TRUE(pixelIs(w / 8, h * 3 / 4, 0, 0, 255));          // B: first A's blue bottom-left
+            EXPECT_TRUE(pixelIs(w * 3 / 8, h * 3 / 4, 0, 255, 0));      // B: own green bottom-right
+            EXPECT_TRUE(pixelIs(w * 5 / 8, h / 4, 0, 0, 255));          // redrawn A: red is gone
+            EXPECT_TRUE(pixelIs(w * 7 / 8, h / 4, 0, 0, 255));          // redrawn A: blue top-right
+            EXPECT_TRUE(pixelIs(w * 7 / 8, h * 3 / 4, 255, 255, 0));    // redrawn A: yellow bottom-right
+            return true;
+        }
+
+    private:
+        struct Constants {
+            math::vector4f offset;
+            math::vector4f color;
+        };
+
+        void drawQuad(foundation::RenderingInterface &rendering, const math::vector4f &offset, const math::vector4f &color) {
+            const Constants constants = { offset, color };
+            rendering.applyShader(_quadShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+            rendering.applyShaderConstants(&constants);
+            rendering.draw(1);
+        }
+        void drawTexture(foundation::RenderingInterface &rendering, const foundation::RenderTargetPtr &target, float x, float width) {
+            const math::vector4f offset = { x, 0.0f, width, 0.0f };
+            rendering.applyShader(_textureShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+            rendering.applyShaderConstants(&offset);
+            rendering.applyTextures({ { target->getTexture(0), foundation::SamplerType::NEAREST } });
+            rendering.draw(1);
+        }
+
+        foundation::RenderShaderPtr _quadShader;
+        foundation::RenderShaderPtr _textureShader;
+        foundation::RenderTargetPtr _a;
+        foundation::RenderTargetPtr _b;
+    };
+}
+
+namespace test {
     class rendering_points_and_line_strip_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -2090,6 +2210,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_blend_into_target_alpha_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_depth_behavior_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_target_no_clear_and_depth_override_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_target_chain_and_reuse_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_points_and_line_strip_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_multiple_texture_slots_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_frame_constants_test);
