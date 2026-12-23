@@ -966,7 +966,9 @@ namespace test {
         core::SceneInterface::VoxelMeshPtr _plain;
         core::SceneInterface::VoxelMeshPtr _extended;
     };
+}
 
+namespace test {
     class scene_mesh_effect_routing_test : public ScenePixelTest {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1025,7 +1027,9 @@ namespace test {
         std::vector<core::SceneInterface::MeshEffectPtr> _effects;
         std::vector<core::SceneInterface::VoxelMeshPtr> _voxelMeshes;
     };
+}
 
+namespace test {
     class scene_mesh_effect_helpers_test : public scene_mesh_effect_routing_test {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
