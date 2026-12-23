@@ -661,6 +661,8 @@ namespace core {
         const foundation::RenderingInterfacePtr rendering;
         const foundation::RenderShaderPtr shader;
         const bool renderToGBuffer;
+        const foundation::BlendType blendType;
+        const foundation::DepthBehavior depthBehavior;
         bool enabled = true;
         foundation::RenderTopology topology = foundation::RenderTopology::TRIANGLES;
         foundation::RenderDataPtr mesh;
@@ -668,10 +670,12 @@ namespace core {
         std::vector<std::uint8_t> constants;
 
     public:
-        CustomMeshImpl(const foundation::RenderingInterfacePtr &rendering, const foundation::RenderShaderPtr &shader, bool renderToGBuffer)
+        CustomMeshImpl(const foundation::RenderingInterfacePtr &rendering, const foundation::RenderShaderPtr &shader, bool renderToGBuffer, foundation::BlendType blendType, foundation::DepthBehavior depthBehavior)
         : rendering(rendering)
         , shader(shader)
         , renderToGBuffer(renderToGBuffer)
+        , blendType(blendType)
+        , depthBehavior(depthBehavior)
         {}
         ~CustomMeshImpl() override {}
 
@@ -736,7 +740,7 @@ namespace core {
         auto addVegetation(const ByteDataPtr &map, const math::vector3i &margs, const util::Description &desc, const foundation::RenderTexturePtr &tx) -> VegetationPtr override;
         auto addVegetation(const ByteDataPtr &map, const math::vector3i &margs, const util::Description &desc, const std::vector<std::pair<std::uint32_t, ByteDataPtr>> &vxm) -> VegetationPtr override;
         auto addParticles(const foundation::RenderTexturePtr &tx, const foundation::RenderTexturePtr &map, const util::Description &description) -> ParticlesPtr override;
-        auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer) -> CustomMeshPtr override;
+        auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer, foundation::BlendType blendType, foundation::DepthBehavior depthBehavior) -> CustomMeshPtr override;
         auto addMeshEffect(std::uint8_t effectId, const char *shaderFunc, const math::vector3f &bbExtend) -> MeshEffectPtr override;
 
         auto getCameraPosition() const -> math::vector3f override;
@@ -1326,8 +1330,8 @@ namespace core {
         return _particleEmitters.emplace_back(result);
     }
     
-    SceneInterface::CustomMeshPtr SceneInterfaceImpl::addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer) {
-        std::shared_ptr<CustomMeshImpl> result = std::make_shared<CustomMeshImpl>(_rendering, _rendering->createShader(shaderSource, layout), renderToGBuffer);
+    SceneInterface::CustomMeshPtr SceneInterfaceImpl::addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer, foundation::BlendType blendType, foundation::DepthBehavior depthBehavior) {
+        std::shared_ptr<CustomMeshImpl> result = std::make_shared<CustomMeshImpl>(_rendering, _rendering->createShader(shaderSource, layout), renderToGBuffer, blendType, depthBehavior);
         return _customMeshes.emplace_back(result);
     }
 
@@ -1437,10 +1441,15 @@ namespace core {
         _rendering->updateFrameConstants(_camera.plmVPMatrix, _camera.stdVPMatrix, _camera.invVPMatrix, _camera.position, _camera.forward);
         
         if (_gbuffer) {
-            const auto drawCustomMeshes = [this](foundation::RenderingInterface &rendering, bool renderToGBuffer, foundation::BlendType blendType) {
+            const auto drawCustomMeshes = [this](foundation::RenderingInterface &rendering, bool renderToGBuffer) {
                 for (const auto &customMesh : _customMeshes) {
                     if (customMesh->enabled && customMesh->mesh && customMesh->renderToGBuffer == renderToGBuffer) {
-                        rendering.applyShader(customMesh->shader, customMesh->topology, blendType, foundation::DepthBehavior::TEST_AND_WRITE);
+                        if (renderToGBuffer) {
+                            rendering.applyShader(customMesh->shader, customMesh->topology, foundation::BlendType::DISABLED, foundation::DepthBehavior::TEST_AND_WRITE);
+                        }
+                        else {
+                            rendering.applyShader(customMesh->shader, customMesh->topology, customMesh->blendType, customMesh->depthBehavior);
+                        }
                         if (customMesh->constants.size()) {
                             rendering.applyShaderConstants(customMesh->constants.data());
                         }
@@ -1489,7 +1498,7 @@ namespace core {
                         rendering.draw(vegetation->mesh);
                     }
                 }
-                drawCustomMeshes(rendering, true, foundation::BlendType::DISABLED);
+                drawCustomMeshes(rendering, true);
                 rendering.setWireframeEnabled(false);
             });
             _rendering->forTarget(_img, nullptr, math::color{0.0, 0.0, 0.0, 0.0}, [&](foundation::RenderingInterface &rendering) {
@@ -1510,7 +1519,7 @@ namespace core {
                 rendering.draw();
             });
             _rendering->forTarget(nullptr, _gbuffer->getDepth(), std::nullopt, [&](foundation::RenderingInterface &rendering) {
-                drawCustomMeshes(rendering, false, foundation::BlendType::MIXING);
+                drawCustomMeshes(rendering, false);
             });
             _rendering->forTarget(nullptr, nullptr, std::nullopt, [&](foundation::RenderingInterface &rendering) {
                 for (const auto &effect : _meshEffects) {

@@ -191,9 +191,11 @@ namespace core {
         // @shaderSource    - shader with optional 'const' block, data is copied by setShaderConstants
         // @renderToGBuffer - true: drawn into gbuffer and lit like voxel meshes. Shader must write float4(normal * 0.5 + 0.5, paletteIndex / 255.0) to output_color[0]
         //                          and float4(255.0, 0, 0, 0) to output_color[1]
-        //                    false: drawn straight to the screen with alpha blending and gbuffer depth
+        //                    false: drawn straight to the screen with gbuffer depth
+        // @blendType       - blending, used only if renderToGBuffer is false
+        // @depthBehavior   - depth test/write, used only if renderToGBuffer is false
         //
-        virtual auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer) -> CustomMeshPtr = 0;
+        virtual auto addCustomMesh(const foundation::InputLayout &layout, const char *shaderSource, bool renderToGBuffer, foundation::BlendType blendType = foundation::BlendType::MIXING, foundation::DepthBehavior depthBehavior = foundation::DepthBehavior::TEST_AND_WRITE) -> CustomMeshPtr = 0;
 
         // Screen-space effect drawn over voxel meshes with matching effect id (see VoxelMesh::setEffect)
         // @shaderFunc  - shader function with strict signature fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 { ... }
