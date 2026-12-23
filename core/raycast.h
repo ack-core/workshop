@@ -42,6 +42,10 @@ namespace core {
         using ShapePtr = std::shared_ptr<Shape>;
         
     public:
+        // Rebuild internal space map with new cell size (default is 1.0)
+        //
+        virtual void setSpaceCellSize(float size) = 0;
+
         // Create shape from a set of elements. Shape lives while user holds its pointer
         // @desc     - shape description:
         //              type     : integer, ShapeType value
@@ -56,10 +60,6 @@ namespace core {
         // @return nullptr if type is unknown
         //
         virtual auto addShape(const util::Description &desc, std::uint64_t uniqueId, std::uint64_t mask = MASK_ALL) -> ShapePtr = 0;
-
-        // Rebuild internal space map with new cell size (default is 1.0)
-        //
-        virtual void setSpaceCellSize(float size) = 0;
 
         // Check the ray for intersections
         // @start   - ray start position
