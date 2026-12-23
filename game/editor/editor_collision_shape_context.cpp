@@ -253,7 +253,8 @@ namespace game {
                 else {
                     _api.platform->logError("[EditorCollisionShapeContext::_setShapeType] Unknown collision shape type");
                 }
-                
+
+                node->updateVisual(_api);
                 return true;
             }
         }
