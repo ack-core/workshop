@@ -304,7 +304,7 @@ namespace test {
             return std::make_unique<rendering_atlas_render_target_test>();
         }
         void init(const API &api) override {
-            // 16x16 render target filled with red checker and green gradient texture
+            // 16x16 render target filled with texture: red horizontal gradient with checker, green vertical gradient
             // Left quad: whole target, middle quad: 4x4 atlas at (8, 4), right quad: 2x2 nested atlas at (1, 1) of the atlas
             //
             const char *shaderSrc = R"(
@@ -422,18 +422,17 @@ namespace test {
             return std::make_unique<rendering_atlas_r8_and_lifetime_test>();
         }
         void init(const API &api) override {
-            // Left quad: 16x16 R8UN texture (red checker), middle quad: its 3x3 atlas at (2, 10)
-            // Right quad: 2x2 nested atlas at (1, 2) of 4x4 atlas at (8, 8) of 16x16 RGBA8UN texture, source and parent are released
+            // 16x16 R8UN texture: red horizontal gradient with checker
+            // Left quad: whole texture, middle quad: its 3x3 atlas at (2, 10)
+            // Right quad: 2x2 nested atlas at (1, 2) of 4x4 atlas at (8, 8) of the same texture copy, the copy and the 4x4 atlas are released
             //
             rendering_atlas_render_target_test::init(api);
 
             std::uint8_t r8[256];
-            std::uint32_t rgba[256];
             for (int i = 0; i < 256; i++) {
-                rgba[i] = sourceColor(i % 16, i / 16);
-                r8[i] = std::uint8_t(rgba[i]);
+                r8[i] = std::uint8_t(sourceColor(i % 16, i / 16));
             }
-            foundation::RenderTexturePtr source = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 16, 16, { rgba });
+            foundation::RenderTexturePtr source = api.rendering->createTexture(foundation::RenderTextureFormat::R8UN, 16, 16, { r8 });
             foundation::RenderTexturePtr parent = api.rendering->createAtlasTexture(source, math::vector2i(8, 8), math::vector2i(4, 4));
             _textures[0] = api.rendering->createTexture(foundation::RenderTextureFormat::R8UN, 16, 16, { r8 });
             _textures[1] = api.rendering->createAtlasTexture(_textures[0], math::vector2i(2, 10), math::vector2i(3, 3));
@@ -445,11 +444,11 @@ namespace test {
             EXPECT_EQ(_textures[1]->getFormat(), foundation::RenderTextureFormat::R8UN);
             EXPECT_EQ(_textures[1]->getWidth(), 3);
             EXPECT_EQ(_textures[1]->getHeight(), 3);
-            EXPECT_EQ(_textures[2]->getFormat(), foundation::RenderTextureFormat::RGBA8UN);
+            EXPECT_EQ(_textures[2]->getFormat(), foundation::RenderTextureFormat::R8UN);
 
             EXPECT_TRUE(quadShows(frame, 0, 0, 0, 16, true));
             EXPECT_TRUE(quadShows(frame, 1, 2, 10, 3, true));
-            EXPECT_TRUE(quadShows(frame, 2, 9, 10, 2, false));
+            EXPECT_TRUE(quadShows(frame, 2, 9, 10, 2, true));
             return true;
         }
     };
