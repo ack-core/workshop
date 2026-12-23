@@ -982,6 +982,49 @@ namespace test {
 }
 
 namespace test {
+    class platform_file_directory_paths_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<platform_file_directory_paths_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            const auto save = [&](const char *path, const char *data) {
+                api.platform->saveFile(path, reinterpret_cast<const std::uint8_t *>(data), data ? std::strlen(data) : 0, [this](bool result) {
+                    _order += result ? "1" : "0";
+                });
+            };
+            const auto load = [&](const char *path) {
+                api.platform->loadFile(path, [this](ByteDataPtr &&data, std::size_t size) {
+                    _order += data ? std::string(reinterpret_cast<const char *>(data.get()), size) : "<null:" + std::to_string(size) + ">";
+                });
+            };
+
+            save(FILE_PATH, "a");
+            load(DIR_PATH);
+            load("platform_tests/dirs");
+            save(DIR_PATH, "x");
+            load(FILE_PATH);
+            save(DIR_PATH, nullptr);
+            load(FILE_PATH);
+            save(FILE_PATH, nullptr);
+            load(FILE_PATH);
+        }
+        bool testResult(const API &api) override {
+            EXPECT_EQ(_order, "1<null:0><null:0>0a0a1<null:0>");
+            EXPECT_EQ(api.platform->getStatistics().fileSaveTasksCount, 0);
+            EXPECT_EQ(api.platform->getStatistics().fileLoadTasksCount, 0);
+            return true;
+        }
+
+    private:
+        static constexpr const char *DIR_PATH = "platform_tests/dirs/sub";
+        static constexpr const char *FILE_PATH = "platform_tests/dirs/sub/a.txt";
+        std::string _order;
+    };
+}
+
+namespace test {
     class platform_file_special_char_names_test : public StepTestInterface {
     public:
         static auto make() -> std::unique_ptr<StepTestInterface> {
@@ -1280,6 +1323,7 @@ namespace test {
         REGISTER_STEP_TEST(platform_file_queue_order_and_data_copy_test);
         REGISTER_STEP_TEST(platform_file_invalid_paths_and_path_copy_test);
         REGISTER_STEP_TEST(platform_file_special_char_names_test);
+        REGISTER_STEP_TEST(platform_file_directory_paths_test);
         REGISTER_STEP_TEST(platform_execute_async_test);
         REGISTER_STEP_TEST(platform_async_work_in_progress_test);
         REGISTER_STEP_TEST(platform_async_task_order_and_nesting_test);
