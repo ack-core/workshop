@@ -969,6 +969,104 @@ namespace test {
 }
 
 namespace test {
+    class scene_mesh_effect_routing_test : public ScenePixelTest {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_mesh_effect_routing_test>();
+        }
+        void init(const API &api) override {
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _effects.push_back(api.scene->addMeshEffect(1, R"(
+                fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
+                    return _lerp(color, float4(1.0, 0.0, 0.0, 1.0), cover(uv));
+                }
+            )"));
+            _effects.push_back(api.scene->addMeshEffect(2, R"(
+                fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
+                    return _lerp(color, float4(0.0, 0.0, 1.0, 1.0), cover(uv));
+                }
+            )"));
+            addVoxel(api, {-3.0f, 1.0f, 0.0f})->setEffect(1);
+            addVoxel(api, {-1.5f, 1.0f, 0.0f})->setEffect(2);
+            const core::SceneInterface::VoxelMeshPtr &reset = addVoxel(api, {0.0f, 1.0f, 0.0f});
+            reset->setEffect(1);
+            reset->setEffect(std::nullopt);
+            addVoxel(api, {1.5f, 1.0f, 0.0f})->setEffect(7);
+            const core::SceneInterface::VoxelMeshPtr &hidden = addVoxel(api, {3.0f, 1.0f, 0.0f});
+            hidden->setEffect(2);
+            hidden->setEnabled(false);
+            addVoxel(api, {0.0f, -1.5f, 0.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t *plain = framePixel(api, frame, {0.0f, -1.5f, 0.5f});
+            const std::uint8_t *background = framePixel(api, frame, {3.0f, -1.5f, 0.0f});
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-3.0f, 1.0f, 0.5f}), 255, 0, 0));        // id 1
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-1.5f, 1.0f, 0.5f}), 0, 0, 255));        // id 2
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.0f, 1.0f, 0.5f}), plain));             // id reset
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {1.5f, 1.0f, 0.5f}), plain));             // unregistered id
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {3.0f, 1.0f, 0.5f}), background));        // disabled
+            EXPECT_FALSE(pixelIs(plain, background));
+            return true;
+        }
+
+    protected:
+        auto addVoxel(const API &api, const math::vector3f &position) -> const core::SceneInterface::VoxelMeshPtr & {
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const Voxel voxel = {0, 0, 0, 40, 0x3f, 1, 1, 1, 0};
+            util::Description desc;
+            desc.setVector3f("bbmin", {-0.5f, -0.5f, -0.5f});
+            desc.setVector3f("bbmax", {0.5f, 0.5f, 0.5f});
+            const core::SceneInterface::VoxelMeshPtr &result = _voxelMeshes.emplace_back(api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, desc));
+            result->setPosition(position);
+            return result;
+        }
+
+        std::vector<core::SceneInterface::MeshEffectPtr> _effects;
+        std::vector<core::SceneInterface::VoxelMeshPtr> _voxelMeshes;
+    };
+}
+
+namespace test {
+    class scene_mesh_effect_helpers_test : public scene_mesh_effect_routing_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_mesh_effect_helpers_test>();
+        }
+        void init(const API &api) override {
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _effects.push_back(api.scene->addMeshEffect(3, R"(
+                fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
+                    return _lerp(color, float4(args.xyz, 1.0), cover(uv));
+                }
+            )"));
+            _effects.push_back(api.scene->addMeshEffect(4, R"(
+                fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
+                    return _lerp(color, float4(normal(uv) * 0.5 + 0.5, 1.0), cover(uv));
+                }
+            )"));
+            _effects.push_back(api.scene->addMeshEffect(5, R"(
+                fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
+                    float1 front = _step(_abs(wpos(uv).z - 0.5), 0.1);
+                    return _lerp(color, _lerp(float4(1.0, 0.0, 0.0, 1.0), float4(0.0, 1.0, 0.0, 1.0), front), cover(uv));
+                }
+            )"));
+            addVoxel(api, {-2.0f, 0.0f, 0.0f})->setEffect(3, {0.25f, 0.5f, 0.75f});
+            addVoxel(api, {0.0f, 0.0f, 0.0f})->setEffect(4);
+            addVoxel(api, {2.0f, 0.0f, 0.0f})->setEffect(5);
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.0f, 0.0f, 0.5f}), 64, 128, 191));     // args
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.0f, 0.0f, 0.5f}), 128, 128, 255));     // normal
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, 0.0f, 0.5f}), 0, 255, 0));         // wpos
+            return true;
+        }
+    };
+}
+
+namespace test {
     void registerSceneTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(scene_statistics_test);
         REGISTER_UNIT_TEST(scene_render_objects_statistics_test);
@@ -985,6 +1083,8 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_screen_mesh_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_debug_objects_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_bb_extend_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_routing_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_helpers_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_object_types_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_mesh_merge_castle_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_disabled_object_types_test);
