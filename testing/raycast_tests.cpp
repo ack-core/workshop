@@ -1455,6 +1455,45 @@ namespace test {
 }
 
 namespace test {
+    bool raycast_space_cell_size_test(const API &api) {
+        util::Description spheresDesc;
+        spheresDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::SPHERES));
+        spheresDesc.setVector3f("points", math::vector3f(400.0f, 0.0f, 5.0f));
+        spheresDesc.setNumber("radiuses", 1.0);
+        const core::RaycastInterface::ShapePtr sphere = api.raycast->addShape(spheresDesc, 121);
+        spheresDesc.setVector3f("points", math::vector3f(400.0f, 0.0f, 2.0f));
+        const core::RaycastInterface::ShapePtr disabled = api.raycast->addShape(spheresDesc, 122);
+        disabled->setEnabled(false);
+
+        util::Description boxesDesc;
+        boxesDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::BOXES));
+        boxesDesc.setVector3f("points", math::vector3f(400.0f, 0.0f, 15.0f));
+        boxesDesc.setVector3f("extents", math::vector3f(3.0f, 3.0f, 3.0f));
+        const core::RaycastInterface::ShapePtr box = api.raycast->addShape(boxesDesc, 123);
+
+        const math::vector3f dir = math::vector3f(0.0f, 0.0f, 1.0f);
+        auto check = [&]() {
+            const core::RaycastInterface::RaycastResult first = api.raycast->rayCast(math::vector3f(400.0f, 0.0f, 0.0f), dir, 30.0f);
+            EXPECT_EQ(first.uniqueId, 121u);
+            EXPECT_EQ_F(first.point.z, 4.0f);
+            const core::RaycastInterface::RaycastResult second = api.raycast->rayCast(math::vector3f(402.0f, 2.0f, 0.0f), dir, 30.0f);
+            EXPECT_EQ(second.uniqueId, 123u);
+            EXPECT_EQ_F(second.point.z, 12.0f);
+            EXPECT_EQ(api.raycast->rayCast(math::vector3f(404.0f, 0.0f, 0.0f), dir, 30.0f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+            return true;
+        };
+
+        for (float size : {1.0f, 0.25f, 8.0f, 1.0f}) {
+            api.raycast->setSpaceCellSize(size);
+            if (!check()) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+namespace test {
     void registerRaycastTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(raycast_sphere_hit_test);
         REGISTER_UNIT_TEST(raycast_rotated_box_hit_test);
@@ -1491,6 +1530,7 @@ namespace test {
         REGISTER_UNIT_TEST(raycast_grazing_rotated_box_test);
         REGISTER_UNIT_TEST(raycast_tangent_rotated_cylinder_test);
         REGISTER_UNIT_TEST(raycast_many_shapes_along_long_ray_test);
+        REGISTER_UNIT_TEST(raycast_space_cell_size_test);
         REGISTER_SCREENSHOT_TEST("raycast_tests", raycast_cylinder_visual_test);
     }
 }

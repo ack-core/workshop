@@ -28,6 +28,7 @@ namespace core {
         ~RaycastInterfaceImpl() override {}
 
     public:
+        void setSpaceCellSize(float size) override;
         auto addShape(const util::Description &desc, std::uint64_t uniqueId, std::uint64_t mask) -> ShapePtr override;
         auto rayCast(const math::vector3f &start, const math::vector3f &dir, float length, std::uint64_t mask) const -> RaycastResult override;
         auto getStatistics() const -> const StatInfo & override;
@@ -417,6 +418,16 @@ namespace core {
 }
 
 namespace core {
+    void RaycastInterfaceImpl::setSpaceCellSize(float size) {
+        _spaceMap = SpaceMap(size);
+        _shapesBySpaceId.clear();
+
+        for (const std::shared_ptr<BaseShapeImpl> &shape : _shapes) {
+            shape->spaceId = SpaceMap::INVALID_ID;
+            shape->spaceId = updateSpace(*shape);
+        }
+    }
+
     auto RaycastInterfaceImpl::addShape(const util::Description &desc, std::uint64_t uniqueId, std::uint64_t mask) -> ShapePtr {
         const core::RaycastInterface::ShapeType shapeType = static_cast<core::RaycastInterface::ShapeType>(desc.getInteger("type", 0));
         const std::vector<math::vector3f> points = desc.getVector3fs("points");
