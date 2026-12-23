@@ -306,9 +306,10 @@ namespace foundation {
             
         public:
             void executeInBackground() override {
-                std::fstream fileStream(std::filesystem::exists(_path) ? _path : _fallbackPath, std::ios::binary | std::ios::in | std::ios::ate);
-                
-                if (fileStream.is_open() && fileStream.good()) {
+                const std::string &path = std::filesystem::is_regular_file(_path) ? _path : _fallbackPath;
+                std::fstream fileStream(path, std::ios::binary | std::ios::in | std::ios::ate);
+
+                if (std::filesystem::is_regular_file(path) && fileStream.is_open() && fileStream.good()) {
                     std::size_t fileSize = std::size_t(fileStream.tellg());
                     _data = std::make_unique<unsigned char[]>(fileSize);
                     fileStream.seekg(0);
