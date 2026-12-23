@@ -394,6 +394,38 @@ namespace test {
         return true;
     }
 
+    bool stage_crop_own_rotation_ignored_test(const API &api) {
+        api.platform->setSuppressOutput(true, false);
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        std::string calls;
+
+        ui::CropPtr crop = api.stage->addCrop(nullptr, {.offsetAndSize = math::vector4f(math::vector2f{100.0f, 100.0f}, math::vector2f{40.0f, 20.0f})});
+        ui::ImagePtr image = api.stage->addImage(crop, {.anchor = ui::Anchor::MIDDLE_CENTER, .offsetAndSize = {0.0f, 0.0f, 60.0f, 60.0f}, .texture = "stage_tests/stage_texture"});
+        ui::TextBlockPtr corner = api.stage->addTextBlock(crop, {.anchor = ui::Anchor::BOTTOM_RIGHT, .offsetAndSize = {0.0f, 0.0f, 4.0f, 2.0f}});
+        image->setActionHandler([&](ui::Action action, float x, float y) {
+            calls += action == ui::Action::PRESS ? "P" : action == ui::Action::MOVE ? "M" : "R";
+        });
+        crop->setRotation(90.0f);
+        api.stage->updateAndDraw(0.0f);
+
+        EXPECT_EQ_F(crop->getRotation(), 0.0f);
+        EXPECT_EQ_F(crop->getPosition().x, 100.0f);
+        EXPECT_EQ_F(crop->getPosition().y, 100.0f);
+        EXPECT_EQ_F(crop->getSize().x, 40.0f);
+        EXPECT_EQ_F(crop->getSize().y, 20.0f);
+        EXPECT_EQ_F(corner->getPosition().x, 136.0f);
+        EXPECT_EQ_F(corner->getPosition().y, 118.0f);
+
+        stage_send_pointer(api, EventType::START, 120.0f, 125.0f);
+        stage_send_pointer(api, EventType::FINISH, 120.0f, 125.0f);
+        EXPECT_TRUE(calls.empty());     // inside rotated rect only
+
+        stage_send_pointer(api, EventType::START, 135.0f, 105.0f);
+        stage_send_pointer(api, EventType::FINISH, 135.0f, 105.0f);
+        EXPECT_EQ(calls, "PR");         // inside unrotated rect
+        return true;
+    }
+
     bool stage_rotated_interactor_hit_test(const API &api) {
         api.platform->setSuppressOutput(true, false);
         using EventType = foundation::PlatformPointerEventArgs::EventType;
@@ -1603,6 +1635,7 @@ namespace test {
         REGISTER_UNIT_TEST(stage_interactor_lock_during_press_test);
         REGISTER_UNIT_TEST(stage_interactor_handler_change_during_press_test);
         REGISTER_UNIT_TEST(stage_crop_interaction_test);
+        REGISTER_UNIT_TEST(stage_crop_own_rotation_ignored_test);
         REGISTER_UNIT_TEST(stage_rotated_interactor_hit_test);
         REGISTER_UNIT_TEST(stage_scaled_interactor_hit_test);
         REGISTER_UNIT_TEST(stage_scaled_interactor_active_area_test);
