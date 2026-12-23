@@ -10,7 +10,7 @@ import os
 import re
 import png
 
-from make_palette import hsv_to_rgb_byte, rgb_byte_to_hsv
+from palette_fill_colors import hsv_to_rgb_byte, rgb_byte_to_hsv
 
 PALETTE_WIDTH = 8
 PALETTE_HEIGHT = 32
