@@ -8,7 +8,6 @@ Example: python png_edge_pattern.py -s tmp/test.png -p tmp/strip.png -d 4
 
 import argparse
 import math
-import os
 import random
 
 from PIL import Image
@@ -88,7 +87,7 @@ def main():
     parser.add_argument("-s", required=True, help="image with the form")
     parser.add_argument("-p", required=True, help="image with the pattern")
     parser.add_argument("-d", type=int, default=1, help="amount of pattern parts")
-    parser.add_argument("-o", help="output image, default <source>_edge.png")
+    parser.add_argument("-o", help="output image, default is source")
     args = parser.parse_args()
 
     (w, h), source = load_pixels(args.s)
@@ -135,7 +134,7 @@ def main():
         row = min(max(math.floor(offset - dist if is_top else offset + dist), 0), ph - 1)
         result.append(pattern[row * pw + column[i]])
 
-    output = args.o or os.path.splitext(args.s)[0] + "_edge.png"
+    output = args.o or args.s
     image = Image.new("RGBA", (w, h))
     image.putdata(result)
     image.save(output)
