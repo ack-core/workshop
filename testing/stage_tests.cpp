@@ -522,6 +522,56 @@ namespace test {
         api.stage->clear();
         return true;
     }
+
+    bool stage_template_override_root_name_test(const API &api) {
+        api.platform->setSuppressOutput(true, true);
+        stage_set_prefabs(api);
+        api.stage->addTemplate(nullptr, "stage_tests/template");
+        const ui::ElementPtr root2 = api.stage->addTemplate(nullptr, "stage_tests/template", "root2");
+        api.stage->updateAndDraw(0.0f);
+
+        ui::ElementPtr icon = api.stage->getElementByName("root.panel.icon");
+        const ui::ElementPtr icon2 = api.stage->getElementByName("root2.panel.icon");
+        const ui::ElementPtr text2 = api.stage->getElementByName("root2.panel.text");
+        const ui::ElementPtr clip2 = api.stage->getElementByName("root2.clip");
+
+        EXPECT_NOT_EQ(root2, nullptr);                                                          // added with override
+        EXPECT_EQ(api.stage->getElementByName("root2"), root2);                                 // overridden root by name
+        EXPECT_NOT_EQ(std::dynamic_pointer_cast<ui::StageInterface::Image>(icon2), nullptr);    // icon renamed
+        EXPECT_NOT_EQ(std::dynamic_pointer_cast<ui::StageInterface::TextBlock>(text2), nullptr);// text renamed
+        EXPECT_NOT_EQ(std::dynamic_pointer_cast<ui::StageInterface::Crop>(clip2), nullptr);     // clip renamed
+        EXPECT_NOT_EQ(api.stage->getElementByName("root2.panel.label"), nullptr);               // label renamed
+        EXPECT_NOT_EQ(icon2, icon);                                                             // separate tree
+        EXPECT_EQ(root2->getChildByName("root2.panel.icon"), icon2);                            // child of overridden tree
+        EXPECT_EQ_F(icon2->getPosition().x, icon->getPosition().x);                             // same layout
+        EXPECT_EQ_F(icon2->getPosition().y, icon->getPosition().y);                             // same layout
+        EXPECT_EQ_F(clip2->getSize().x, 40.0f);                                                 // same size
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 12);                           // two trees
+        EXPECT_EQ(api.stage->getStatistics().topLevelElementsCount, 2);                         // two roots
+
+        EXPECT_EQ(api.stage->addTemplate(nullptr, "stage_tests/template", "root2"), nullptr);   // overridden root exists
+        EXPECT_EQ(api.stage->addTemplate(nullptr, "stage_tests/template", "root"), nullptr);    // original root exists
+
+        EXPECT_NOT_EQ(api.stage->addTemplate(api.stage->getElementByName("root.panel"), "stage_tests/sub", "other"), nullptr);  // under named element
+        EXPECT_NOT_EQ(api.stage->getElementByName("root.panel.other"), nullptr);                // prefixed override
+        EXPECT_NOT_EQ(api.stage->getElementByName("root.panel.other.child"), nullptr);          // prefixed override child
+        EXPECT_EQ(api.stage->getElementByName("root.panel.sub"), nullptr);                      // original name unused
+
+        icon = nullptr;
+        EXPECT_TRUE(api.stage->removeElementByName("root"));                                    // original removed
+        api.stage->updateAndDraw(0.0f);
+        EXPECT_EQ(api.stage->getElementByName("root.panel.icon"), nullptr);                     // original tree removed
+        EXPECT_EQ(api.stage->getElementByName("root2"), root2);                                 // prefix requires dot
+        EXPECT_EQ(api.stage->getElementByName("root2.panel.icon"), icon2);                      // prefix requires dot
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 6);                            // original tree released
+
+        const ui::PivotPtr unnamed = api.stage->addPivot(nullptr, {});
+        EXPECT_NOT_EQ(api.stage->addTemplate(unnamed, "stage_tests/sub", "hidden"), nullptr);   // under unnamed element
+        EXPECT_EQ(api.stage->getElementByName("hidden"), nullptr);                              // not accessible by name
+        EXPECT_NOT_EQ(unnamed->getChildByName("hidden.child"), nullptr);                        // accessible from parent
+        api.stage->clear();
+        return true;
+    }
 }
 
 namespace test {
@@ -691,6 +741,7 @@ namespace test {
         REGISTER_UNIT_TEST(stage_template_errors_test);
         REGISTER_UNIT_TEST(stage_template_lifetime_test);
         REGISTER_UNIT_TEST(stage_template_remove_test);
+        REGISTER_UNIT_TEST(stage_template_override_root_name_test);
         REGISTER_STEP_TEST(stage_img_button_extension_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_draw_order_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_joystick_thumb_rendering_test);
