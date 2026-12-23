@@ -29,6 +29,7 @@ namespace core {
         bool inProgress() const;
 
         // Calls reached_0() or reached_1() once on the step where the end point is reached
+        // Returns true while the end point is not reached
         //
         template <typename A, typename B, void(A::*)() const = &A::operator(), void(B::*)() const = &B::operator()>
         bool update(float dtSec, A &&reached_0, B &&reached_1) {
@@ -38,6 +39,7 @@ namespace core {
                     if (_koeff >= 1.0f) {
                         _koeff = 1.0f;
                         reached_1();
+                        return false;
                     }
                     return true;
                 }
@@ -48,6 +50,7 @@ namespace core {
                     if (_koeff <= 0.0f) {
                         _koeff = 0.0f;
                         reached_0();
+                        return false;
                     }
                     return true;
                 }

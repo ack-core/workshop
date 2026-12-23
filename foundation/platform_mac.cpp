@@ -516,6 +516,11 @@ namespace foundation {
     void MacPlatform::sendPointerEvent(const PlatformPointerEventArgs &args) {
         using EventType = PlatformPointerEventArgs::EventType;
 
+        if (args.pointerID != 0 && args.pointerID != INVALID_POINTER_ID) {
+            dispatchHandlers(g_pointerHandlers, args);
+            return;
+        }
+
         const bool hasButton = args.type == EventType::START || args.type == EventType::MOVE || args.type == EventType::FINISH;
         const bool right = hasButton && args.flags.isRightButton != 0;
         const bool left = hasButton && (args.flags.isLeftButton != 0 || !right);
