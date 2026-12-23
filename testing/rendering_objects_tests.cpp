@@ -877,6 +877,125 @@ namespace test {
 }
 
 namespace test {
+    class rendering_cube_texture_face_texels_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_cube_texture_face_texels_test>();
+        }
+        void init(const API &api) override {
+            // 2x2 cube in slot 1 between red tex2d in slot 0 and blue tex2d in slot 2
+            // Columns are faces (+x, -x, +y, -y, +z, -z), rows are face texels (top-left, top-right, bottom-left, bottom-right)
+            // Texel color: red = 40 * (face + 1), green = 60 * (texel + 1). Last column: slot 0 and slot 2 samples
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-0.1, 0.1][0.1, 0.1][-0.1, -0.1][0.1, -0.1]
+                }
+                const {
+                    position : float4
+                    direction : float4
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_position.xy, 0.5, 1.0);
+                }
+                fssrc [tex2d cube tex2d] {
+                    float4 color = _texcube(1, const_direction.xyz);
+                    if (const_direction.w > 0.5) { color = _tex2d(0, float2(0.5, 0.5)); }
+                    if (const_direction.w > 1.5) { color = _tex2d(2, float2(0.5, 0.5)); }
+                    output_color[0] = color;
+                }
+            )";
+            std::uint32_t texels[6][4];
+            for (std::uint32_t f = 0; f < 6; f++) {
+                for (std::uint32_t t = 0; t < 4; t++) {
+                    texels[f][t] = 0xff000000 | (60 * (t + 1)) << 8 | (40 * (f + 1));
+                }
+            }
+            const void *faceData[] = { texels[0], texels[1], texels[2], texels[3], texels[4], texels[5] };
+            const std::uint32_t red = 0xff0000ff;
+            const std::uint32_t blue = 0xffff0000;
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+            _cube = api.rendering->createCubeTexture(foundation::RenderTextureFormat::RGBA8UN, 2, 2, faceData);
+            _red = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, { &red });
+            _blue = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 1, 1, { &blue });
+        }
+        void updateAndDraw(const API &api) override {
+            const math::vector3f axes[6][3] = { // face axis, u axis, v axis
+                { { 1, 0, 0 }, { 0, 0, -1 }, { 0, -1, 0 } },
+                { { -1, 0, 0 }, { 0, 0, 1 }, { 0, -1, 0 } },
+                { { 0, 1, 0 }, { 1, 0, 0 }, { 0, 0, 1 } },
+                { { 0, -1, 0 }, { 1, 0, 0 }, { 0, 0, -1 } },
+                { { 0, 0, 1 }, { 1, 0, 0 }, { 0, -1, 0 } },
+                { { 0, 0, -1 }, { -1, 0, 0 }, { 0, -1, 0 } },
+            };
+            auto drawCell = [](foundation::RenderingInterface &rendering, int col, int row, const math::vector3f &direction, float mode) {
+                const math::vector4f constants[2] = { { float(2 * col - 6) / 7.0f, float(3 - 2 * row) / 4.0f, 0.0f, 0.0f }, { direction, mode } };
+                rendering.applyShaderConstants(constants);
+                rendering.draw(1);
+            };
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _red, foundation::SamplerType::NEAREST }, { _cube, foundation::SamplerType::NEAREST }, { _blue, foundation::SamplerType::NEAREST } });
+                for (int f = 0; f < 6; f++) {
+                    for (int t = 0; t < 4; t++) {
+                        drawCell(rendering, f, t, axes[f][0] + axes[f][1] * (float(t % 2) - 0.5f) + axes[f][2] * (float(t / 2) - 0.5f), 0.0f);
+                    }
+                }
+                drawCell(rendering, 6, 0, math::vector3f(0, 0, 1), 1.0f);
+                drawCell(rendering, 6, 1, math::vector3f(0, 0, 1), 2.0f);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+            EXPECT_NOT_EQ(_cube, nullptr);
+            EXPECT_EQ(_cube->getWidth(), 2);
+            EXPECT_EQ(_cube->getHeight(), 2);
+            EXPECT_EQ(_cube->getMipCount(), 1);
+            EXPECT_TRUE(_cube->getFormat() == foundation::RenderTextureFormat::RGBA8UN);
+
+            auto pixelIs = [frame](int col, int row, int r, int g, int b) {
+                const std::uint8_t *p = frame + ((2 * row + 1) * 64 * foundation::TESTING_RENDER_WIDTH + (2 * col + 1) * 512 / 14) * 4;
+                return p[0] == r && p[1] == g && p[2] == b && p[3] == 255;
+            };
+
+            EXPECT_TRUE(pixelIs(0, 0, 40, 60, 0));      // +x top-left
+            EXPECT_TRUE(pixelIs(0, 1, 40, 120, 0));     // +x top-right
+            EXPECT_TRUE(pixelIs(0, 2, 40, 180, 0));     // +x bottom-left
+            EXPECT_TRUE(pixelIs(0, 3, 40, 240, 0));     // +x bottom-right
+            EXPECT_TRUE(pixelIs(1, 0, 80, 60, 0));      // -x top-left
+            EXPECT_TRUE(pixelIs(1, 1, 80, 120, 0));     // -x top-right
+            EXPECT_TRUE(pixelIs(1, 2, 80, 180, 0));     // -x bottom-left
+            EXPECT_TRUE(pixelIs(1, 3, 80, 240, 0));     // -x bottom-right
+            EXPECT_TRUE(pixelIs(2, 0, 120, 60, 0));     // +y top-left
+            EXPECT_TRUE(pixelIs(2, 1, 120, 120, 0));    // +y top-right
+            EXPECT_TRUE(pixelIs(2, 2, 120, 180, 0));    // +y bottom-left
+            EXPECT_TRUE(pixelIs(2, 3, 120, 240, 0));    // +y bottom-right
+            EXPECT_TRUE(pixelIs(3, 0, 160, 60, 0));     // -y top-left
+            EXPECT_TRUE(pixelIs(3, 1, 160, 120, 0));    // -y top-right
+            EXPECT_TRUE(pixelIs(3, 2, 160, 180, 0));    // -y bottom-left
+            EXPECT_TRUE(pixelIs(3, 3, 160, 240, 0));    // -y bottom-right
+            EXPECT_TRUE(pixelIs(4, 0, 200, 60, 0));     // +z top-left
+            EXPECT_TRUE(pixelIs(4, 1, 200, 120, 0));    // +z top-right
+            EXPECT_TRUE(pixelIs(4, 2, 200, 180, 0));    // +z bottom-left
+            EXPECT_TRUE(pixelIs(4, 3, 200, 240, 0));    // +z bottom-right
+            EXPECT_TRUE(pixelIs(5, 0, 240, 60, 0));     // -z top-left
+            EXPECT_TRUE(pixelIs(5, 1, 240, 120, 0));    // -z top-right
+            EXPECT_TRUE(pixelIs(5, 2, 240, 180, 0));    // -z bottom-left
+            EXPECT_TRUE(pixelIs(5, 3, 240, 240, 0));    // -z bottom-right
+            EXPECT_TRUE(pixelIs(6, 0, 255, 0, 0));      // slot 0: red
+            EXPECT_TRUE(pixelIs(6, 1, 0, 0, 255));      // slot 2: blue
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _cube;
+        foundation::RenderTexturePtr _red;
+        foundation::RenderTexturePtr _blue;
+    };
+}
+
+namespace test {
     class rendering_target_depth_sampling_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -2116,6 +2235,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_instanced_data_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_triple_instancing_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_cube_texture_test);
+        REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_cube_texture_face_texels_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_target_depth_sampling_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_partial_data_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_indexed_data_test);
