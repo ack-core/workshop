@@ -520,6 +520,11 @@ namespace foundation {
     void WindowsPlatform::sendPointerEvent(const PlatformPointerEventArgs &args) {
         using EventType = PlatformPointerEventArgs::EventType;
 
+        if (args.pointerID != 0 && args.pointerID != INVALID_POINTER_ID) {
+            dispatchHandlers(g_pointerHandlers, args);
+            return;
+        }
+
         const bool right = args.flags.isRightButton != 0;
         const WPARAM buttons = (right ? MK_RBUTTON : 0) | (args.flags.isLeftButton != 0 || !right ? MK_LBUTTON : 0);
         const LPARAM position = MAKELPARAM(short(args.coordinateX), short(args.coordinateY));
@@ -535,7 +540,7 @@ namespace foundation {
             case EventType::WHEEL: ::SendMessage(_window, WM_MOUSEWHEEL, MAKEWPARAM(0, args.flags.wheel * WHEEL_DELTA), MAKELPARAM(screenPosition.x, screenPosition.y)); return;
         }
 
-        dispatchHandlers(g_pointerHandlers, args); // no native message
+        dispatchHandlers(g_pointerHandlers, args);
     }
 
     void WindowsPlatform::sendKeyboardEvent(const PlatformKeyboardEventArgs &args) {

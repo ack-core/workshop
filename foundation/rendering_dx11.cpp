@@ -809,15 +809,6 @@ namespace foundation {
         }
     }
 
-    void Direct3D11Rendering::setWireframeEnabled(bool enabled) {
-        _context->RSSetState(_rasterStates[int(enabled)].Get());
-    }
-
-    void Direct3D11Rendering::setCullingRect(const math::vector2f &lt, const math::vector2f &rb) {
-        const D3D11_RECT rect = {LONG(lt.x), LONG(lt.y), LONG(rb.x), LONG(rb.y)};
-        _context->RSSetScissorRects(1, &rect);
-    }
-
     void Direct3D11Rendering::_applyDrawConstants(std::uint32_t instanceCount, std::uint32_t vertexOffset, ID3D11ShaderResourceView *vertexView) {
         D3D11_MAPPED_SUBRESOURCE mapped;
 
@@ -858,6 +849,15 @@ namespace foundation {
         if (_currentShader && _currentShader->getConstBufferLength()) {
             _currentShader->updateConstants(_context, constants);
         }
+    }
+
+    void Direct3D11Rendering::setWireframeEnabled(bool enabled) {
+        _context->RSSetState(_rasterStates[int(enabled)].Get());
+    }
+
+    void Direct3D11Rendering::setCullingRect(const math::vector2f &lt, const math::vector2f &rb) {
+        const D3D11_RECT rect = {LONG(lt.x), LONG(lt.y), LONG(rb.x), LONG(rb.y)};
+        _context->RSSetScissorRects(1, &rect);
     }
 
     void Direct3D11Rendering::draw(std::uint32_t vertexCount) {

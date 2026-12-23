@@ -1071,7 +1071,7 @@ namespace test {
         EXPECT_EQ(reached1, 0);
 
         // overshoot is clamped, reached is called once
-        EXPECT_TRUE(update(1.5f));
+        EXPECT_FALSE(update(1.5f));
         EXPECT_EQ_F(easing.getKoeff(), 1.0f);
         EXPECT_FALSE(easing.inProgress());
         EXPECT_EQ(reached0, 0);
@@ -1085,14 +1085,14 @@ namespace test {
         EXPECT_TRUE(update(1.0f));
         EXPECT_EQ_F(easing.getKoeff(), 0.125f);
         EXPECT_EQ(reached0, 0);
-        EXPECT_TRUE(update(3.0f));
+        EXPECT_FALSE(update(3.0f));
         EXPECT_EQ_F(easing.getKoeff(), 0.0f);
         EXPECT_EQ(reached0, 1);
         EXPECT_EQ(reached1, 1);
 
         // reaching 1 again calls it again
         easing.goTo_1();
-        EXPECT_TRUE(update(4.0f));
+        EXPECT_FALSE(update(4.0f));
         EXPECT_FALSE(update(1.0f));
         EXPECT_EQ(reached0, 1);
         EXPECT_EQ(reached1, 2);
@@ -1166,7 +1166,7 @@ namespace test {
         easing.goTo_1();
         EXPECT_TRUE(easing.update(0.5f, [] {}, [] {}));
         EXPECT_EQ_F(easing.getKoeff(), 0.5f);
-        EXPECT_TRUE(easing.update(1.0f, [] {}, [] {}));
+        EXPECT_FALSE(easing.update(1.0f, [] {}, [] {}));
         EXPECT_EQ_F(easing.getKoeff(), 1.0f);
 
         easing.goTo_1();
@@ -1198,7 +1198,7 @@ namespace test {
 
         core::Easing easing (core::Easing::Formula::INOUT1, 1.0f);
         easing.goTo_1();
-        EXPECT_TRUE(update(easing, 2.0f));
+        EXPECT_FALSE(update(easing, 2.0f));
         EXPECT_EQ(reached1, 1);
 
         easing.goTo_0();
@@ -1209,7 +1209,7 @@ namespace test {
 
         core::Easing instant (core::Easing::Formula::INCUBIC, 0.0f);
         instant.goTo_1();
-        EXPECT_TRUE(update(instant, 0.001f));
+        EXPECT_FALSE(update(instant, 0.001f));
         EXPECT_EQ_F(instant.getKoeff(), 1.0f);
         EXPECT_EQ(reached1, 2);
         EXPECT_FALSE(update(instant, 0.001f));

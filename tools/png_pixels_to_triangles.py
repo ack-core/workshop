@@ -255,9 +255,9 @@ def convert_png(src: str, text: str, dst: str):
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        prog="png2trian",
+        prog="png_pixels_to_triangles",
         description="Tool to convert the pixels of one color in a *.png to a flat triangle mesh",
-        epilog="example: png2trian.py -s trian-00.png -c 0x0000ff -d trian-00.txt")
+        epilog="example: png_pixels_to_triangles.py -s trian-00.png -c 0x0000ff -d trian-00.txt")
     parser.add_argument("-s", "--src", type=str, required=True, help="Source *.png file")
     parser.add_argument("-c", "--color", type=str, required=True,
                         help="Color marking a vertex, '0xBBGGRR', e.g. '0x0000ff' for red")

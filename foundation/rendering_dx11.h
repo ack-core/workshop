@@ -133,11 +133,11 @@ namespace foundation {
 
         void forTarget(const RenderTargetPtr &target, const RenderTexturePtr &depth, const std::optional<math::color> &rgba, util::callback<void(RenderingInterface &)> &&pass) override;
         void applyShader(const RenderShaderPtr &shader, RenderTopology topology, BlendType blendType, DepthBehavior depthBehavior) override;
-        void setWireframeEnabled(bool enabled) override;
-        void setCullingRect(const math::vector2f &lt, const math::vector2f &rb) override;
         void applyTextures(const std::initializer_list<std::pair<RenderTexturePtr, SamplerType>> &textures) override;
         void applyTextures(const std::vector<std::pair<RenderTexturePtr, SamplerType>> &textures) override;
         void applyShaderConstants(const void *constants) override;
+        void setWireframeEnabled(bool enabled) override;
+        void setCullingRect(const math::vector2f &lt, const math::vector2f &rb) override;
 
         void draw(std::uint32_t vertexCount) override;
         void draw(const RenderDataPtr &inputData, std::uint32_t instanceCount, std::uint32_t start, std::uint32_t count) override;

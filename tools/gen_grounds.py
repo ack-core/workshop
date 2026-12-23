@@ -2,6 +2,26 @@ from __future__ import annotations
 
 """
 Tool to generate optimized grounds from *.png
+Format:
+16 bytes - 'GROUND' + zeros
+3 int32  - size (width, 1, height)
+1 int32  - N
+N uint8  - description as string + zero at the end
+1 int32  - vertex count (4)
+1 int32  - index count (6)
+4 vertex - 8 float32 each (position xyz, normal xyz, uv)
+6 uint32 - indexes
+1 int32  - V - vegetation count
+2 int32  - texture offset + size
+2 int32  - maps offset + size
+V entry  - 2 int32 - vegetation offset + size
+texture  - png, grayscale palette indexes, width * height
+maps     - png, rgba, (width + 1) * (height + 1): g - vegetation index (255 - none), b - random
+V data   - vegetation source data
+
+Vegetation data:
+auxiliary/textures - png, grayscale palette indexes
+auxiliary/meshes   - 1 int32 frame count, then per frame: 1 int32 voxel count + voxels
 """
 
 import os

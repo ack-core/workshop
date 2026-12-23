@@ -586,9 +586,7 @@ namespace test {
         REGISTER_UNIT_TEST(stage_child_lifetime_test);
         REGISTER_UNIT_TEST(stage_clear_test);
         REGISTER_UNIT_TEST(stage_interaction_dispatch_order_test);
-#if defined(PLATFORM_WASM) || defined(PLATFORM_IOS)
         REGISTER_UNIT_TEST(stage_interactor_multi_pointer_test);
-#endif
         REGISTER_UNIT_TEST(stage_joystick_extension_test);
         REGISTER_UNIT_TEST(stage_template_test);
         REGISTER_UNIT_TEST(stage_template_errors_test);

@@ -460,7 +460,7 @@ namespace {
             "#define _tex2d(i, a) _texture##i.sample(_sampler##i, a)\n"
             "#define _texcube(i, a) _texture##i.sample(_sampler##i, a)\n"
             "#define _discard() discard_fragment()\n"
-            "#define _fragcoord() _fc\n"
+            "#define _fragcoord() _fcimpl\n"
             "\n"
             "struct _FrameData {\n"
             "    float4x4 plmVPMatrix;\n"
@@ -488,7 +488,7 @@ namespace {
         vsout += indent + "constant const _FrameData &framedata;\n";
         vsout += indent + "constant const _Constants &constants;\n";
         vsout += textures + samplers;
-        vsout += indent + "float4 _fc;\n\n";
+        vsout += indent + "float4 _fcimpl;\n\n";
 
         vsout += transformCode(funcs);
         vsout += "};\n";
@@ -539,7 +539,7 @@ namespace {
     }
     void formFSBlock(const std::string &fixed, const std::string &consts, const std::string &inoutFS, const std::string &funcs, const std::string &cb, const std::string &fdefs, const bool *textureCube, std::string &fsout) {
         std::string textureArgs, textureFn;
-        formTextureSlots(textureCube, ", _fc", textureArgs, textureFn);
+        formTextureSlots(textureCube, ", _fcimpl", textureArgs, textureFn);
 
         fsout +=
             "struct _Output {\n"
@@ -554,7 +554,7 @@ namespace {
         fsout += textureArgs;
         fsout += "    constant _FrameData &framedata [[buffer(0)]],\n";
         fsout += "    constant _Constants &constants [[buffer(1)]])\n{\n";
-        fsout += "    const float4 _fc = float4(input.position.xy / framedata.rtBounds.xy, input.position.zw);\n";
+        fsout += "    const float4 _fcimpl = float4(input.position.xy / framedata.rtBounds.xy, input.position.zw);\n";
         fsout += "    float4 output_color[4] = {};\n" + textureFn + "\n";
         
         std::string codeBlock = cb;
@@ -565,7 +565,7 @@ namespace {
         fsout += codeBlock;
         
         fsout += "\n    return _Output {output_color[0], output_color[1], output_color[2], output_color[3]};\n";
-        fsout += "    (void)_fc;(void)_fn;\n";
+        fsout += "    (void)_fcimpl;(void)_fn;\n";
         fsout += "}\n";
     }
 #endif
@@ -593,7 +593,7 @@ static const std::string SHADER_DEFINES =
     "#define _smooth(a, b, k) smoothstep((a), (b), (k))\n"
     "#define _min(a, b) min((a), (b))\n"
     "#define _max(a, b) max((a), (b))\n"
-    "#define _fragcoord() _fc\n"
+    "#define _fragcoord() _fcimpl\n"
     "\n"
     "precision mediump float;\n"
     "\n"
@@ -606,7 +606,7 @@ static const std::string SHADER_DEFINES =
     "    mediump vec4 rtBounds;\n"
     "}\n"
     "framedata;\n\n"
-    "vec4 _fc;\n\n";
+    "vec4 _fcimpl;\n\n";
 
 std::string transformCode(const std::string &src) {
     std::string result = src;
@@ -787,7 +787,7 @@ void formFSBlock(const std::string &fixed, const std::string &consts, const std:
     
     fsout += "out vec4 output_color[4];\n\n";
     fsout += "void main() {\n";
-    fsout += "    _fc = vec4(gl_FragCoord.xy / framedata.rtBounds.xy, gl_FragCoord.zw);\n";
+    fsout += "    _fcimpl = vec4(gl_FragCoord.xy / framedata.rtBounds.xy, gl_FragCoord.zw);\n";
     fsout += codeBlock;
     fsout += "}\n\n";
 }
@@ -824,13 +824,13 @@ static const std::string SHADER_DEFINES =
     "    float4 frame_cameraDirection;\n"
     "    float4 frame_rtBounds;\n"
     "};\n\n"
-    "static float4 _fc;\n\n";
+    "static float4 _fcimpl;\n\n";
 
 std::string transformCode(const std::string &src) {
     std::string result = src;
     // fxc doesn't support macros with empty parameter list
     shaderUtils::replace(result, "_discard()", "discard", SEPARATORS);
-    shaderUtils::replace(result, "_fragcoord()", "_fc", SEPARATORS);
+    shaderUtils::replace(result, "_fragcoord()", "_fcimpl", SEPARATORS);
     shaderUtils::replace(result, "output_", "output.", SEPARATORS);
     shaderUtils::replace(result, "input_", "input.", SEPARATORS);
     shaderUtils::replace(result, "float1", "float", SEPARATORS, SEPARATORS);
@@ -1025,12 +1025,12 @@ void formFSBlock(const std::string &fixed, const std::string &consts, const std:
     fsout += "struct _Output {\n" + outputFields + "};\n\n";
     fsout +=
         "_Output main(_InOut input) {\n"
-        "    _fc = float4(input.position.xy / frame_rtBounds.xy, input.position.z, 1.0 / input.position.w);\n"
+        "    _fcimpl = float4(input.position.xy / frame_rtBounds.xy, input.position.z, 1.0 / input.position.w);\n"
         "    float4 output_color[4] = {(float4)0, (float4)0, (float4)0, (float4)0};\n\n";
 
     std::string codeBlock = cb;
     shaderUtils::replace(codeBlock, "_discard()", "discard", SEPARATORS);
-    shaderUtils::replace(codeBlock, "_fragcoord()", "_fc", SEPARATORS);
+    shaderUtils::replace(codeBlock, "_fragcoord()", "_fcimpl", SEPARATORS);
     shaderUtils::replace(codeBlock, "input_", "input.", SEPARATORS);
     shaderUtils::replace(codeBlock, "float1", "float", SEPARATORS, SEPARATORS);
     shaderUtils::replace(codeBlock, "int1", "int", SEPARATORS, SEPARATORS);

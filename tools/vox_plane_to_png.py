@@ -81,7 +81,7 @@ def convert_vox(src: str, dst: str):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="vox2png", description="Tool to convert a flat *.vox model to *.png")
+    parser = argparse.ArgumentParser(prog="vox_plane_to_png", description="Tool to convert a flat *.vox model to *.png")
     parser.add_argument("-s", "--src", type=str, help="Source *.vox file")
     parser.add_argument("-d", "--dst", type=str, help="Destination *.png file")
     args = parser.parse_args()
