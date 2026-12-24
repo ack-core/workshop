@@ -945,14 +945,14 @@ namespace test {
             _sphere = api.scene->addBoundingSphere({2.0f, 0.0f, 0.0f}, 1.5f, {1.0f, 0.0f, 1.0f, 1.0f});
             _box = api.scene->addBoundingBox({-3.0f, -1.0f, 0.0f}, {0.0f, 0.0f, -1.0f, 2.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 0.0f, 1.0f});
             _transformed = api.scene->addBoundingBox({}, {-0.5f, -0.5f, 0.0f, 0.5f, 0.5f, 0.0f}, {0.0f, 1.0f, 1.0f, 1.0f});
-            _transformed->setTransform(TRANSFORM);
+            _transformed->setTransform(_transform);
         }
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
             const std::uint8_t MAGENTA[] = {255, 0, 255};
             const std::uint8_t YELLOW[] = {255, 255, 0};
             const std::uint8_t CYAN[] = {0, 255, 255};
             const std::uint8_t *background = framePixel(api, frame, {0.0f, -2.5f, 0.0f});
-            const auto transformed = [](float x, float y) { return math::vector3f(x, y, 0.0f).transformed(TRANSFORM, true); };
+            const auto transformed = [this](float x, float y) { return math::vector3f(x, y, 0.0f).transformed(_transform, true); };
             const float diagonal = 1.5f * std::sqrt(0.5f);
 
             EXPECT_TRUE(pixelNear(api, frame, {3.5f, 0.0f, 0.0f}, MAGENTA));                     // sphere xy circle: right
@@ -982,7 +982,7 @@ namespace test {
         }
 
     private:
-        inline static const math::transform3f TRANSFORM = math::transform3f({0.0f, 0.0f, 1.0f}, MATH_PI * 0.25f).scaled({2.0f, 1.0f, 1.0f}).translated({0.0f, 2.0f, 0.0f});
+        const math::transform3f _transform = math::transform3f({0.0f, 0.0f, 1.0f}, MATH_PI * 0.25f).scaled({2.0f, 1.0f, 1.0f}).translated({0.0f, 2.0f, 0.0f});
 
         core::SceneInterface::BoundingSpherePtr _sphere;
         core::SceneInterface::BoundingBoxPtr _box;
