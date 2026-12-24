@@ -381,6 +381,23 @@ module.exports = {
         await EXPECT_TRUE(page, () => testing_value('inspect_ptc_emission_time') == '2000');
         await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
     },
+    scenario_particles_count_is_changed: async page => {
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_20');
+        await ACTION(page, 'node_resource_list', 'emitters/basic');
+        await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'inspect_ptc_count');
+        await EXPECT_TRUE(page, () => testing_value('inspect_ptc_count') == '3');
+        await ACTION(page, 'inspect_ptc_count', '12');
+        await page.evaluate(() => {
+            const slider = document.getElementById('inspect_ptc_time_offset');
+            slider.value = '0.5';
+            slider.dispatchEvent(new Event('input'));
+        });
+        await EXPECT_TRUE(page, () => testing_value('inspect_ptc_count') == '12');
+        await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
+    },
     scenario_particles_color_graph: async page => {
         const stripColor = kx => `() => {
             const c = document.querySelectorAll('#inspect_ptc_color_graph canvas')[2];
