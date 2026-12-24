@@ -1061,6 +1061,93 @@ namespace test {
 }
 
 namespace test {
+    class resource_provider_emitter_map_texels_and_shared_texture_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<resource_provider_emitter_map_texels_and_shared_texture_test>();
+        }
+        void init(const API &api) override {
+            // Emitter map is 2x1: red and green texels
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-1.0, 1.0][1.0, 1.0][-1.0, -1.0][1.0, -1.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                    output_uv = fixed_uv[repeat_ID];
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, input_uv);
+                }
+            )";
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+            using Texture = foundation::RenderTexturePtr;
+            const resource::ResourceProviderPtr &provider = api.resourceProvider;
+            provider->removeEmitter(EMITTER);
+            provider->getOrLoadTexture(TEXTURE, [this, provider](const Texture &texture) {
+                _texture = texture;
+                provider->getOrLoadEmitter(EMITTER, [this, provider](const util::Description &desc, const Texture &map, const Texture &texture) {
+                    _map = map;
+                    _emitterTexture = texture;
+                    _texturePath = desc.getString("texture", "");
+                    provider->removeTexture(TEXTURE);
+                    provider->removeEmitter(EMITTER);
+                    provider->getOrLoadEmitter(EMITTER, [this, provider](const util::Description &, const Texture &, const Texture &texture) {
+                        _reloadedTexture = texture;
+                        provider->getOrLoadTexture(TEXTURE, [this](const Texture &texture) {
+                            _textureAfter = texture;
+                        });
+                    });
+                });
+            });
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _map, foundation::SamplerType::NEAREST } });
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_map, nullptr);
+            EXPECT_EQ(_map->getFormat(), foundation::RenderTextureFormat::RGBA8UN);
+
+            auto pixelIs = [frame](int x, int r, int g) {
+                const std::uint8_t *p = frame + (256 * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == g && p[2] == 0;
+            };
+
+            EXPECT_TRUE(pixelIs(128, 255, 0));
+            EXPECT_TRUE(pixelIs(384, 0, 255));
+            EXPECT_EQ(_texturePath, TEXTURE);
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_emitterTexture, _texture);
+            EXPECT_NOT_EQ(_reloadedTexture, nullptr);
+            EXPECT_NOT_EQ(_reloadedTexture, _texture);
+            EXPECT_EQ(_textureAfter, _reloadedTexture);
+            return true;
+        }
+
+    private:
+        static constexpr const char *EMITTER = "resource_provider_tests/resource_provider_emitter_loading_test";
+        static constexpr const char *TEXTURE = "resource_provider_tests/resource_provider_texture_loading_test";
+
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _map;
+        foundation::RenderTexturePtr _texture;
+        foundation::RenderTexturePtr _emitterTexture;
+        foundation::RenderTexturePtr _reloadedTexture;
+        foundation::RenderTexturePtr _textureAfter;
+        std::string _texturePath;
+    };
+}
+
+namespace test {
     class resource_provider_texture_unsupported_formats_test : public StepTestInterface {
     public:
         static auto make() -> std::unique_ptr<StepTestInterface> {
@@ -1565,5 +1652,6 @@ namespace test {
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_rgba8_texels_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_lum8_texels_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_cube_texture_lum8_test);
+        REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_emitter_map_texels_and_shared_texture_test);
     }
 }
