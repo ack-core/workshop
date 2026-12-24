@@ -1311,6 +1311,60 @@ namespace test {
     private:
         core::SceneInterface::ParticlesPtr _particles[3];
     };
+
+    class emitter_baker_texture_frames_strip_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<emitter_baker_texture_frames_strip_test>();
+        }
+        void init(const API &api) override {
+            // Static particles with 4x1 red-green-blue-yellow strip texture, from left to right:
+            // 4 frames without index graph: red, index 1: green, index 2: blue, index 7 is clamped to the last frame: yellow
+            // 1 frame: the whole strip is stretched across the particle as 4 vertical bands
+            //
+            const foundation::RenderTexturePtr texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 4, 1, { STRIP });
+            const char *indexGraphs[5] = {"", "0 1 0", "0 2 0", "0 7 0", ""};
+            util::Description desc = makeRisingFromPointBaker("0 1 0", "0 0 0")->getDescription();
+            desc.setString("widthGraphData", "0 3 0");
+            desc.setString("heightGraphData", "0 3 0");
+
+            api.scene->setCameraLookAt({0.0f, 0.0f, 30.0f}, {0.0f, 0.0f, 0.0f});
+
+            for (std::size_t i = 0; i < 5; i++) {
+                const core::EmitterBakerPtr baker = core::makeEmitterBaker();
+                desc.setString("textureIndexGraphData", indexGraphs[i]);
+                desc.setInteger("textureFrames", i < 4 ? 4 : 1);
+                baker->setParameters(desc);
+                baker->refresh();
+                _particles[i] = api.scene->addParticles(texture, baker->getMap(api.rendering), baker->getDescription());
+                _particles[i]->setPosition({-8.0f + 4.0f * float(i), 0.0f, 0.0f});
+                _particles[i]->setTimings(1.5f, 0.0f, {});
+            }
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const auto isTexel = [&api, frame](float x, std::size_t index) {
+                const std::uint8_t *pixel = framePixel(api, frame, {x, 0.0f, 0.0f});
+                const std::uint8_t *texel = reinterpret_cast<const std::uint8_t *>(&STRIP[index]);
+                return std::abs(pixel[0] - texel[0]) <= 4 && std::abs(pixel[1] - texel[1]) <= 4 && std::abs(pixel[2] - texel[2]) <= 4;
+            };
+
+            EXPECT_TRUE(isTexel(-9.0f, 0));
+            EXPECT_TRUE(isTexel(-7.0f, 0));
+            EXPECT_TRUE(isTexel(-4.0f, 1));
+            EXPECT_TRUE(isTexel(0.0f, 2));
+            EXPECT_TRUE(isTexel(4.0f, 3));
+            EXPECT_TRUE(isTexel(6.875f, 0));
+            EXPECT_TRUE(isTexel(7.625f, 1));
+            EXPECT_TRUE(isTexel(8.375f, 2));
+            EXPECT_TRUE(isTexel(9.125f, 3));
+            return true;
+        }
+
+    private:
+        static constexpr std::uint32_t STRIP[4] = {0xff0000ff, 0xff00ff00, 0xffff0000, 0xff00ffff};
+        core::SceneInterface::ParticlesPtr _particles[5];
+    };
 }
 
 namespace {
@@ -1609,6 +1663,7 @@ namespace test {
         REGISTER_UNIT_TEST(emitter_baker_render_options_test);
         REGISTER_PIXEL_TEST("emitter_baker_tests", emitter_baker_additive_blend_test);
         REGISTER_PIXEL_TEST("emitter_baker_tests", emitter_baker_color_over_lifetime_test);
+        REGISTER_PIXEL_TEST("emitter_baker_tests", emitter_baker_texture_frames_strip_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_rising_from_square_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_expanding_from_disk_test);
         REGISTER_SCREENSHOT_TEST("emitter_baker_tests", emitter_baker_trailing_from_point_test);
