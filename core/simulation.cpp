@@ -1,6 +1,7 @@
 
 #include "simulation.h"
 #include "util.h"
+#include <algorithm>
 #include <span>
 #include <vector>
 
@@ -231,12 +232,68 @@ namespace core {
 }
 
 namespace core {
+    float crossXZ(const math::vector3f &o, const math::vector3f &a, const math::vector3f &b) {
+        return (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+    }
+
+    bool isConvexPartXZ(const std::vector<math::vector3f> &ring, std::size_t count) {
+        for (std::size_t i = 0; i < count; i++) {
+            if (crossXZ(ring[i], ring[(i + 1) % count], ring[(i + 2) % count]) < -std::numeric_limits<float>::epsilon()) {
+                return false;
+            }
+        }
+        return std::none_of(ring.begin() + count, ring.end(), [&](const math::vector3f &p) {
+            for (std::size_t i = 0; i < count; i++) {
+                if (crossXZ(ring[i], ring[(i + 1) % count], p) < 0.0f) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }
+
+    // Walks vertices growing a convex part, once the next vertex breaks convexity a new part starts from the last one. Polygon must be simple
+    //
+    std::vector<std::vector<math::vector3f>> splitConvexXZ(std::vector<math::vector3f> ring) {
+        float area = 0.0f;
+        for (std::size_t i = 0; i < ring.size(); i++) {
+            area += crossXZ({0.0f, 0.0f, 0.0f}, ring[i], ring[(i + 1) % ring.size()]);
+        }
+        if (area < 0.0f) {
+            std::reverse(ring.begin(), ring.end());
+        }
+
+        std::vector<std::vector<math::vector3f>> result;
+        for (std::size_t fails = 0; fails < ring.size(); ) {
+            std::size_t count = 3;
+            while (count <= ring.size() && isConvexPartXZ(ring, count)) {
+                count++;
+            }
+            if (--count == ring.size()) {
+                break;
+            }
+            if (count > 2) {
+                result.emplace_back(ring.begin(), ring.begin() + count);
+                ring.erase(ring.begin() + 1, ring.begin() + count - 1);
+                fails = 0;
+            }
+            else {
+                std::rotate(ring.begin(), ring.begin() + 1, ring.end());
+                fails++;
+            }
+        }
+        result.emplace_back(std::move(ring));
+        return result;
+    }
+}
+
+namespace core {
     class ObstaclePolygonXZImpl : public CollisionBodyBaseXZ {
     public:
-        std::vector<math::vector3f> points;
-        
+        std::vector<std::vector<math::vector3f>> parts;
+
     public:
-        ObstaclePolygonXZImpl(const core::SceneInterfacePtr &scene, std::vector<math::vector3f> &&src) : points(src), _src(std::move(src)) {
+        ObstaclePolygonXZImpl(const core::SceneInterfacePtr &scene, std::vector<math::vector3f> &&src) : parts(splitConvexXZ(src)), _srcParts(parts), _src(std::move(src)) {
             _visual = scene->addLineSet();
             _visual->fillAsClosedPolygon(_src, {0.0f, 1.0f, 1.0f, 0.7f});
         }
@@ -260,9 +317,10 @@ namespace core {
             const float yaw = std::atan2(trfm.m31, trfm.m33);
 
             math::transform3f ctransform = math::transform3f({0, 1, 0}, -yaw).translated(translation);
-            points.clear();
-            for (math::vector3f &point : _src) {
-                points.emplace_back(point.transformed(ctransform, true));
+            for (std::size_t i = 0; i < parts.size(); i++) {
+                for (std::size_t k = 0; k < parts[i].size(); k++) {
+                    parts[i][k] = _srcParts[i][k].transformed(ctransform, true);
+                }
             }
             _transform = trfm;
             _visual->setTransform(ctransform);
@@ -276,6 +334,7 @@ namespace core {
 
     private:
         math::transform3f _transform = math::transform3f::identity();
+        std::vector<std::vector<math::vector3f>> _srcParts;
         std::vector<math::vector3f> _src;
         core::SceneInterface::LineSetPtr _visual;
     };
@@ -665,9 +724,11 @@ namespace core {
                 }
                 for (std::size_t c = 0; c < _obstaclesXZ.size(); c++) {
                     if (_obstaclesXZ[c]->enabled) {
-                        _statistics.collisionChecksCount++;
-                        if (checkCollisionCirclePolygonXZ(*_circlesXZ[i], _obstaclesXZ[c]->points, info, contact)) {
-                            resolveCollisionCircleObstacleXZ(info, *_circlesXZ[i], *_obstaclesXZ[c]);
+                        for (const std::vector<math::vector3f> &part : _obstaclesXZ[c]->parts) {
+                            _statistics.collisionChecksCount++;
+                            if (checkCollisionCirclePolygonXZ(*_circlesXZ[i], part, info, contact)) {
+                                resolveCollisionCircleObstacleXZ(info, *_circlesXZ[i], *_obstaclesXZ[c]);
+                            }
                         }
                     }
                 }
@@ -695,9 +756,11 @@ namespace core {
                 }
                 for (std::size_t c = 0; c < _obstaclesXZ.size(); c++) {
                     if (_obstaclesXZ[c]->enabled && convex.movable) {
-                        _statistics.collisionChecksCount++;
-                        if (checkCollisionPolygonPolygonXZ(_obstaclesXZ[c]->points, convex.points, info, contact)) {
-                            convex.push(info.normal * info.penetration, contact);
+                        for (const std::vector<math::vector3f> &part : _obstaclesXZ[c]->parts) {
+                            _statistics.collisionChecksCount++;
+                            if (checkCollisionPolygonPolygonXZ(part, convex.points, info, contact)) {
+                                convex.push(info.normal * info.penetration, contact);
+                            }
                         }
                     }
                 }

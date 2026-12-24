@@ -39,6 +39,21 @@ namespace {
         return api.simulation->addBody(desc);
     }
 
+    core::SimulationInterface::BodyPtr addTestObstacle(const test::API &api, std::initializer_list<math::vector3f> points, const math::vector3f &position) {
+        util::Description desc;
+        desc.setInteger("type", int(core::SimulationInterface::ShapeType::ObstaclePolygonXZ));
+        for (const math::vector3f &point : points) {
+            desc.setVector3f("points", point, false);
+        }
+        core::SimulationInterface::BodyPtr body = api.simulation->addBody(desc);
+        body->setTransform(math::transform3f::identity().translated(position));
+        return body;
+    }
+
+    core::SimulationInterface::BodyPtr addTestObstacleU(const test::API &api, const math::vector3f &position) {
+        return addTestObstacle(api, {{0, 0, 0}, {6, 0, 0}, {6, 0, 4}, {4, 0, 4}, {4, 0, 1}, {2, 0, 1}, {2, 0, 4}, {0, 0, 4}}, position);
+    }
+
     float getTestYaw(const core::SimulationInterface::BodyPtr &body) {
         const math::vector3f axisX = body->getTransform().v0.xyz;
         return std::atan2(axisX.z, axisX.x);
@@ -903,6 +918,46 @@ namespace test {
         return true;
     }
 
+    bool simulationConcaveObstacleCircles(const API &api) {
+        core::SimulationInterface::BodyPtr shapeL = addTestObstacle(api, {{0, 0, 4}, {1, 0, 4}, {1, 0, 1}, {4, 0, 1}, {4, 0, 0}, {0, 0, 0}}, {0, 0, 1000});
+        core::SimulationInterface::BodyPtr shapeU = addTestObstacleU(api, {0, 0, 1010});
+        core::SimulationInterface::BodyPtr notchL = addTestCircle(api, {2.5f, 0, 1002.5f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr cornerL = addTestCircle(api, {2.8f, 0, 1001.3f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr notchU = addTestCircle(api, {3.0f, 0, 1013.5f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr innerU = addTestCircle(api, {2.3f, 0, 1012.3f}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr outerU = addTestCircle(api, {-0.3f, 0, 1012.0f}, {0, 0, 0});
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(notchL->getTransform().v3.x, 2.5f);
+        EXPECT_EQ_F(notchL->getTransform().v3.z, 1002.5f);
+        EXPECT_EQ_F(cornerL->getTransform().v3.x, 2.8f);
+        EXPECT_LT(std::fabs(cornerL->getTransform().v3.z - 1001.5f), 1.0e-3f);
+        EXPECT_EQ_F(notchU->getTransform().v3.x, 3.0f);
+        EXPECT_EQ_F(notchU->getTransform().v3.z, 1013.5f);
+        EXPECT_LT(std::fabs(innerU->getTransform().v3.x - 2.5f), 1.0e-3f);
+        EXPECT_EQ_F(innerU->getTransform().v3.z, 1012.3f);
+        EXPECT_LT(std::fabs(outerU->getTransform().v3.x + 0.5f), 1.0e-3f);
+        EXPECT_EQ_F(outerU->getTransform().v3.z, 1012.0f);
+        return true;
+    }
+
+    bool simulationConcaveObstacleConvexes(const API &api) {
+        core::SimulationInterface::BodyPtr shapeU = addTestObstacleU(api, {0, 0, 1100});
+        core::SimulationInterface::BodyPtr notch = addTestConvex(api, {3.0f, 0, 1102.5f}, 1.5707963f);
+        core::SimulationInterface::BodyPtr outer = addTestConvex(api, {6.3f, 0, 1102.0f}, 1.5707963f);
+        const float notchYaw = getTestYaw(notch);
+        const float outerYaw = getTestYaw(outer);
+
+        api.simulation->update(0.1f);
+        EXPECT_EQ_F(notch->getTransform().v3.x, 3.0f);
+        EXPECT_EQ_F(notch->getTransform().v3.z, 1102.5f);
+        EXPECT_EQ_F(getTestYaw(notch), notchYaw);
+        EXPECT_LT(std::fabs(outer->getTransform().v3.x - 6.5f), 1.0e-3f);
+        EXPECT_LT(std::fabs(outer->getTransform().v3.z - 1102.0f), 1.0e-3f);
+        EXPECT_LT(std::fabs(getTestYaw(outer) - outerYaw), 1.0e-3f);
+        return true;
+    }
+
     bool simulationCircleObstacleTransformStorage(const API &api) {
         const math::transform3f tilted = math::transform3f({1, 0, 0}, 0.7853982f).translated({1, 2, 503});
         core::SimulationInterface::BodyPtr circle = addTestCircle(api, {}, {});
@@ -1302,6 +1357,8 @@ namespace test {
         REGISTER_UNIT_TEST(simulationConvexSpinDamping);
         REGISTER_UNIT_TEST(simulationConvexesInactiveStates);
         REGISTER_UNIT_TEST(simulationCircleInsideObstaclePushout);
+        REGISTER_UNIT_TEST(simulationConcaveObstacleCircles);
+        REGISTER_UNIT_TEST(simulationConcaveObstacleConvexes);
         REGISTER_UNIT_TEST(simulationCircleObstacleTransformStorage);
         REGISTER_UNIT_TEST(simulationConvexTransformStorage);
         REGISTER_UNIT_TEST(simulationCircleConvexConstraint);

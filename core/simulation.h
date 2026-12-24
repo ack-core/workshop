@@ -13,7 +13,7 @@ namespace core {
     public:
         enum class ShapeType {
             CircleXZ = 1,           // dynamic circle, collides with circles, convexes and obstacles
-            ObstaclePolygonXZ,      // static closed convex polygon, pushes circles and convexes out
+            ObstaclePolygonXZ,      // static closed simple (convex or concave) polygon, pushes circles and convexes out
             ConvexXZ,               // dynamic convex polygon, collides with circles, convexes and obstacles
         };
 
@@ -93,8 +93,9 @@ namespace core {
         //           Convex rotates around its center of mass only by collisions or setTransform
         // 
         //         ObstaclePolygonXZ:
-        //           points : vector3f, repeated, convex polygon vertices in local space (Y is ignored)
-        // 
+        //           points : vector3f, repeated, polygon vertices in local space (Y is ignored), any winding.
+        //                    Polygon can be concave but must be simple (no self-intersections)
+        //
         // @return nullptr if type is unknown
         //
         virtual auto addBody(const util::Description &desc) -> BodyPtr = 0;
