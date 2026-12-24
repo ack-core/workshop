@@ -1349,15 +1349,15 @@ namespace test {
                 return std::abs(pixel[0] - texel[0]) <= 4 && std::abs(pixel[1] - texel[1]) <= 4 && std::abs(pixel[2] - texel[2]) <= 4;
             };
 
-            EXPECT_TRUE(isTexel(-9.0f, 0));
-            EXPECT_TRUE(isTexel(-7.0f, 0));
-            EXPECT_TRUE(isTexel(-4.0f, 1));
-            EXPECT_TRUE(isTexel(0.0f, 2));
-            EXPECT_TRUE(isTexel(4.0f, 3));
-            EXPECT_TRUE(isTexel(6.875f, 0));
-            EXPECT_TRUE(isTexel(7.625f, 1));
-            EXPECT_TRUE(isTexel(8.375f, 2));
-            EXPECT_TRUE(isTexel(9.125f, 3));
+            EXPECT_TRUE(isTexel(-9.0f, 0));     // no index graph: frame 0 on the left side
+            EXPECT_TRUE(isTexel(-7.0f, 0));     // no index graph: frame 0 on the right side
+            EXPECT_TRUE(isTexel(-4.0f, 1));     // index 1: frame 1
+            EXPECT_TRUE(isTexel(0.0f, 2));      // index 2: frame 2
+            EXPECT_TRUE(isTexel(4.0f, 3));      // index 7: clamped to the last frame
+            EXPECT_TRUE(isTexel(6.875f, 0));    // 1 frame: first band
+            EXPECT_TRUE(isTexel(7.625f, 1));    // 1 frame: second band
+            EXPECT_TRUE(isTexel(8.375f, 2));    // 1 frame: third band
+            EXPECT_TRUE(isTexel(9.125f, 3));    // 1 frame: fourth band
             return true;
         }
 
