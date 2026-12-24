@@ -1122,14 +1122,14 @@ namespace test {
                 return p[0] == r && p[1] == g && p[2] == 0;
             };
 
-            EXPECT_TRUE(pixelIs(128, 255, 0));
-            EXPECT_TRUE(pixelIs(384, 0, 255));
-            EXPECT_EQ(_texturePath, TEXTURE);
+            EXPECT_TRUE(pixelIs(128, 255, 0));                  // first map texel is red
+            EXPECT_TRUE(pixelIs(384, 0, 255));                  // second map texel is green
+            EXPECT_EQ(_texturePath, TEXTURE);                   // emitter description references the texture
             EXPECT_NOT_EQ(_texture, nullptr);
-            EXPECT_EQ(_emitterTexture, _texture);
+            EXPECT_EQ(_emitterTexture, _texture);               // emitter shares the cached texture
             EXPECT_NOT_EQ(_reloadedTexture, nullptr);
-            EXPECT_NOT_EQ(_reloadedTexture, _texture);
-            EXPECT_EQ(_textureAfter, _reloadedTexture);
+            EXPECT_NOT_EQ(_reloadedTexture, _texture);          // removed texture is loaded again
+            EXPECT_EQ(_textureAfter, _reloadedTexture);         // reloaded emitter texture is the new cache entry
             return true;
         }
 
