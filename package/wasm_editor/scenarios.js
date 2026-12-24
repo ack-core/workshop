@@ -462,6 +462,28 @@ module.exports = {
         await EXPECT_TRUE(page, () => document.getElementById('inspect_raycast_shape_pointlist').selectedOptions[0].text == '0.0000 10.1319 0.0000');
         await EXPECT_TRUE(page, () => Number(testing_value('inspect_raycast_shape_arg_x')) == 5);
     },
+    scenario_raycast_shape_type_is_changed: async page => {
+        await EXPECT_TRUE(page, () => testing_scene_stat().boundingBoxesCount != null);
+        const boxes = await page.evaluate(() => testing_scene_stat().boundingBoxesCount);
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_30');
+        await ACTION(page, 'node_resource_list', 'raycast/test_sphere');
+        await EXPECT_TRUE(page, () => testing_scene_stat().boundingSpheresCount == 2);
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'raycast_edit_0');
+        await EXPECT_TRUE(page, () => testing_value('inspect_raycast_shape_type') == '1');
+        await ACTION(page, 'inspect_raycast_shape_type', '2');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_raycast_shape_pointlist').options.length == 0);
+        await EXPECT_TRUE(page, () => testing_scene_stat().boundingSpheresCount == 0);
+        await ACTION(page, 'button_raycast_point_add');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_raycast_shape_pointlist').options.length == 1);
+        await EXPECT_TRUE(page, `() => testing_scene_stat().boundingBoxesCount == ${boxes + 1}`);
+        await EXPECT_TRUE(page, () => testing_scene_stat().boundingSpheresCount == 0);
+        await ACTION(page, 'inspect_raycast_shape_arg_x', '10');
+        await ACTION(page, 'inspect_raycast_shape_arg_y', '5');
+        await ACTION(page, 'inspect_raycast_shape_arg_z', '15');
+        await EXPECT_TRUE(page, () => ['x', 'y', 'z'].map(k => Number(testing_value('inspect_raycast_shape_arg_' + k))).join() == '10,5,15');
+    },
     scenario_collision_shape_point_is_added: async page => {
         await EXPECT_TRUE(page, () => testing_scene_stat().lineSetsCount != null);
         const lineSets = await page.evaluate(() => testing_scene_stat().lineSetsCount) + 1;
