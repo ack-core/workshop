@@ -1025,6 +1025,65 @@ namespace test {
 }
 
 namespace test {
+    class platform_file_large_binary_roundtrip_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<platform_file_large_binary_roundtrip_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            std::uint32_t seed = 12345;
+            _large.resize(4 * 1024 * 1024 + 3);
+            for (std::size_t i = 0; i < _large.size(); i++) {
+                const std::size_t k = i % 1000;
+                seed = seed * 1664525u + 1013904223u;
+                _large[i] = k < 16 ? 0x00 : k < 32 ? 0xFF : k < 40 ? "\r\n\n\r\r\n\n\n"[k - 32] : std::uint8_t(seed >> 24);
+            }
+            _small.resize(1024 * 1024);
+            for (std::size_t i = 0; i < _small.size(); i++) {
+                _small[i] = ~_large[i + 7];
+            }
+            const auto save = [&](const std::uint8_t *data, std::size_t size) {
+                api.platform->saveFile(PATH, data, size, [this](bool result) {
+                    _saved += result ? "1" : "0";
+                });
+            };
+            const auto load = [&](std::vector<std::uint8_t> &out) {
+                api.platform->loadFile(PATH, [&out](ByteDataPtr &&data, std::size_t size) {
+                    out.assign(data.get(), data.get() + size);
+                });
+            };
+            save(_large.data(), _large.size());
+            _saveTasksCount = api.platform->getStatistics().fileSaveTasksCount;
+            load(_loadedLarge);
+            save(_small.data(), _small.size());
+            load(_loadedSmall);
+            save(nullptr, 0);
+        }
+        bool testResult(const API &api) override {
+            EXPECT_EQ(_saveTasksCount, 1);
+            EXPECT_EQ(_saved, "111");
+            EXPECT_EQ(_loadedLarge.size(), 4194307);
+            EXPECT_TRUE(_loadedLarge == _large);
+            EXPECT_EQ(_loadedSmall.size(), 1048576);
+            EXPECT_TRUE(_loadedSmall == _small);
+            EXPECT_EQ(api.platform->getStatistics().fileSaveTasksCount, 0);
+            EXPECT_EQ(api.platform->getStatistics().fileLoadTasksCount, 0);
+            return true;
+        }
+
+    private:
+        static constexpr const char *PATH = "platform_tests/large.bin";
+        std::size_t _saveTasksCount = 0;
+        std::string _saved;
+        std::vector<std::uint8_t> _large;
+        std::vector<std::uint8_t> _small;
+        std::vector<std::uint8_t> _loadedLarge;
+        std::vector<std::uint8_t> _loadedSmall;
+    };
+}
+
+namespace test {
     class platform_file_special_char_names_test : public StepTestInterface {
     public:
         static auto make() -> std::unique_ptr<StepTestInterface> {
@@ -1324,6 +1383,7 @@ namespace test {
         REGISTER_STEP_TEST(platform_file_invalid_paths_and_path_copy_test);
         REGISTER_STEP_TEST(platform_file_special_char_names_test);
         REGISTER_STEP_TEST(platform_file_directory_paths_test);
+        REGISTER_STEP_TEST(platform_file_large_binary_roundtrip_test);
         REGISTER_STEP_TEST(platform_execute_async_test);
         REGISTER_STEP_TEST(platform_async_work_in_progress_test);
         REGISTER_STEP_TEST(platform_async_task_order_and_nesting_test);
