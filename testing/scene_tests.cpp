@@ -934,6 +934,63 @@ namespace test {
 }
 
 namespace test {
+    class scene_bounding_shapes_geometry_test : public ScenePixelTest {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_bounding_shapes_geometry_test>();
+        }
+        void init(const API &api) override {
+            api.scene->setLinesDrawingEnabled(true);
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _sphere = api.scene->addBoundingSphere({2.0f, 0.0f, 0.0f}, 1.5f, {1.0f, 0.0f, 1.0f, 1.0f});
+            _box = api.scene->addBoundingBox({-3.0f, -1.0f, 0.0f}, {0.0f, 0.0f, -1.0f, 2.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 0.0f, 1.0f});
+            _transformed = api.scene->addBoundingBox({}, {-0.5f, -0.5f, 0.0f, 0.5f, 0.5f, 0.0f}, {0.0f, 1.0f, 1.0f, 1.0f});
+            _transformed->setTransform(TRANSFORM);
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t MAGENTA[] = {255, 0, 255};
+            const std::uint8_t YELLOW[] = {255, 255, 0};
+            const std::uint8_t CYAN[] = {0, 255, 255};
+            const std::uint8_t *background = framePixel(api, frame, {0.0f, -2.5f, 0.0f});
+            const auto transformed = [](float x, float y) { return math::vector3f(x, y, 0.0f).transformed(TRANSFORM, true); };
+            const float diagonal = 1.5f * std::sqrt(0.5f);
+
+            EXPECT_TRUE(pixelNear(api, frame, {3.5f, 0.0f, 0.0f}, MAGENTA));                     // sphere xy circle: right
+            EXPECT_TRUE(pixelNear(api, frame, {0.5f, 0.0f, 0.0f}, MAGENTA));                     // sphere xy circle: left
+            EXPECT_TRUE(pixelNear(api, frame, {2.0f, 1.5f, 0.0f}, MAGENTA));                     // sphere xy circle: top
+            EXPECT_TRUE(pixelNear(api, frame, {2.0f, -1.5f, 0.0f}, MAGENTA));                    // sphere xy circle: bottom
+            EXPECT_TRUE(pixelNear(api, frame, {2.0f + diagonal, diagonal, 0.0f}, MAGENTA));      // sphere xy circle: 45 degrees
+            EXPECT_TRUE(pixelNear(api, frame, {2.0f, 0.0f, 0.0f}, MAGENTA));                     // sphere xz/yz circles: center
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.6f, 0.6f, 0.0f}), background));        // sphere: inside circle
+            EXPECT_TRUE(pixelNear(api, frame, {-2.0f, -1.0f, 1.0f}, YELLOW));                    // box front: bottom
+            EXPECT_TRUE(pixelNear(api, frame, {-2.0f, 0.0f, 1.0f}, YELLOW));                     // box front: top
+            EXPECT_TRUE(pixelNear(api, frame, {-3.0f, -0.5f, 1.0f}, YELLOW));                    // box front: left
+            EXPECT_TRUE(pixelNear(api, frame, {-1.0f, -0.5f, 1.0f}, YELLOW));                    // box front: right
+            EXPECT_TRUE(pixelNear(api, frame, {-2.0f, -1.0f, -1.0f}, YELLOW));                   // box back: bottom
+            EXPECT_TRUE(pixelNear(api, frame, {-2.0f, 0.0f, -1.0f}, YELLOW));                    // box back: top
+            EXPECT_TRUE(pixelNear(api, frame, {-3.0f, -0.5f, -1.0f}, YELLOW));                   // box back: left
+            EXPECT_TRUE(pixelNear(api, frame, {-1.0f, -0.5f, -1.0f}, YELLOW));                   // box back: right
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-3.5f, -1.0f, 0.0f}), background));      // box: outside
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.0f, -0.5f, 0.0f}), background));      // box: center
+            EXPECT_TRUE(pixelNear(api, frame, transformed(0.5f, 0.0f), CYAN));                   // transformed box: right edge
+            EXPECT_TRUE(pixelNear(api, frame, transformed(-0.5f, 0.0f), CYAN));                  // transformed box: left edge
+            EXPECT_TRUE(pixelNear(api, frame, transformed(0.0f, 0.5f), CYAN));                   // transformed box: top edge
+            EXPECT_TRUE(pixelNear(api, frame, transformed(0.0f, -0.5f), CYAN));                  // transformed box: bottom edge
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.0f, 2.0f, 0.0f}), background));        // transformed box: center
+            EXPECT_FALSE(pixelIs(background, MAGENTA));
+            return true;
+        }
+
+    private:
+        inline static const math::transform3f TRANSFORM = math::transform3f({0.0f, 0.0f, 1.0f}, MATH_PI * 0.25f).scaled({2.0f, 1.0f, 1.0f}).translated({0.0f, 2.0f, 0.0f});
+
+        core::SceneInterface::BoundingSpherePtr _sphere;
+        core::SceneInterface::BoundingBoxPtr _box;
+        core::SceneInterface::BoundingBoxPtr _transformed;
+    };
+}
+
+namespace test {
     class scene_custom_mesh_draw_options_test : public ScenePixelTest {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1127,6 +1184,7 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_gbuffer_depth_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_screen_mesh_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_debug_objects_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_bounding_shapes_geometry_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_draw_options_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_bb_extend_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_routing_test);
