@@ -2,7 +2,6 @@
 #include "simulation.h"
 #include "util.h"
 #include <algorithm>
-#include <numeric>
 #include <span>
 #include <vector>
 
@@ -237,96 +236,53 @@ namespace core {
         return (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
     }
 
-    bool isConvexXZ(const std::vector<math::vector3f> &points, const std::vector<std::size_t> &polygon) {
-        for (std::size_t i = 0; i < polygon.size(); i++) {
-            const std::size_t next = (i + 1) % polygon.size();
-            if (crossXZ(points[polygon[i]], points[polygon[next]], points[polygon[(next + 1) % polygon.size()]]) < -std::numeric_limits<float>::epsilon()) {
+    bool isConvexPartXZ(const std::vector<math::vector3f> &ring, std::size_t count) {
+        for (std::size_t i = 0; i < count; i++) {
+            if (crossXZ(ring[i], ring[(i + 1) % count], ring[(i + 2) % count]) < -std::numeric_limits<float>::epsilon()) {
                 return false;
             }
         }
-        return true;
-    }
-
-    std::vector<std::size_t> mergeByCommonEdgeXZ(const std::vector<std::size_t> &a, const std::vector<std::size_t> &b) {
-        std::vector<std::size_t> result;
-        for (std::size_t i = 0; i < a.size(); i++) {
-            for (std::size_t j = 0; j < b.size(); j++) {
-                if (a[i] == b[(j + 1) % b.size()] && a[(i + 1) % a.size()] == b[j]) {
-                    for (std::size_t k = 0; k < a.size(); k++) {
-                        result.emplace_back(a[(i + 1 + k) % a.size()]);
-                    }
-                    for (std::size_t k = 2; k < b.size(); k++) {
-                        result.emplace_back(b[(j + k) % b.size()]);
-                    }
-                    return result;
+        return std::none_of(ring.begin() + count, ring.end(), [&](const math::vector3f &p) {
+            for (std::size_t i = 0; i < count; i++) {
+                if (crossXZ(ring[i], ring[(i + 1) % count], p) < 0.0f) {
+                    return false;
                 }
             }
-        }
-        return result;
+            return true;
+        });
     }
 
-    // Ear clipping followed by Hertel-Mehlhorn merging of triangles. Polygon must be simple
+    // Walks vertices growing a convex part, once the next vertex breaks convexity a new part starts from the last one. Polygon must be simple
     //
-    std::vector<std::vector<math::vector3f>> splitConvexXZ(std::vector<math::vector3f> points) {
+    std::vector<std::vector<math::vector3f>> splitConvexXZ(std::vector<math::vector3f> ring) {
         float area = 0.0f;
-        for (std::size_t i = 0; i < points.size(); i++) {
-            area += crossXZ({0.0f, 0.0f, 0.0f}, points[i], points[(i + 1) % points.size()]);
+        for (std::size_t i = 0; i < ring.size(); i++) {
+            area += crossXZ({0.0f, 0.0f, 0.0f}, ring[i], ring[(i + 1) % ring.size()]);
         }
         if (area < 0.0f) {
-            std::reverse(points.begin(), points.end());
-        }
-
-        std::vector<std::size_t> ring(points.size());
-        std::iota(ring.begin(), ring.end(), 0);
-
-        if (isConvexXZ(points, ring)) {
-            return {points};
-        }
-
-        std::vector<std::vector<std::size_t>> parts;
-        while (ring.size() > 3) {
-            std::size_t i = 0;
-            for (; i < ring.size(); i++) {
-                const std::size_t a = ring[(i + ring.size() - 1) % ring.size()];
-                const std::size_t b = ring[i];
-                const std::size_t c = ring[(i + 1) % ring.size()];
-                const float cross = crossXZ(points[a], points[b], points[c]);
-
-                if (std::fabs(cross) <= std::numeric_limits<float>::epsilon()) {
-                    break;
-                }
-                if (cross > 0.0f && std::none_of(ring.begin(), ring.end(), [&](std::size_t p) {
-                    return p != a && p != b && p != c && crossXZ(points[a], points[b], points[p]) >= 0.0f && crossXZ(points[b], points[c], points[p]) >= 0.0f && crossXZ(points[c], points[a], points[p]) >= 0.0f;
-                })) {
-                    parts.push_back({a, b, c});
-                    break;
-                }
-            }
-            if (i == ring.size()) {
-                break;
-            }
-            ring.erase(ring.begin() + i);
-        }
-        parts.emplace_back(std::move(ring));
-
-        for (std::size_t a = 0; a < parts.size(); a++) {
-            for (std::size_t b = a + 1; b < parts.size(); b++) {
-                std::vector<std::size_t> merged = mergeByCommonEdgeXZ(parts[a], parts[b]);
-                if (merged.size() && isConvexXZ(points, merged)) {
-                    parts[a] = std::move(merged);
-                    parts.erase(parts.begin() + b);
-                    b = a;
-                }
-            }
+            std::reverse(ring.begin(), ring.end());
         }
 
         std::vector<std::vector<math::vector3f>> result;
-        for (const std::vector<std::size_t> &part : parts) {
-            std::vector<math::vector3f> &polygon = result.emplace_back();
-            for (std::size_t index : part) {
-                polygon.emplace_back(points[index]);
+        for (std::size_t fails = 0; fails < ring.size(); ) {
+            std::size_t count = 3;
+            while (count <= ring.size() && isConvexPartXZ(ring, count)) {
+                count++;
+            }
+            if (--count == ring.size()) {
+                break;
+            }
+            if (count > 2) {
+                result.emplace_back(ring.begin(), ring.begin() + count);
+                ring.erase(ring.begin() + 1, ring.begin() + count - 1);
+                fails = 0;
+            }
+            else {
+                std::rotate(ring.begin(), ring.begin() + 1, ring.end());
+                fails++;
             }
         }
+        result.emplace_back(std::move(ring));
         return result;
     }
 }
