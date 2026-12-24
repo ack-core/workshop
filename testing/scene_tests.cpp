@@ -9,16 +9,33 @@ namespace test {
         void updateAndDraw(const API &api) override {}
 
     protected:
-        static auto addQuad(const API &api, bool renderToGBuffer, const math::vector3f &min, const math::vector3f &max, const math::vector4f &color) -> core::SceneInterface::CustomMeshPtr {
+        static auto addQuad(
+            const API &api,
+            bool renderToGBuffer,
+            const math::vector3f &min,
+            const math::vector3f &max,
+            const math::vector4f &color,
+            foundation::BlendType blendType = foundation::BlendType::MIXING,
+            foundation::DepthBehavior depthBehavior = foundation::DepthBehavior::TEST_AND_WRITE
+        ) -> core::SceneInterface::CustomMeshPtr {
             const float vertexes[] = {
                 min.x, min.y, min.z,
                 max.x, min.y, max.z,
                 min.x, max.y, min.z,
                 max.x, max.y, max.z,
             };
-            return addMesh(api, renderToGBuffer, foundation::RenderTopology::TRIANGLESTRIP, vertexes, 4, &color);
+            return addMesh(api, renderToGBuffer, foundation::RenderTopology::TRIANGLESTRIP, vertexes, 4, &color, blendType, depthBehavior);
         }
-        static auto addMesh(const API &api, bool renderToGBuffer, foundation::RenderTopology topology, const float *vertexes, std::uint32_t vcnt, const math::vector4f *color) -> core::SceneInterface::CustomMeshPtr {
+        static auto addMesh(
+            const API &api,
+            bool renderToGBuffer,
+            foundation::RenderTopology topology,
+            const float *vertexes,
+            std::uint32_t vcnt,
+            const math::vector4f *color,
+            foundation::BlendType blendType = foundation::BlendType::MIXING,
+            foundation::DepthBehavior depthBehavior = foundation::DepthBehavior::TEST_AND_WRITE
+        ) -> core::SceneInterface::CustomMeshPtr {
             const char *shaderSrc = renderToGBuffer ? R"(
                 const {
                     color : float4
@@ -45,7 +62,7 @@ namespace test {
                     {"position", foundation::InputAttributeFormat::FLOAT3},
                 }
             };
-            core::SceneInterface::CustomMeshPtr result = api.scene->addCustomMesh(layout, shaderSrc, renderToGBuffer);
+            core::SceneInterface::CustomMeshPtr result = api.scene->addCustomMesh(layout, shaderSrc, renderToGBuffer, blendType, depthBehavior);
             result->setGeometry(topology, vertexes, vcnt);
             if (color) {
                 result->setShaderConstants(color);
@@ -917,6 +934,34 @@ namespace test {
 }
 
 namespace test {
+    class scene_custom_mesh_draw_options_test : public ScenePixelTest {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_custom_mesh_draw_options_test>();
+        }
+        void init(const API &api) override {
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _meshes.push_back(addQuad(api, false, {-3.5f, 0.5f, 0.0f}, {-1.5f, 2.5f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}));
+            _meshes.push_back(addQuad(api, false, {-2.5f, 0.5f, 0.5f}, {-0.5f, 2.5f, 0.5f}, {0.0f, 0.0f, 1.0f, 1.0f}, foundation::BlendType::ADDITIVE));
+            _meshes.push_back(addQuad(api, true, {0.5f, -2.5f, 0.0f}, {3.5f, 2.5f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
+            _meshes.push_back(addQuad(api, false, {1.0f, 0.5f, -1.0f}, {3.0f, 2.0f, -1.0f}, {0.0f, 1.0f, 0.0f, 1.0f}, foundation::BlendType::MIXING, foundation::DepthBehavior::DISABLED));
+            _meshes.push_back(addQuad(api, false, {1.0f, -2.0f, -1.0f}, {3.0f, -0.5f, -1.0f}, {1.0f, 1.0f, 0.0f, 1.0f}));
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t *gbufferOnly = framePixel(api, frame, {0.75f, 0.0f, 0.0f});
+
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-3.0f, 1.5f, 0.0f}), 255, 0, 0));        // mixing alone
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-2.0f, 1.5f, 0.5f}), 255, 0, 255));      // additive over mixing
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-1.0f, 1.5f, 0.5f}), 0, 0, 255));        // additive alone
+            EXPECT_FALSE(pixelIs(gbufferOnly, 0, 0, 0));                                         // gbuffer mesh alone: not background
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, 1.25f, -1.0f}), 0, 255, 0));       // depth disabled: visible behind gbuffer mesh
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {2.0f, -1.25f, -1.0f}), gbufferOnly));    // default depth: occluded by gbuffer mesh
+            return true;
+        }
+    };
+}
+
+namespace test {
     class scene_mesh_effect_bb_extend_test : public ScenePixelTest {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1082,6 +1127,7 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_gbuffer_depth_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_screen_mesh_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_debug_objects_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_draw_options_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_bb_extend_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_routing_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_helpers_test);
