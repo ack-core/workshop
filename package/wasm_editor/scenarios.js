@@ -398,6 +398,25 @@ module.exports = {
         await EXPECT_TRUE(page, () => testing_value('inspect_ptc_count') == '12');
         await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
     },
+    scenario_particles_end_shape_offset_is_changed: async page => {
+        const offset = () => ['x', 'y', 'z'].map(k => Number(testing_value('inspect_ptc_end_offset_' + k))).join();
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_20');
+        await ACTION(page, 'node_resource_list', 'emitters/basic');
+        await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'inspect_ptc_end_offset_x');
+        await EXPECT_TRUE(page, `() => (${offset})() == '0,10,0'`);
+        await ACTION(page, 'inspect_ptc_end_offset_x', '10');
+        await ACTION(page, 'inspect_ptc_end_offset_y', '5');
+        await page.evaluate(() => {
+            const slider = document.getElementById('inspect_ptc_time_offset');
+            slider.value = '0.5';
+            slider.dispatchEvent(new Event('input'));
+        });
+        await EXPECT_TRUE(page, `() => (${offset})() == '10,5,0'`);
+        await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
+    },
     scenario_particles_color_graph: async page => {
         const stripColor = kx => `() => {
             const c = document.querySelectorAll('#inspect_ptc_color_graph canvas')[2];
