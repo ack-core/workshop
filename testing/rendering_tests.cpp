@@ -55,6 +55,37 @@ namespace test {
         EXPECT_EQ(after.objectsCount, before.objectsCount);
         return true;
     }
+
+    bool rendering_data_repeat_with_indexes_rejected_test(const API &api) {
+        const foundation::RenderingInterface::StatInfo before = api.rendering->getStatistics();
+        const foundation::InputLayout repeat4 = { .repeat = 4, .attributes = {{"position", foundation::InputAttributeFormat::FLOAT2}} };
+        const foundation::InputLayout repeat2 = { .repeat = 2, .attributes = {{"position", foundation::InputAttributeFormat::FLOAT2}} };
+        const foundation::InputLayout repeat1 = { .repeat = 1, .attributes = {{"position", foundation::InputAttributeFormat::FLOAT2}} };
+        const foundation::InputLayout empty = { .repeat = 4 };
+        const float vertexes[] = { 0.0f, 0.0f, 1.0f, 1.0f };
+        const std::uint32_t indexes[] = { 0, 1 };
+        {
+            EXPECT_EQ(api.rendering->createData(repeat4, vertexes, 2, indexes, 2), nullptr);
+            EXPECT_EQ(api.rendering->getStatistics().dataCount, before.dataCount);
+            EXPECT_EQ(api.rendering->getStatistics().objectsCount, before.objectsCount);
+            EXPECT_EQ(api.rendering->createData(repeat2, vertexes, 2, indexes, 2), nullptr);
+            EXPECT_EQ(api.rendering->createData(empty, vertexes, 2, indexes, 2), nullptr);
+            EXPECT_EQ(api.rendering->getStatistics().dataCount, before.dataCount);
+
+            const foundation::RenderDataPtr plain = api.rendering->createData(repeat4, vertexes, 2);
+            EXPECT_NOT_EQ(plain, nullptr);
+            EXPECT_EQ(plain->getVertexCount(), 2);
+            EXPECT_EQ(plain->getIndexCount(), 0);
+            EXPECT_EQ(plain->getStride(), 8);
+            EXPECT_EQ(api.rendering->getStatistics().dataCount, before.dataCount + 1);
+
+            const foundation::RenderDataPtr indexed = api.rendering->createData(repeat1, vertexes, 2, indexes, 2);
+            EXPECT_NOT_EQ(indexed, nullptr);
+            EXPECT_EQ(indexed->getIndexCount(), 2);
+        }
+        EXPECT_EQ(api.rendering->getStatistics().dataCount, before.dataCount);
+        return true;
+    }
 }
 
 namespace test {
@@ -2403,6 +2434,7 @@ namespace test {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
         REGISTER_UNIT_TEST(rendering_statistics_test);
+        REGISTER_UNIT_TEST(rendering_data_repeat_with_indexes_rejected_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_fill_green_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_white_line_on_black_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_red_triangle_on_black_test);
