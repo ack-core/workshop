@@ -1123,7 +1123,7 @@ namespace test {
         //
         const std::string vssrc = " vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); }";
         const std::string fssrc = " fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
-        const auto errorOf = [](const std::string &src, const foundation::InputLayout &layout = foundation::InputLayout { .repeat = 1 }) {
+        const auto errorOf = [](const std::string &src, const foundation::InputLayout &layout = {}) {
             std::string error;
             foundation::makePlatformShaderSource(src.data(), layout, error);
             return error;
@@ -1133,7 +1133,7 @@ namespace test {
         const std::string missingBlocks = "shader must have 'vssrc' and 'fssrc' blocks";
         const std::string illFormedConst = "shader has ill-formed 'const' block";
 
-        EXPECT_EQ(errorOf(vssrc + fssrc, foundation::InputLayout {}), "layout should either have vertex attributes or repeat > 0");
+        EXPECT_EQ(errorOf(vssrc + fssrc, foundation::InputLayout { .repeat = 0 }), "layout should either have vertex attributes or repeat > 0");
         EXPECT_EQ(errorOf(" vssrc { output_position = float4(0.0);"), "shader has uncompleted 'vssrc' block");
         EXPECT_EQ(errorOf(vssrc + " fssrc { output_color[0] = float4(1.0);"), "shader has uncompleted 'fssrc' block");
         EXPECT_EQ(errorOf(vssrc + fssrc + " fndef f(float a) -> float { return a;"), "shader has uncompleted 'fndef' block");

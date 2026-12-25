@@ -322,7 +322,7 @@ namespace util {
 
             inline friend strstream &operator >>(strstream &stream, const word &target) {
                 stream.skipws();
-                if (std::isgraph(stream.peekChar())) {
+                if (std::isalnum(stream.peekChar())) {
                     while (std::isalnum(stream.peekChar())) {
                         target._out.push_back(stream.getChar());
                     }
