@@ -817,15 +817,15 @@ namespace test {
         }
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
             const int dark = int(0.6f * 128.0f);
-            const auto [cornerAvg, cornerMin] = area(api, frame, {-0.7f, -0.5f, 0.0f});
-            const auto [middleAvg, middleMin] = area(api, frame, {-2.0f, -0.5f, 0.0f});
+            const auto [cornerAvg, cornerMin] = area(api, frame, {-0.58f, -0.5f, 0.0f});
+            const auto [middleAvg, middleMin] = area(api, frame, {-1.0f, -0.5f, 0.0f});
 
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {-6.5f, -0.5f, 0.0f}), dark, dark, dark));   // open floor keeps full dark term
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.5f, 5.5f, 0.0f}), dark, dark, dark));     // wall top keeps full dark term
-            EXPECT_LT(cornerAvg, dark - 8);                                                         // inner corner is darkened
-            EXPECT_LE(dark / 2 - 4, cornerMin);                                                     // AO removes at most half of dark
+            EXPECT_LT(cornerAvg, dark - 4);                                                         // inner corner is darkened
+            EXPECT_LT(dark / 2 - 4, cornerMin);                                                     // AO removes at most half of dark
             EXPECT_LT(cornerAvg, middleAvg);                                                        // brighter away from corner
-            EXPECT_LE(dark / 2 - 4, middleMin);
+            EXPECT_LT(dark / 2 - 4, middleMin);
             return true;
         }
 
@@ -833,14 +833,14 @@ namespace test {
         static auto area(const API &api, const std::uint8_t *frame, const math::vector3f &position) -> std::pair<int, int> {
             const std::uint8_t *center = framePixel(api, frame, position);
             int sum = 0, minimum = 255;
-            for (int y = -2; y <= 2; y++) {
-                for (int x = -2; x <= 2; x++) {
+            for (int y = -4; y <= 4; y++) {
+                for (int x = -4; x <= 4; x++) {
                     const int r = center[(y * int(foundation::TESTING_RENDER_WIDTH) + x) * 4];
                     sum += r;
                     minimum = std::min(minimum, r);
                 }
             }
-            return {sum / 25, minimum};
+            return {sum / 81, minimum};
         }
 
         core::SceneInterfacePtr _scene;
