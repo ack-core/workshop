@@ -791,6 +791,64 @@ namespace test {
 }
 
 namespace test {
+    class scene_ao_dark_attenuation_test : public ScenePixelTest {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_ao_dark_attenuation_test>();
+        }
+        ~scene_ao_dark_attenuation_test() override {
+            _scene->setAOEnabled(false);
+            _scene->setEnvironment({0.75f, 0.75f, 0.75f, 1.0f}, {0.6f, 1.0f, 0.3f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {1000.0f, 2000.0f});
+        }
+        void init(const API &api) override {
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const Voxel voxels[] = {
+                {-10, -1, -10, 61, 0x3f, 20, 1, 20, 0},
+                {0, 0, -10, 61, 0x3f, 2, 6, 20, 0},
+            };
+            _scene = api.scene;
+            _scene->setAOEnabled(true);
+            _scene->setEnvironment({0.6f, 0.6f, 0.6f, 1.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 1.0f}, {1000.0f, 2000.0f});
+            _scene->setCameraLookAt({-3.0f, 14.0f, 6.0f}, {-3.0f, 0.0f, 0.0f});
+            _voxels = _scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, voxels, 2));
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const int dark = int(0.6f * 128.0f);
+            const auto [cornerAvg, cornerMin] = area(api, frame, {-0.7f, -0.5f, 0.0f});
+            const auto [middleAvg, middleMin] = area(api, frame, {-2.0f, -0.5f, 0.0f});
+
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-6.5f, -0.5f, 0.0f}), dark, dark, dark));   // open floor keeps full dark term
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.5f, 5.5f, 0.0f}), dark, dark, dark));     // wall top keeps full dark term
+            EXPECT_LT(cornerAvg, dark - 8);                                                         // inner corner is darkened
+            EXPECT_LE(dark / 2 - 4, cornerMin);                                                     // AO removes at most half of dark
+            EXPECT_LT(cornerAvg, middleAvg);                                                        // brighter away from corner
+            EXPECT_LE(dark / 2 - 4, middleMin);
+            return true;
+        }
+
+    private:
+        static auto area(const API &api, const std::uint8_t *frame, const math::vector3f &position) -> std::pair<int, int> {
+            const std::uint8_t *center = framePixel(api, frame, position);
+            int sum = 0, minimum = 255;
+            for (int y = -2; y <= 2; y++) {
+                for (int x = -2; x <= 2; x++) {
+                    const int r = center[(y * int(foundation::TESTING_RENDER_WIDTH) + x) * 4];
+                    sum += r;
+                    minimum = std::min(minimum, r);
+                }
+            }
+            return {sum / 25, minimum};
+        }
+
+        core::SceneInterfacePtr _scene;
+        core::SceneInterface::VoxelMeshPtr _voxels;
+    };
+}
+
+namespace test {
     class scene_overlay_particles_gbuffer_depth_test : public ScenePixelTest {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1216,6 +1274,7 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_white_dark_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_fog_distance_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_fog_camera_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_ao_dark_attenuation_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_gbuffer_depth_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_particles_screen_mesh_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_debug_objects_test);
