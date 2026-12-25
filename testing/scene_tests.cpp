@@ -806,8 +806,8 @@ namespace test {
                 std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
             };
             const Voxel voxels[] = {
-                {-10, -1, -10, 61, 0x3f, 20, 1, 20, 0},
-                {0, 0, -10, 61, 0x3f, 2, 6, 20, 0},
+                {-8, -1, -6, 61, 0x3f, 11, 1, 10, 0},
+                {0, 0, -6, 61, 0x3f, 2, 3, 10, 0},
             };
             _scene = api.scene;
             _scene->setAOEnabled(true);
@@ -821,7 +821,7 @@ namespace test {
             const auto [middleAvg, middleMin] = area(api, frame, {-1.0f, -0.5f, 0.0f});
 
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {-6.5f, -0.5f, 0.0f}), dark, dark, dark));   // open floor keeps full dark term
-            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.5f, 5.5f, 0.0f}), dark, dark, dark));     // wall top keeps full dark term
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.5f, 2.5f, 0.0f}), dark, dark, dark));     // wall top keeps full dark term
             EXPECT_LT(cornerAvg, dark - 4);                                                         // inner corner is darkened
             EXPECT_LT(dark / 2 - 4, cornerMin);                                                     // AO removes at most half of dark
             EXPECT_LT(cornerAvg, middleAvg);                                                        // brighter away from corner
