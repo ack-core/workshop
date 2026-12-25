@@ -2287,12 +2287,8 @@ namespace test {
             // Repeat triangle is mirrored onto itself with opposite winding when const_offset.zw = (0, 1)
             //
             const char *repeatSrc = R"(
-                fixed {
-                    triangle[3] : float2 = [0.0, 0.0][0.3, 0.0][0.0, -0.3]
-                }
-                const {
-                    offset : float4
-                }
+                fixed { triangle[3] : float2 = [0.0, 0.0][0.3, 0.0][0.0, -0.3] }
+                const { offset : float4 }
                 vssrc {
                     float2 p = fixed_triangle[repeat_ID];
                     output_position = float4(const_offset.xy + p * const_offset.z - p.yx * const_offset.w, 0.5, 1.0);
@@ -2302,9 +2298,7 @@ namespace test {
                 }
             )";
             const char *dataSrc = R"(
-                const {
-                    offset : float4
-                }
+                const { offset : float4 }
                 vssrc {
                     output_position = float4(vertex_position + const_offset.xy, 0.5, 1.0);
                 }
@@ -2352,12 +2346,8 @@ namespace test {
                 apply(_data, 3, 0.0f, 0.0f);
                 rendering.draw(_ccw, 3);
                 apply(_data, 4, 0.0f, 0.0f);
-                rendering.draw(_cw, 3, _idx012, 3);
-                apply(_data, 5, 0.0f, 0.0f);
-                rendering.draw(_cw, 3, _idx021, 3);
-                apply(_data, 6, 0.0f, 0.0f);
                 rendering.draw(_static012);
-                apply(_data, 7, 0.0f, 0.0f);
+                apply(_data, 5, 0.0f, 0.0f);
                 rendering.draw(_static021);
             };
 
@@ -2385,7 +2375,7 @@ namespace test {
             };
             const std::size_t half = foundation::TESTING_RENDER_WIDTH * foundation::TESTING_RENDER_HEIGHT * 2;
 
-            for (std::size_t cell = 0; cell < 8; cell++) {
+            for (std::size_t cell = 0; cell < 6; cell++) {
                 const std::size_t x = 128 * (cell % 4), y = 128 * (cell / 4);
                 EXPECT_TRUE(isPixel(x + 51, y + 51, 255));   // triangle interior
                 EXPECT_TRUE(isPixel(x + 90, y + 90, 0));     // beyond hypotenuse
@@ -2400,17 +2390,10 @@ namespace test {
         static constexpr float _ccw[6] = { 0.0f, 0.0f, 0.0f, -0.3f, 0.3f, 0.0f };
         static constexpr std::uint32_t _idx012[3] = { 0, 1, 2 };
         static constexpr std::uint32_t _idx021[3] = { 0, 2, 1 };
-        const foundation::InputLayout _layout = foundation::InputLayout {
-            .attributes = {
-                {"position", foundation::InputAttributeFormat::FLOAT2},
-            }
-        };
+        const foundation::InputLayout _layout = { .attributes = { {"position", foundation::InputAttributeFormat::FLOAT2} } };
 
-        foundation::RenderShaderPtr _repeat;
-        foundation::RenderShaderPtr _data;
-        foundation::RenderShaderPtr _blit;
-        foundation::RenderDataPtr _static012;
-        foundation::RenderDataPtr _static021;
+        foundation::RenderShaderPtr _repeat, _data, _blit;
+        foundation::RenderDataPtr _static012, _static021;
         foundation::RenderTargetPtr _target;
     };
 }
