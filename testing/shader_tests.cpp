@@ -1117,6 +1117,42 @@ namespace test {
         EXPECT_NOT_EQ(api.rendering->createShader(localsSrc, layout), nullptr);
         return true;
     }
+
+    bool shader_error_messages_test(const API& api) {
+        // makePlatformShaderSource reports a specific error text for each failure path
+        //
+        const std::string vssrc = " vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); }";
+        const std::string fssrc = " fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
+        const auto errorOf = [](const std::string &src, const foundation::InputLayout &layout = foundation::InputLayout { .repeat = 1 }) {
+            std::string error;
+            foundation::makePlatformShaderSource(src.data(), layout, error);
+            return error;
+        };
+        const std::string unexpected = "shader has unexpected block\n";
+        const std::string invalidTextures = "shader has invalid texture types in 'fssrc' block";
+        const std::string missingBlocks = "shader must have 'vssrc' and 'fssrc' blocks";
+        const std::string illFormedConst = "shader has ill-formed 'const' block";
+
+        EXPECT_EQ(errorOf(vssrc + fssrc, foundation::InputLayout {}), "layout should either have vertex attributes or repeat > 0");
+        EXPECT_EQ(errorOf(" vssrc { output_position = float4(0.0);"), "shader has uncompleted 'vssrc' block");
+        EXPECT_EQ(errorOf(vssrc + " fssrc { output_color[0] = float4(1.0);"), "shader has uncompleted 'fssrc' block");
+        EXPECT_EQ(errorOf(vssrc + fssrc + " fndef f(float a) -> float { return a;"), "shader has uncompleted 'fndef' block");
+        EXPECT_EQ(errorOf(" fndef f(float a) float { return a; }" + vssrc + fssrc), "shader has invalid 'fndef' block");
+        EXPECT_EQ(errorOf(" fndef (float a) -> float { return a; }" + vssrc + fssrc), "shader has invalid 'fndef' block");
+        EXPECT_EQ(errorOf(fssrc + vssrc), "'vssrc' block must be defined before 'fssrc'\n");
+        EXPECT_EQ(errorOf(vssrc + " fssrc [tex2d tex3d] { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }"), invalidTextures);
+        EXPECT_EQ(errorOf(vssrc + " fssrc [tex2d tex2d tex2d tex2d tex2d tex2d tex2d tex2d tex2d] { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }"), invalidTextures);
+        EXPECT_EQ(errorOf(" unknown {}" + vssrc + fssrc), unexpected);
+        EXPECT_EQ(errorOf(vssrc + vssrc + fssrc), unexpected);
+        EXPECT_EQ(errorOf(vssrc + " fssrc output_color[0] = float4(1.0, 1.0, 1.0, 1.0);"), unexpected);
+        EXPECT_EQ(errorOf(vssrc), missingBlocks);
+        EXPECT_EQ(errorOf(""), missingBlocks);
+        EXPECT_EQ(errorOf(" const { color : float3 }" + vssrc + fssrc), illFormedConst);
+        EXPECT_EQ(errorOf(" const { index : int2 }" + vssrc + fssrc), illFormedConst);
+        EXPECT_EQ(errorOf(" const { transform : matrix3 }" + vssrc + fssrc), illFormedConst);
+        EXPECT_EQ(errorOf(" const {}" + vssrc + fssrc), illFormedConst);
+        return true;
+    }
 }
 
 namespace test {
@@ -1150,5 +1186,6 @@ namespace test {
         REGISTER_UNIT_TEST(shader_fndef_fragment_only_features_test);
         REGISTER_UNIT_TEST(shader_fndef_signature_types_test);
         REGISTER_UNIT_TEST(shader_prefixed_names_after_operators_test);
+        REGISTER_UNIT_TEST(shader_error_messages_test);
     }
 }
