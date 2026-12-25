@@ -116,6 +116,11 @@ namespace core {
         //
         virtual void setGravity(const math::vector3f &gravity) = 0;
 
+        // Set size of the smallest space cell used to find colliding circles. Default is 1.0. Existing bodies are kept
+        // @size - size in units, best value is close to the typical circle diameter
+        //
+        virtual void setSpaceCellSize(float size) = 0;
+
         // Move bodies and resolve collisions
         //
         virtual void update(float dtSec) = 0;

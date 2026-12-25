@@ -288,6 +288,23 @@ namespace test {
         return true;
     }
 
+    bool simulationCirclesSpaceCellSize(const API &api) {
+        core::SimulationInterface::BodyPtr a = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr b = addTestCircle(api, {0.6f, 0, 0}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr c = addTestCircle(api, {0, 0, 10}, {0, 0, 0});
+        core::SimulationInterface::BodyPtr d = addTestCircle(api, {1.1f, 0, 10}, {0, 0, 0});
+
+        api.simulation->setSpaceCellSize(0.1f);
+        api.simulation->update(0.1f);
+        api.simulation->setSpaceCellSize(1.0f);
+
+        EXPECT_EQ_F(a->getTransform().v3.x, -0.2f);
+        EXPECT_EQ_F(b->getTransform().v3.x, 0.8f);
+        EXPECT_EQ_F(c->getTransform().v3.x, 0.0f);
+        EXPECT_EQ_F(d->getTransform().v3.x, 1.1f);
+        return true;
+    }
+
     bool simulationCirclesMassResponse(const API &api) {
         core::SimulationInterface::BodyPtr light = addTestCircle(api, {0, 0, 0}, {0, 0, 0}, 1.0f);
         core::SimulationInterface::BodyPtr heavy = addTestCircle(api, {0.6f, 0, 0}, {0, 0, 0}, 3.0f);
@@ -1327,6 +1344,7 @@ namespace test {
         REGISTER_UNIT_TEST(simulationCircleDamping);
         REGISTER_UNIT_TEST(simulationCirclesIndividualDamping);
         REGISTER_UNIT_TEST(simulationCirclesCollision);
+        REGISTER_UNIT_TEST(simulationCirclesSpaceCellSize);
         REGISTER_UNIT_TEST(simulationCirclesMassResponse);
         REGISTER_UNIT_TEST(simulationCirclesDistanceConstraint);
         REGISTER_UNIT_TEST(simulationBodyProperties);

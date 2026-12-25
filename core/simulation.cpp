@@ -666,6 +666,10 @@ namespace core {
             _gravity = gravity;
         }
 
+        void setSpaceCellSize(float size) override {
+            _circlesMap.setCellSize(size);
+        }
+
         void update(float dtSec) override {
             util::cleanupUnused(_circlesXZ, [this](std::shared_ptr<CircleXZImpl> &circle) {
                 _circlesMap.removeObject(circle->spaceId);
