@@ -54,8 +54,19 @@ namespace game {
                 }
                 
                 updateVisual();
+                setEnabled(isEnabled());
                 api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
             });
+        }
+    }
+    void EditorNodeRaycastShape::setEnabled(bool value) {
+        for (auto &item : points) {
+            if (item.second.box) {
+                item.second.box->setEnabled(value);
+            }
+            else if (item.second.sphere) {
+                item.second.sphere->setEnabled(value);
+            }
         }
     }
     void EditorNodeRaycastShape::updateVisual() {
@@ -253,6 +264,7 @@ namespace game {
                     {0, 0, 0}, {1, 1, 1}, nullptr, _api.scene->addBoundingBox({0, 0, 0}, {-0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f}, math::color(1.0f, 0.0f, 1.0f, 0.7f))
                 });
             }
+            node->setEnabled(node->isEnabled());
             _sendCurrentPointParameters(*node, true);
             return true;
         }

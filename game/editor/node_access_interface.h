@@ -16,6 +16,7 @@ namespace game {
         core::WorldInterface::NodeType type;
         math::transform3f localTransform = math::transform3f::identity();
         math::transform3f worldTransform = math::transform3f::identity();
+        bool enabled = true;
 
         std::shared_ptr<EditorNode> parent;
         std::map<std::string, std::shared_ptr<EditorNode>> children;
@@ -26,9 +27,19 @@ namespace game {
         void updateWorldTransform() {
             worldTransform = parent ? localTransform * parent->worldTransform : localTransform;
         }
+        bool isEnabled() const {
+            return enabled && (parent == nullptr || parent->isEnabled());
+        }
+        void applyEnabled() {
+            setEnabled(isEnabled());
+            for (auto &item : children) {
+                item.second->applyEnabled();
+            }
+        }
 
         virtual void update(float dtSec) {}
         virtual void setResourcePath(const API &api, const std::string &path) {}
+        virtual void setEnabled(bool value) {}
     };
     
     class NodeAccessInterface : public Interface {
@@ -36,7 +47,7 @@ namespace game {
         virtual const std::weak_ptr<EditorNode> &getSelectedNode() const = 0;
         virtual bool hasNodeWithName(const std::string &name) const = 0;
         virtual void forEachNode(util::callback<void(const std::shared_ptr<EditorNode> &)> &&handler) = 0;
-        virtual void createNode(core::WorldInterface::NodeType type, const std::string &name, const math::transform3f &transform, const std::string &resourcePath) = 0;
+        virtual void createNode(core::WorldInterface::NodeType type, const std::string &name, const math::transform3f &transform, const std::string &resourcePath, bool enabled) = 0;
 
     public:
         ~NodeAccessInterface() override {}

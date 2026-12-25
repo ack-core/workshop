@@ -116,6 +116,7 @@ namespace core {
             std::size_t groundMeshesCount = 0;
             std::size_t vegetationsCount = 0;
             std::size_t particleEmittersCount = 0;
+            std::size_t enabledVoxelMeshesCount = 0;
         };
 
     public:

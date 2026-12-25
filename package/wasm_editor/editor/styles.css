@@ -154,6 +154,9 @@ html, body {
 .editor_nodes_prefab .editor_nodes_row {
     color: gold;
 }
+.editor_nodes_off .editor_nodes_row {
+    opacity: 0.5;
+}
 .editor_nodes_toggle {
     width: 12px;
     color: var(--text-dim);

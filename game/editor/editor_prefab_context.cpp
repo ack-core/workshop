@@ -22,9 +22,15 @@ namespace game {
             resourcePath = path;
             api.world->removeObject(name.data());
             worldObject = api.world->createObject(resourcePath.data(), core::RaycastInterface::MASK_ALL);
+            worldObject->setEnabled(isEnabled());
             worldObject->loadResources([&api](core::WorldInterface::Object &obj) {
                 api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
             });
+        }
+    }
+    void EditorNodePrefab::setEnabled(bool value) {
+        if (worldObject) {
+            worldObject->setEnabled(value);
         }
     }
 
@@ -96,8 +102,12 @@ namespace game {
 
                 const core::WorldInterface::NodeType type = static_cast<core::WorldInterface::NodeType>(index.second->getInteger("type", 0));
                 const std::string resourcePath = index.second->getString("resourcePath", EDITOR_EMPTY_RESOURCE_PATH);
-                _nodeAccess.createNode(type, index.first, transform, resourcePath);
+                const bool enabled = index.second->getBool("enabled", true);
+                _nodeAccess.createNode(type, index.first, transform, resourcePath, enabled);
                 _api.platform->sendEditorMsg("engine.insertNode", index.first);
+                if (enabled == false) {
+                    _api.platform->sendEditorMsg("engine.enableNode", index.first + " false");
+                }
             }
             _api.platform->sendEditorMsg("engine.prefab.editing", "");
             return true;
@@ -134,7 +144,8 @@ namespace game {
                 sub->setVector4f("transform", transform.v2, false);
                 sub->setVector4f("transform", transform.v3, false);
                 sub->setString("resourcePath", node.resourcePath);
-                
+                sub->setBool("enabled", node.enabled);
+
                 for (auto &item : node.children) {
                     addNode(out, *item.second, false);
                 }

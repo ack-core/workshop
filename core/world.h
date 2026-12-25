@@ -59,7 +59,8 @@ namespace core {
             virtual bool isNodeExist(const char *nodeName) const = 0;
             
             virtual void loadResources(util::callback<void(core::WorldInterface::Object &)> &&completion) = 0;
-            virtual void unloadResources() = 0;            
+            virtual void unloadResources() = 0;
+            virtual void setEnabled(bool enabled) = 0;
             virtual void setEnabled(const char *nodeName, bool enabled) = 0;
             virtual void setResourcePath(const char *nodeName, const char *path) = 0;
             virtual void setRaycastMask(const char *nodeName, std::uint64_t mask) = 0;

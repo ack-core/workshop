@@ -18,6 +18,7 @@ namespace game {
         
         void update(float dtSec) override;
         void setResourcePath(const API &api, const std::string &path) override;
+        void setEnabled(bool value) override;
     };
 
     class EditorVoxelMeshContext : public Context {

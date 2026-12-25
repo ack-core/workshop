@@ -63,6 +63,19 @@ async function ACTION(page, id, value) {
     }
 }
 
+function enableNode(page, id, value) {
+    return page.evaluate(([id, value]) => {
+        const e = utility.nodeTreeItem(id).querySelector('input');
+        if (e.checked != value) {
+            e.click();
+        }
+    }, [id, value]);
+}
+function nodeState(id) {
+    const item = utility.nodeTreeItem(id);
+    return (item.querySelector('input').checked ? 'on' : 'off') + (item.closest('.editor_nodes_off') ? ' dimmed' : '');
+}
+
 async function addVoxelMesh(page) {
     await ACTION(page, 'button_node_new');
     await EXPECT_VISIBLE(page, 'add_node_menu');
@@ -227,8 +240,8 @@ module.exports = {
             const text = await fetch('/fs/resources/prefabs/prefab.txt').then(r => r.text());
             const nodes = [...text.matchAll(/([\w.]+) \{\s*([^}]*?)\s*\}/g)].map(([, name, body]) => name + ': ' + body.split(/\s*\n\s*/).join(', '));
             return nodes.join('\n') == [
-                'new0: resourcePath : string = "meshes/1x1x1", transform : vector4f[4] = 1.0000 0.0000 0.0000 0.0000  0.0000 1.0000 0.0000 0.0000  0.0000 0.0000 1.0000 0.0000  0.0000 0.0000 0.0000 1.0000, type : integer = 10',
-                'new0.new1: parentIndex : integer = 0, resourcePath : string = "meshes/ruins", transform : vector4f[4] = 1.0000 0.0000 0.0000 0.0000  0.0000 1.0000 0.0000 0.0000  0.0000 0.0000 1.0000 0.0000  20.0000 0.0000 0.0000 1.0000, type : integer = 10',
+                'new0: enabled : bool = true, resourcePath : string = "meshes/1x1x1", transform : vector4f[4] = 1.0000 0.0000 0.0000 0.0000  0.0000 1.0000 0.0000 0.0000  0.0000 0.0000 1.0000 0.0000  0.0000 0.0000 0.0000 1.0000, type : integer = 10',
+                'new0.new1: enabled : bool = true, parentIndex : integer = 0, resourcePath : string = "meshes/ruins", transform : vector4f[4] = 1.0000 0.0000 0.0000 0.0000  0.0000 1.0000 0.0000 0.0000  0.0000 0.0000 1.0000 0.0000  20.0000 0.0000 0.0000 1.0000, type : integer = 10',
             ].join('\n');
         });
         await EXPECT_TRUE(page, async () => (await fetch('/data/prefabs.bin').then(r => r.text())).includes('prefabs/prefab\0'));
@@ -250,6 +263,55 @@ module.exports = {
         for (const [id, value] of Object.entries(offset)) {
             await EXPECT_TRUE(page, `() => Number(testing_value('${id}')) == ${value}`);
         }
+    },
+    scenario_nodes_are_enabled_and_disabled: async page => {
+        await addVoxelMesh(page);
+        await addVoxelMesh(page);
+        await ACTION(page, 'inspect_node_name', 'new0.new1');
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'new0' 'new0.new1'");
+        await EXPECT_TRUE(page, () => testing_scene_stat().enabledVoxelMeshesCount == 2);
+        await enableNode(page, 'new0.new1', false);
+        await EXPECT_TRUE(page, () => testing_scene_stat().enabledVoxelMeshesCount == 1);
+        await EXPECT_TRUE(page, `() => (${nodeState})('new0.new1') == 'off dimmed'`);
+        await enableNode(page, 'new0', false);
+        await EXPECT_TRUE(page, () => testing_scene_stat().enabledVoxelMeshesCount == 0);
+        await enableNode(page, 'new0.new1', true);
+        await EXPECT_TRUE(page, `() => (${nodeState})('new0.new1') == 'on dimmed'`);
+        await EXPECT_TRUE(page, () => testing_scene_stat().enabledVoxelMeshesCount == 0);
+        await page.evaluate(() => utility.selectNode('new0'));
+        await ACTION(page, 'inspect_node_x', '5');
+        await EXPECT_TRUE(page, () => testing_mtool_position().x == 5);
+        await ACTION(page, 'inspect_node_name', 'root');
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'root' 'root.new1'");
+        await EXPECT_TRUE(page, `() => (${nodeState})('root') == 'off dimmed'`);
+        await enableNode(page, 'root', true);
+        await EXPECT_TRUE(page, () => testing_scene_stat().enabledVoxelMeshesCount == 2);
+        await EXPECT_TRUE(page, `() => (${nodeState})('root.new1') == 'on'`);
+    },
+    scenario_prefab_disabled_node_is_saved_and_loaded: async page => {
+        await addVoxelMesh(page);
+        await addVoxelMesh(page);
+        await ACTION(page, 'inspect_node_name', 'new0.new1');
+        await enableNode(page, 'new0.new1', false);
+        await page.evaluate(() => utility.selectNode('new0'));
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0');
+        await ACTION(page, 'button_prefab_save');
+        await EXPECT_FILES_EXIST('resources/prefabs/prefab.txt');
+        await EXPECT_HIDDEN(page, 'processing_popup');
+        await EXPECT_TRUE(page, async () => (await fetch('/fs/resources/prefabs/prefab.txt').then(r => r.text())).includes('enabled : bool = false'));
+        await ACTION(page, 'button_node_delete');
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == '');
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_0');
+        await EXPECT_TRUE(page, () => testing_value('node_resource_list').includes("'prefabs/prefab'"));
+        await ACTION(page, 'node_resource_list', 'prefabs/prefab');
+        await EXPECT_TRUE(page, () => testing_scene_stat().enabledVoxelMeshesCount == 2);
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'p0' 'new0' 'new0.new1'");
+        await EXPECT_TRUE(page, `() => (${nodeState})('new0') == 'on'`);
+        await EXPECT_TRUE(page, `() => (${nodeState})('new0.new1') == 'off dimmed'`);
+        await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 4);
+        await EXPECT_TRUE(page, () => testing_scene_stat().enabledVoxelMeshesCount == 3);
     },
     scenario_voxel_mesh_inspector_values: async page => {
         const position = { inspect_node_x: 1, inspect_node_y: 2, inspect_node_z: 3 };

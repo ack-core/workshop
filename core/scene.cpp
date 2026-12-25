@@ -4,6 +4,7 @@
 #include "palette.h"
 #include "foundation/layouts.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <memory>
 #include <vector>
@@ -1400,7 +1401,8 @@ namespace core {
             _voxelMeshes.size(),
             _groundMeshes.size(),
             _vegetations.size(),
-            _particleEmitters.size()
+            _particleEmitters.size(),
+            std::size_t(std::count_if(_voxelMeshes.begin(), _voxelMeshes.end(), [](const auto &m) { return m->enabled; }))
         };
 
         if (_initialized == false) {
