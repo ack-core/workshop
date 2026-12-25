@@ -20,15 +20,9 @@ namespace game {
         }
         else {
             resourcePath = path;
-            objectNodeNames.clear();
-            if (const std::unique_ptr<util::Description> &prefabDesc = api.resources->getPrefab(resourcePath.c_str())) {
-                for (const auto &index : prefabDesc->getDescriptions()) {
-                    objectNodeNames.emplace_back(index.first);
-                }
-            }
             api.world->removeObject(name.data());
             worldObject = api.world->createObject(resourcePath.data(), core::RaycastInterface::MASK_ALL);
-            setEnabled(isEnabled());
+            worldObject->setEnabled(isEnabled());
             worldObject->loadResources([&api](core::WorldInterface::Object &obj) {
                 api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
             });
@@ -36,9 +30,7 @@ namespace game {
     }
     void EditorNodePrefab::setEnabled(bool value) {
         if (worldObject) {
-            for (const std::string &nodeName : objectNodeNames) {
-                worldObject->setEnabled(nodeName.data(), value);
-            }
+            worldObject->setEnabled(value);
         }
     }
 

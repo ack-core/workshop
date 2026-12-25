@@ -7,7 +7,6 @@
 namespace game {
     struct EditorNodePrefab : public EditorNode {
         core::WorldInterface::ObjectPtr worldObject;
-        std::vector<std::string> objectNodeNames;
 
         EditorNodePrefab(std::size_t typeIndex) : EditorNode(typeIndex) {}
         ~EditorNodePrefab() override;

@@ -57,9 +57,11 @@ namespace core {
         math::transform3f localTransform;
         math::transform3f worldTransform;
         std::string resourcePath;
-        
+        bool enabled = true;
+
         ObjectNode(WorldInterface::NodeType type) : type(type) {}
         virtual ~ObjectNode() = default;
+        bool isEnabled() const { return enabled && (parent == nullptr || parent->isEnabled()); }
         virtual void loadResources(const std::shared_ptr<WorldImpl> &world, const std::weak_ptr<ObjectImpl> &objweak) = 0;
         virtual void unloadResources() = 0;
         virtual void setEnabled(bool enabled) = 0;
@@ -125,6 +127,7 @@ namespace core {
         }
         
         bool isNodeExist(const char *nodeName) const override;
+        void setEnabled(bool enabled) override;
         void setEnabled(const char *nodeName, bool enabled) override;
         void setResourcePath(const char *nodeName, const char *path) override;
         void setRaycastMask(const char *nodeName, std::uint64_t mask) override;
@@ -502,10 +505,19 @@ namespace core {
     bool ObjectImpl::isNodeExist(const char *nodeName) const {
         return _nameToNodeIndex.find(nodeName) != _nameToNodeIndex.end();
     }
+    void ObjectImpl::setEnabled(bool enabled) {
+        _nodes[0]->enabled = enabled;
+        for (std::unique_ptr<ObjectNode> &node : _nodes) {
+            node->setEnabled(node->isEnabled());
+        }
+    }
     void ObjectImpl::setEnabled(const char *nodeName, bool enabled) {
         const auto index = _nameToNodeIndex.find(nodeName);
         if (index != _nameToNodeIndex.end()) {
-            _nodes[index->second]->setEnabled(enabled);
+            _nodes[index->second]->enabled = enabled;
+            for (std::unique_ptr<ObjectNode> &node : _nodes) {
+                node->setEnabled(node->isEnabled());
+            }
         }
     }
     void ObjectImpl::setResourcePath(const char *nodeName, const char *path) {
