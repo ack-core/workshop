@@ -870,6 +870,66 @@ namespace test {
         return true;
     }
 
+    bool raycast_tilted_box_oblique_rays_test(const API &api) {
+        util::Description desc;
+        desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::BOXES));
+        desc.setVector3f("points", math::vector3f(0.5f, 0.0f, 1.0f));
+        desc.setVector3f("extents", math::vector3f(1.0f, 0.5f, 1.5f));
+        const core::RaycastInterface::ShapePtr shape = api.raycast->addShape(desc, 116);
+        EXPECT_NOT_EQ(shape, nullptr);
+
+        const math::transform3f trfm = math::transform3f({1.0f, 0.0f, 0.0f}, MATH_PI / 4.0f).rotated({0.0f, 0.0f, 1.0f}, MATH_PI / 3.0f).translated({2.0f, -60.0f, 3.0f});
+        shape->setTransform(trfm);
+
+        const math::vector3f localCenter = math::vector3f(0.5f, 0.0f, 1.0f);
+        const math::vector3f halfSizes = math::vector3f(1.0f, 0.5f, 1.5f);
+
+        for (int axis = 0; axis < 3; axis++) {
+            for (float sign : {-1.0f, 1.0f}) {
+                const int t1 = (axis + 1) % 3;
+                const int t2 = (axis + 2) % 3;
+                math::vector3f localHit = localCenter;
+                localHit.flat[axis] += sign * halfSizes.flat[axis];
+                localHit.flat[t1] += 0.4f * halfSizes.flat[t1];
+                localHit.flat[t2] -= 0.3f * halfSizes.flat[t2];
+                math::vector3f localDir = math::vector3f(0.0f);
+                localDir.flat[axis] = -sign * 0.8f;
+                localDir.flat[t1] = 0.36f;
+                localDir.flat[t2] = -0.48f;
+                math::vector3f localNormal = math::vector3f(0.0f);
+                localNormal.flat[axis] = sign;
+
+                const math::vector3f hit = localHit.transformed(trfm, true);
+                const math::vector3f dir = localDir.transformed(trfm);
+                const math::vector3f normal = localNormal.transformed(trfm);
+
+                const core::RaycastInterface::RaycastResult outside = api.raycast->rayCast(hit - dir * 5.0f, dir, 10.0f);
+                EXPECT_EQ(outside.uniqueId, 116u);
+                EXPECT_EQ_F(outside.point.x, hit.x);
+                EXPECT_EQ_F(outside.point.y, hit.y);
+                EXPECT_EQ_F(outside.point.z, hit.z);
+                EXPECT_EQ_F(outside.normal.x, normal.x);
+                EXPECT_EQ_F(outside.normal.y, normal.y);
+                EXPECT_EQ_F(outside.normal.z, normal.z);
+
+                EXPECT_EQ(api.raycast->rayCast(hit - dir * 5.0f, dir, 4.99f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
+            }
+        }
+
+        const math::vector3f topHit = math::vector3f(1.4f, 0.5f, 1.0f).transformed(trfm, true);
+        const math::vector3f topDir = math::vector3f(-0.48f, -0.64f, 0.6f).transformed(trfm);
+        const math::vector3f topNormal = math::vector3f(0.0f, 1.0f, 0.0f).transformed(trfm);
+        const core::RaycastInterface::RaycastResult top = api.raycast->rayCast(topHit - topDir * 5.0f, topDir, 10.0f);
+        EXPECT_EQ(top.uniqueId, 116u);
+        EXPECT_EQ_F(top.point.x, topHit.x);
+        EXPECT_EQ_F(top.point.y, topHit.y);
+        EXPECT_EQ_F(top.point.z, topHit.z);
+        EXPECT_EQ_F(top.normal.x, topNormal.x);
+        EXPECT_EQ_F(top.normal.y, topNormal.y);
+        EXPECT_EQ_F(top.normal.z, topNormal.z);
+        return true;
+    }
+
     bool raycast_mixed_shapes_with_cylinders_nearest_test(const API &api) {
         util::Description cylindersDesc;
         cylindersDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::CYLINDERS));
@@ -1578,6 +1638,7 @@ namespace test {
         REGISTER_UNIT_TEST(raycast_tilted_box_all_faces_test);
         REGISTER_UNIT_TEST(raycast_tilted_cylinder_side_test);
         REGISTER_UNIT_TEST(raycast_tilted_cylinder_caps_test);
+        REGISTER_UNIT_TEST(raycast_tilted_box_oblique_rays_test);
         REGISTER_UNIT_TEST(raycast_mixed_shapes_with_cylinders_nearest_test);
         REGISTER_UNIT_TEST(raycast_cylinder_inside_sphere_nearest_test);
         REGISTER_UNIT_TEST(raycast_rotated_cylinder_overlapping_box_test);
