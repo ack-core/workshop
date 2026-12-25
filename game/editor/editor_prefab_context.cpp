@@ -28,11 +28,9 @@ namespace game {
             }
             api.world->removeObject(name.data());
             worldObject = api.world->createObject(resourcePath.data(), core::RaycastInterface::MASK_ALL);
-            worldObject->loadResources([this, weak = weak_from_this(), &api](core::WorldInterface::Object &obj) {
-                if (auto self = weak.lock()) {
-                    setEnabled(isEnabled());
-                    api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
-                }
+            setEnabled(isEnabled());
+            worldObject->loadResources([&api](core::WorldInterface::Object &obj) {
+                api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
             });
         }
     }

@@ -177,6 +177,7 @@ namespace core {
                     if (msh && path == resourcePath) {
                         _objweak = objweak;
                         _mesh = world->getScene().addGroundMesh(msh, t);
+                        _mesh->setEnabled(_enabled);
                         _vegetation.clear();
 
                         if (desc.vegetation.size()) {
@@ -238,6 +239,7 @@ namespace core {
                         _mesh = world->getScene().addVoxelMesh(data, frameOffsets, desc);
                         _mesh->setTransform(worldTransform);
                         _mesh->setEffect(_effectId, _effectArgs);
+                        _mesh->setEnabled(_enabled);
                         _animations.clear();
                         _currentAnimation = nullptr;
                         _animComplete = {};
@@ -337,6 +339,7 @@ namespace core {
                     if (m && desc.empty() == false && path == resourcePath) {
                         _particles = world->getScene().addParticles(t, m, desc);
                         _particles->setTransform(worldTransform);
+                        _particles->setEnabled(_enabled);
                     }
                     object->nodeLoadingComplete();
                 }
@@ -378,6 +381,7 @@ namespace core {
                     if (desc.empty() == false && path == resourcePath) {
                         _shape =world->getRaycast().addShape(desc, object->getId(), _mask.value_or(object->getTypeMask()));
                         _shape->setTransform(worldTransform);
+                        _shape->setEnabled(_enabled);
                     }
                     object->nodeLoadingComplete();
                 }
@@ -429,6 +433,7 @@ namespace core {
                         if (old) {
                             body->setVelocity(old->getVelocity());
                         }
+                        body->setEnabled(_enabled);
                     }
                     object->setCollisionNode(this);
                     object->nodeLoadingComplete();
