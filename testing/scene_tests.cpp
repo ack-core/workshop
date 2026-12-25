@@ -1019,6 +1019,41 @@ namespace test {
 }
 
 namespace test {
+    class scene_camera_shift_rendering_test : public ScenePixelTest {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_camera_shift_rendering_test>();
+        }
+        void init(const API &api) override {
+            struct Voxel {
+                std::int16_t positionX, positionY, positionZ;
+                std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
+            };
+            const Voxel voxel = {0, 0, 0, 40, 0x3f, 1, 1, 1, 0};
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f}, {2.0f, 1.0f});
+            _meshes.push_back(addQuad(api, true, {-0.5f, -0.5f, 0.0f}, {0.5f, 0.5f, 0.0f}, {0.0f, 0.0f, 0.0f, 10.0f / 255.0f}));
+            _meshes.push_back(addQuad(api, false, {-3.5f, -2.5f, 0.0f}, {-2.5f, -1.5f, 0.0f}, {0.0f, 0.0f, 1.0f, 1.0f}));
+            _voxel = api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1));
+            _voxel->setPosition({1.5f, 1.5f, 0.0f});
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t *background = frame;
+            const std::uint8_t *center = frame + (foundation::TESTING_RENDER_HEIGHT / 2 * foundation::TESTING_RENDER_WIDTH + foundation::TESTING_RENDER_WIDTH / 2) * 4;
+
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {0.0f, 0.0f, 0.0f}), background));      // gbuffer mesh at shifted location
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-3.0f, -2.0f, 0.0f}), 0, 0, 255));       // screen mesh at shifted location
+            EXPECT_FALSE(pixelIs(framePixel(api, frame, {1.5f, 1.5f, 0.5f}), background));      // voxel mesh at shifted location
+            EXPECT_TRUE(pixelIs(center, background));                                            // unshifted gbuffer mesh location
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {-5.0f, -3.0f, 0.0f}), background));     // unshifted screen mesh location
+            return true;
+        }
+
+    private:
+        core::SceneInterface::VoxelMeshPtr _voxel;
+    };
+}
+
+namespace test {
     class scene_mesh_effect_bb_extend_test : public ScenePixelTest {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1186,6 +1221,7 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_overlay_debug_objects_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_bounding_shapes_geometry_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_custom_mesh_draw_options_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_camera_shift_rendering_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_bb_extend_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_routing_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_helpers_test);
