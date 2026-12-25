@@ -179,9 +179,64 @@ namespace test {
 }
 
 namespace test {
+    class world_object_position_and_direction_xz_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<world_object_position_and_direction_xz_test>();
+        }
+        void init(const API &api) override {
+            std::vector<std::uint8_t> data = {'P', 'R', 'E', 'F', 'A', 'B', 'S', '!', 1, 0, 0, 0};
+            for (const std::string str : {PREFAB, "root { type : integer = 10 resourcePath : string = \"resource_provider_tests/resource_provider_voxel_mesh_loading_test\" }"}) {
+                const std::uint32_t size = std::uint32_t(str.length() + 5);
+                data.insert(data.end(), reinterpret_cast<const std::uint8_t *>(&size), reinterpret_cast<const std::uint8_t *>(&size) + 4);
+                data.insert(data.end(), str.begin(), str.end());
+                data.push_back(0);
+            }
+            _provider = resource::ResourceProvider::instance(api.platform, api.rendering);
+            _provider->setPrefabsData(data.data(), data.size());
+            _world = core::WorldInterface::instance(api.platform, _provider, api.scene, api.raycast, api.simulation);
+            _object = _world->createObject(PREFAB);
+        }
+        bool testResult(const API &api) override {
+            _object->setPositionAndDirectionXZ({1.0f, 2.0f, 3.0f}, {3.0f, 5.0f, -4.0f});
+            EXPECT_TRUE(isPlaced(api, _object->getWorldTransform(), {1.0f, 2.0f, 3.0f}, {0.6f, 0.0f, -0.8f}));
+
+            _object->setPositionAndDirectionXZ({-4.0f, 0.0f, 5.0f}, {-2.0f, 0.0f, 0.0f});
+            EXPECT_TRUE(isPlaced(api, _object->getWorldTransform(), {-4.0f, 0.0f, 5.0f}, {-1.0f, 0.0f, 0.0f}));
+
+            _object->setPositionAndDirectionXZ({7.0f, 1.0f, -2.0f}, {0.0f, 3.0f, 0.0f});
+            EXPECT_TRUE(isPlaced(api, _object->getWorldTransform(), {7.0f, 1.0f, -2.0f}, {-1.0f, 0.0f, 0.0f}));
+
+            _object = nullptr;
+            _world->update(0.0f);
+            return true;
+        }
+
+    private:
+        static constexpr const char *PREFAB = "prefabs/plain";
+
+        static bool isPlaced(const API &api, const math::transform3f &trfm, const math::vector3f &position, const math::vector3f &front) {
+            const math::vector3f actual = math::vector3f(1.0f, 0.0f, 0.0f).transformed(trfm);
+            EXPECT_EQ_F(trfm.m41, position.x);
+            EXPECT_EQ_F(trfm.m42, position.y);
+            EXPECT_EQ_F(trfm.m43, position.z);
+            EXPECT_EQ_F(actual.x, front.x);
+            EXPECT_EQ_F(actual.y, front.y);
+            EXPECT_EQ_F(actual.z, front.z);
+            return true;
+        }
+
+        resource::ResourceProviderPtr _provider;
+        core::WorldInterfacePtr _world;
+        core::WorldInterface::ObjectPtr _object;
+    };
+}
+
+namespace test {
     void registerWorldTests(TestRunner &runner) {
         REGISTER_STEP_TEST(world_statistics_test);
         REGISTER_STEP_TEST(world_object_collision_body_test);
+        REGISTER_STEP_TEST(world_object_position_and_direction_xz_test);
         REGISTER_PIXEL_TEST("world_tests", world_object_mesh_effect_test);
     }
 }
