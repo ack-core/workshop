@@ -149,6 +149,7 @@ namespace game {
         stat += ",\"groundMeshesCount\":" + std::to_string(info.groundMeshesCount);
         stat += ",\"vegetationsCount\":" + std::to_string(info.vegetationsCount);
         stat += ",\"particleEmittersCount\":" + std::to_string(info.particleEmittersCount);
+        stat += ",\"enabledVoxelMeshesCount\":" + std::to_string(info.enabledVoxelMeshesCount);
         stat += "}";
         _api.platform->sendEditorMsg("engine.sceneStat", stat);
 
