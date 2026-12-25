@@ -161,6 +161,7 @@ namespace test {
 
             const core::SceneInterface::StatInfo added = api.scene->getStatistics();
             EXPECT_EQ(added.voxelMeshesCount, base.voxelMeshesCount + 2);
+            EXPECT_EQ(added.enabledVoxelMeshesCount, base.enabledVoxelMeshesCount + 1);
             EXPECT_EQ(added.groundMeshesCount, base.groundMeshesCount + 1);
             EXPECT_EQ(added.vegetationsCount, base.vegetationsCount + 2);
             EXPECT_EQ(added.particleEmittersCount, base.particleEmittersCount + 1);
@@ -173,6 +174,7 @@ namespace test {
 
             const core::SceneInterface::StatInfo released = api.scene->getStatistics();
             EXPECT_EQ(released.voxelMeshesCount, base.voxelMeshesCount + 1);
+            EXPECT_EQ(released.enabledVoxelMeshesCount, base.enabledVoxelMeshesCount);
             EXPECT_EQ(released.groundMeshesCount, base.groundMeshesCount + 1);
             EXPECT_EQ(released.vegetationsCount, base.vegetationsCount + 1);
             EXPECT_EQ(released.particleEmittersCount, base.particleEmittersCount + 1);
