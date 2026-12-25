@@ -2197,6 +2197,87 @@ namespace test {
 }
 
 namespace test {
+    class rendering_vertex_texture_fetch_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_vertex_texture_fetch_test>();
+        }
+        void init(const API &api) override {
+            // Quads are placed by RGBA32F texels (x, y, w, h in pixels) of slot 0 and colored by slot 1 sampled in vssrc
+            // Top row: slot 1 NEAREST at texel centers gives red/green. Bottom row: slot 1 LINEAR at u = 0.5 gives the average
+            //
+            const char *shaderSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                const {
+                    params : float4
+                }
+                inout {
+                    color : float4
+                }
+                vssrc {
+                    float4 r = _tex2d(0, float2((float(vertex_ID) + 0.5) / 4.0, 0.5));
+                    float2 p = r.xy + fixed_quad[repeat_ID] * r.zw + float2(0.0, const_params.x);
+                    float u = const_params.y > 0.5 ? 0.5 : (float(vertex_ID % 2) + 0.5) / 2.0;
+                    output_position = float4(p.x / 256.0 - 1.0, 1.0 - p.y / 256.0, 0.5, 1.0);
+                    output_color = _tex2d(1, float2(u, 0.5));
+                }
+                fssrc {
+                    output_color[0] = input_color;
+                }
+            )";
+            const float rects[16] = { 32.0f, 32.0f, 64.0f, 64.0f, 128.0f, 32.0f, 64.0f, 64.0f, 224.0f, 32.0f, 64.0f, 64.0f, 320.0f, 32.0f, 64.0f, 64.0f };
+            const std::uint32_t colors[2] = { 0xff0000ff, 0xff00ff00 };
+            _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
+            _rects = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA32F, 4, 1, { rects });
+            _colors = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 2, 1, { colors });
+        }
+        void updateAndDraw(const API &api) override {
+            const math::vector4f nearest = { 0.0f, 0.0f, 0.0f, 0.0f };
+            const math::vector4f linear = { 128.0f, 1.0f, 0.0f, 0.0f };
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyShaderConstants(&nearest);
+                rendering.applyTextures({ { _rects, foundation::SamplerType::NEAREST }, { _colors, foundation::SamplerType::NEAREST } });
+                rendering.draw(4);
+                rendering.applyShaderConstants(&linear);
+                rendering.applyTextures({ { _rects, foundation::SamplerType::NEAREST }, { _colors, foundation::SamplerType::LINEAR } });
+                rendering.draw(4);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+            EXPECT_NOT_EQ(_rects, nullptr);
+
+            auto pixelIs = [frame](std::size_t x, std::size_t y, int r, int g, int b) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return std::abs(p[0] - r) <= 3 && std::abs(p[1] - g) <= 3 && p[2] == b;
+            };
+
+            EXPECT_TRUE(pixelIs(32, 32, 255, 0, 0));        // 1st quad top-left
+            EXPECT_TRUE(pixelIs(95, 95, 255, 0, 0));        // 1st quad bottom-right
+            EXPECT_TRUE(pixelIs(96, 64, 0, 0, 0));          // right of 1st quad
+            EXPECT_TRUE(pixelIs(64, 96, 0, 0, 0));          // below 1st quad
+            EXPECT_TRUE(pixelIs(31, 64, 0, 0, 0));          // left of 1st quad
+            EXPECT_TRUE(pixelIs(160, 64, 0, 255, 0));       // 2nd quad
+            EXPECT_TRUE(pixelIs(127, 64, 0, 0, 0));         // left of 2nd quad
+            EXPECT_TRUE(pixelIs(256, 64, 255, 0, 0));       // 3rd quad
+            EXPECT_TRUE(pixelIs(352, 64, 0, 255, 0));       // 4th quad
+            EXPECT_TRUE(pixelIs(384, 64, 0, 0, 0));         // right of 4th quad
+            EXPECT_TRUE(pixelIs(64, 192, 128, 128, 0));     // LINEAR 1st quad
+            EXPECT_TRUE(pixelIs(352, 192, 128, 128, 0));    // LINEAR 4th quad
+            EXPECT_TRUE(pixelIs(64, 159, 0, 0, 0));         // above LINEAR row
+            return true;
+        }
+
+    private:
+        foundation::RenderShaderPtr _shader;
+        foundation::RenderTexturePtr _rects, _colors;
+    };
+}
+
+namespace test {
     void registerRenderingTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
@@ -2225,5 +2306,6 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_state_scope_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_draw_paths_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_vertex_texture_fetch_test);
     }
 }
