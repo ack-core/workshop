@@ -19,9 +19,15 @@ namespace game {
             api.resources->getOrLoadVoxelMesh(path.c_str(), [this, weak = weak_from_this(), &api](const foundation::RenderDataPtr &data, const std::vector<std::uint32_t> &frameOffsets, const util::Description& desc) {
                 if (auto self = weak.lock()) {
                     mesh = api.scene->addVoxelMesh(data, frameOffsets, desc);
+                    mesh->setEnabled(isEnabled());
                     api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
                 }
             });
+        }
+    }
+    void EditorNodeVoxelMesh::setEnabled(bool value) {
+        if (mesh) {
+            mesh->setEnabled(value);
         }
     }
 
@@ -144,6 +150,7 @@ namespace game {
                         meshNode->mesh = _api.scene->addVoxelMesh(data, frameOffsets, desc);
                         meshNode->editOffset = {0, 0, 0};
                         meshNode->mesh->setTransform(meshNode->worldTransform);
+                        meshNode->mesh->setEnabled(meshNode->isEnabled());
                         _api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
                     });
                 }

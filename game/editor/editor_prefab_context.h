@@ -7,12 +7,14 @@
 namespace game {
     struct EditorNodePrefab : public EditorNode {
         core::WorldInterface::ObjectPtr worldObject;
-        
+        std::vector<std::string> objectNodeNames;
+
         EditorNodePrefab(std::size_t typeIndex) : EditorNode(typeIndex) {}
         ~EditorNodePrefab() override;
-        
+
         void update(float dtSec) override;
         void setResourcePath(const API &api, const std::string &path) override;
+        void setEnabled(bool value) override;
     };
 
     class EditorPrefabContext : public Context {

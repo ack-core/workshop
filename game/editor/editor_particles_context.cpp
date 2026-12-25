@@ -72,10 +72,16 @@ namespace game {
                     
                     if (map) {
                         particles = api.scene->addParticles(texture, map, *originDesc);
+                        particles->setEnabled(isEnabled());
                         api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
                     }
                 }
             });
+        }
+    }
+    void EditorNodeParticles::setEnabled(bool value) {
+        if (particles) {
+            particles->setEnabled(value);
         }
     }
 
@@ -176,6 +182,7 @@ namespace game {
         else {
             node.particles = _api.scene->addParticles(node.texture, node.map, *node.originDesc);
         }
+        node.particles->setEnabled(node.isEnabled());
     }
 
     bool EditorParticlesContext::_selectNode(const std::string &data) {
