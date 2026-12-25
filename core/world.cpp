@@ -131,6 +131,7 @@ namespace core {
         void setMeshEffect(const std::optional<std::uint8_t> &id, const math::vector3f &args) override;
         void setPosition(const math::vector3f &pos) override;
         void setTransform(const math::transform3f &trfm) override;
+        void setPositionAndDirectionXZ(const math::vector3f &position, const math::vector3f &direction) override;
         void setLocalTransform(const char *nodeName, const math::transform3f &trfm) override;
         auto getLocalTransform(const char *nodeName) const -> const math::transform3f & override;
         auto getWorldTransform(const char *nodeName) const -> const math::transform3f & override;
@@ -536,6 +537,14 @@ namespace core {
         if (_collisionNode) {
             _collisionNode->body->setTransform(_nodes[0]->worldTransform);
             _collisionNode->body->setVelocity({0, 0, 0});
+        }
+    }
+    void ObjectImpl::setPositionAndDirectionXZ(const math::vector3f &position, const math::vector3f &direction) {
+        if (direction.xz.lengthSq() > std::numeric_limits<float>::epsilon()) {
+            setTransform(math::transform3f::directionXZ({direction.x, 0.0f, direction.z}).translated(position));
+        }
+        else {
+            setPosition(position);
         }
     }
     void ObjectImpl::setLocalTransform(const char *nodeName, const math::transform3f &trfm) {

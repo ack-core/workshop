@@ -67,6 +67,7 @@ namespace core {
 
             virtual void setPosition(const math::vector3f &pos) = 0;
             virtual void setTransform(const math::transform3f &trfm) = 0;
+            virtual void setPositionAndDirectionXZ(const math::vector3f &position, const math::vector3f &direction) = 0;
             virtual void setLocalTransform(const char *nodeName, const math::transform3f &trfm) = 0;
             virtual auto getLocalTransform(const char *nodeName) const -> const math::transform3f & = 0;
             virtual auto getWorldTransform(const char *nodeName) const -> const math::transform3f & = 0;
