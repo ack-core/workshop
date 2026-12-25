@@ -81,6 +81,7 @@ namespace core {
         ObjectId addObject(const math::bound3f &bb);
         void removeObject(ObjectId id);
         void moveObject(ObjectId id, const math::bound3f &bb);
+        void setCellSize(float cellSize);
 
         // Calls check(id) for objects whose bounding boxes are crossed by segment [start, start + dir]
         // Cells are traversed with 3D supercover. On each level traversal stops after the step where check returned true
@@ -203,6 +204,7 @@ namespace core {
         using SpaceMap::INVALID_ID;
         using SpaceMap::SpaceMap;
         using SpaceMap::removeObject;
+        using SpaceMap::setCellSize;
 
         ObjectId addObject(const math::vector3f &position, float radius);
         void moveObject(ObjectId id, const math::vector3f &position);

@@ -93,6 +93,21 @@ namespace core {
         }
     }
 
+    void SpaceMap::setCellSize(float cellSize) {
+        _cellSize = cellSize;
+        _cells.clear();
+        std::fill(std::begin(_levelCounts), std::end(_levelCounts), 0);
+
+        for (ObjectId id = 0; id < ObjectId(_objects.size()); id++) {
+            Object &object = _objects[id];
+            if (object.cell) {
+                object.cellKey = _getCellKey(object.bb);
+                _levelCounts[object.cellKey.level]++;
+                _insert(id);
+            }
+        }
+    }
+
     SpaceMap::CellKey SpaceMap::_getCellKey(const math::bound3f &bb) const {
         const math::vector3f bbMin = {bb.xmin, bb.ymin, bb.zmin};
         const math::vector3f bbMax = {bb.xmax, bb.ymax, bb.zmax};
