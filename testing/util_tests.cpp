@@ -1570,35 +1570,39 @@ namespace test {
                 map.addObject(positions[i], radii[i]);
             }
 
-            std::vector<std::pair<core::SpaceMapXZ::ObjectId, core::SpaceMapXZ::ObjectId>> reported, expected;
-            Ids found;
-            for (core::SpaceMapXZ::ObjectId i = 0; i < count; i++) {
-                map.getPairingObjectsAround(i, found);
-                for (const auto other : found) {
-                    reported.emplace_back(std::min(i, other), std::max(i, other));
-                }
-                for (core::SpaceMapXZ::ObjectId k = i + 1; k < count; k++) {
-                    if (distanceSq(positions[i], positions[k]) < (radii[i] + radii[k]) * (radii[i] + radii[k])) {
-                        expected.emplace_back(i, k);
-                    }
-                }
-            }
-            std::sort(reported.begin(), reported.end());
-            EXPECT_FALSE(expected.empty());
-            EXPECT_TRUE(reported == expected);
+            for (const float cellSize : {1.0f, 0.3f, 4.0f}) {
+                map.setCellSize(cellSize);
 
-            for (core::SpaceMapXZ::ObjectId q = 0; q < 20; q++) {
-                const math::vector3f center = offset + math::vector3f{float((q * 331) % 1281) / 16.0f - 40.0f, 0.0f, float((q * 577) % 1281) / 16.0f - 40.0f};
-                for (const float radius : {0.0f, 5.0f}) {
-                    Ids inRadius;
-                    for (core::SpaceMapXZ::ObjectId i = 0; i < count; i++) {
-                        if (distanceSq(positions[i], center) <= (radii[i] + radius) * (radii[i] + radius)) {
-                            inRadius.push_back(i);
+                std::vector<std::pair<core::SpaceMapXZ::ObjectId, core::SpaceMapXZ::ObjectId>> reported, expected;
+                Ids found;
+                for (core::SpaceMapXZ::ObjectId i = 0; i < count; i++) {
+                    map.getPairingObjectsAround(i, found);
+                    for (const auto other : found) {
+                        reported.emplace_back(std::min(i, other), std::max(i, other));
+                    }
+                    for (core::SpaceMapXZ::ObjectId k = i + 1; k < count; k++) {
+                        if (distanceSq(positions[i], positions[k]) < (radii[i] + radii[k]) * (radii[i] + radii[k])) {
+                            expected.emplace_back(i, k);
                         }
                     }
-                    map.getObjectsInRadius(center, radius, found);
-                    std::sort(found.begin(), found.end());
-                    EXPECT_TRUE(found == inRadius);
+                }
+                std::sort(reported.begin(), reported.end());
+                EXPECT_FALSE(expected.empty());
+                EXPECT_TRUE(reported == expected);
+
+                for (core::SpaceMapXZ::ObjectId q = 0; q < 20; q++) {
+                    const math::vector3f center = offset + math::vector3f{float((q * 331) % 1281) / 16.0f - 40.0f, 0.0f, float((q * 577) % 1281) / 16.0f - 40.0f};
+                    for (const float radius : {0.0f, 5.0f}) {
+                        Ids inRadius;
+                        for (core::SpaceMapXZ::ObjectId i = 0; i < count; i++) {
+                            if (distanceSq(positions[i], center) <= (radii[i] + radius) * (radii[i] + radius)) {
+                                inRadius.push_back(i);
+                            }
+                        }
+                        map.getObjectsInRadius(center, radius, found);
+                        std::sort(found.begin(), found.end());
+                        EXPECT_TRUE(found == inRadius);
+                    }
                 }
             }
         }
