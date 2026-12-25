@@ -2278,6 +2278,127 @@ namespace test {
 }
 
 namespace test {
+    class rendering_triangle_winding_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_triangle_winding_test>();
+        }
+        void init(const API &api) override {
+            // Repeat triangle is mirrored onto itself with opposite winding when const_offset.zw = (0, 1)
+            //
+            const char *repeatSrc = R"(
+                fixed { triangle[3] : float2 = [0.0, 0.0][0.3, 0.0][0.0, -0.3] }
+                const { offset : float4 }
+                vssrc {
+                    float2 p = fixed_triangle[repeat_ID];
+                    output_position = float4(const_offset.xy + p * const_offset.z - p.yx * const_offset.w, 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(1.0, 0.0, 0.0, 1.0);
+                }
+            )";
+            const char *dataSrc = R"(
+                const { offset : float4 }
+                vssrc {
+                    output_position = float4(vertex_position + const_offset.xy, 0.5, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(1.0, 0.0, 0.0, 1.0);
+                }
+            )";
+            const char *blitSrc = R"(
+                fixed {
+                    quad[4] : float2 = [-1.0, 0.0][1.0, 0.0][-1.0, -1.0][1.0, -1.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 0.5][1.0, 0.5]
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+                    output_uv = fixed_uv[repeat_ID];
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, input_uv);
+                }
+            )";
+            _repeat = api.rendering->createShader(repeatSrc, foundation::InputLayout { .repeat = 3 });
+            _data = api.rendering->createShader(dataSrc, _layout);
+            _blit = api.rendering->createShader(blitSrc, foundation::InputLayout { .repeat = 4 });
+            _static012 = api.rendering->createData(_layout, _cw, 3, _idx012, 3);
+            _static021 = api.rendering->createData(_layout, _cw, 3, _idx021, 3);
+            _target = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, foundation::TESTING_RENDER_WIDTH, foundation::TESTING_RENDER_HEIGHT, false);
+        }
+        void updateAndDraw(const API &api) override {
+            const math::color black = { 0.0f, 0.0f, 0.0f, 1.0f };
+            const auto drawCells = [&](foundation::RenderingInterface &rendering) {
+                const auto apply = [&](const foundation::RenderShaderPtr &shader, int cell, float z, float w) {
+                    const math::vector4f offset = { -0.9f + 0.5f * float(cell % 4), 0.9f - 0.5f * float(cell / 4), z, w };
+                    rendering.applyShader(shader, foundation::RenderTopology::TRIANGLES, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                    rendering.applyShaderConstants(&offset);
+                };
+                apply(_repeat, 0, 1.0f, 0.0f);
+                rendering.draw(1);
+                apply(_repeat, 1, 0.0f, 1.0f);
+                rendering.draw(1);
+                apply(_data, 2, 0.0f, 0.0f);
+                rendering.draw(_cw, 3);
+                apply(_data, 3, 0.0f, 0.0f);
+                rendering.draw(_ccw, 3);
+                apply(_data, 4, 0.0f, 0.0f);
+                rendering.draw(_static012);
+                apply(_data, 5, 0.0f, 0.0f);
+                rendering.draw(_static021);
+            };
+
+            api.rendering->forTarget(_target, nullptr, black, [&](foundation::RenderingInterface &rendering) {
+                drawCells(rendering);
+            });
+            api.rendering->forTarget(nullptr, nullptr, black, [&](foundation::RenderingInterface &rendering) {
+                drawCells(rendering);
+                rendering.applyShader(_blit, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+                rendering.applyTextures({ { _target->getTexture(0), foundation::SamplerType::NEAREST } });
+                rendering.draw(1);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_repeat, nullptr);
+            EXPECT_NOT_EQ(_data, nullptr);
+            EXPECT_NOT_EQ(_blit, nullptr);
+            EXPECT_NOT_EQ(_static012, nullptr);
+            EXPECT_NOT_EQ(_static021, nullptr);
+            EXPECT_NOT_EQ(_target, nullptr);
+
+            auto isPixel = [frame](std::size_t x, std::size_t y, int r) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == r && p[1] == 0 && p[2] == 0 && p[3] == 255;
+            };
+            const std::size_t half = foundation::TESTING_RENDER_WIDTH * foundation::TESTING_RENDER_HEIGHT * 2;
+
+            for (std::size_t cell = 0; cell < 6; cell++) {
+                const std::size_t x = 128 * (cell % 4), y = 128 * (cell / 4);
+                EXPECT_TRUE(isPixel(x + 51, y + 51, 255));   // triangle interior
+                EXPECT_TRUE(isPixel(x + 90, y + 90, 0));     // beyond hypotenuse
+                EXPECT_TRUE(isPixel(x + 10, y + 51, 0));     // left of triangle
+            }
+            EXPECT_TRUE(std::memcmp(frame, frame + half, half) == 0);   // target blit equals screen
+            return true;
+        }
+
+    private:
+        static constexpr float _cw[6] = { 0.0f, 0.0f, 0.3f, 0.0f, 0.0f, -0.3f };
+        static constexpr float _ccw[6] = { 0.0f, 0.0f, 0.0f, -0.3f, 0.3f, 0.0f };
+        static constexpr std::uint32_t _idx012[3] = { 0, 1, 2 };
+        static constexpr std::uint32_t _idx021[3] = { 0, 2, 1 };
+        const foundation::InputLayout _layout = { .attributes = { {"position", foundation::InputAttributeFormat::FLOAT2} } };
+
+        foundation::RenderShaderPtr _repeat, _data, _blit;
+        foundation::RenderDataPtr _static012, _static021;
+        foundation::RenderTargetPtr _target;
+    };
+}
+
+namespace test {
     void registerRenderingTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
@@ -2307,5 +2428,6 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_state_scope_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_draw_paths_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_vertex_texture_fetch_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_triangle_winding_test);
     }
 }
