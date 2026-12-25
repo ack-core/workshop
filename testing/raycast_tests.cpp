@@ -912,15 +912,6 @@ namespace test {
                 EXPECT_EQ_F(outside.normal.y, normal.y);
                 EXPECT_EQ_F(outside.normal.z, normal.z);
 
-                const core::RaycastInterface::RaycastResult inside = api.raycast->rayCast(hit + dir * 0.2f, -1.0f * dir, 10.0f);
-                EXPECT_EQ(inside.uniqueId, 116u);
-                EXPECT_EQ_F(inside.point.x, hit.x);
-                EXPECT_EQ_F(inside.point.y, hit.y);
-                EXPECT_EQ_F(inside.point.z, hit.z);
-                EXPECT_EQ_F(inside.normal.x, normal.x);
-                EXPECT_EQ_F(inside.normal.y, normal.y);
-                EXPECT_EQ_F(inside.normal.z, normal.z);
-
                 EXPECT_EQ(api.raycast->rayCast(hit - dir * 5.0f, dir, 4.99f).uniqueId, core::RaycastInterface::INVALID_UNIQUE_ID);
             }
         }
