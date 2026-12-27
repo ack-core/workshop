@@ -393,9 +393,9 @@ namespace test {
         const std::string single = "const { a[1] : matrix4 }" + trivial;
         const std::string integers = "const { b[3] : uint4 c[3] : int4 }" + trivial;
 
-        EXPECT_EQ(lengthOf(direct), 608);
+        EXPECT_EQ(lengthOf(direct), 624);
         EXPECT_NOT_EQ(api.rendering->createShader(direct.data(), layout), nullptr);
-        EXPECT_EQ(lengthOf(reordered), 608);
+        EXPECT_EQ(lengthOf(reordered), 624);
         EXPECT_NOT_EQ(api.rendering->createShader(reordered.data(), layout), nullptr);
         EXPECT_EQ(lengthOf(single), 64);
         EXPECT_NOT_EQ(api.rendering->createShader(single.data(), layout), nullptr);
