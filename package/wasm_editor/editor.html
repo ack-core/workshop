@@ -324,7 +324,7 @@
                         item = document.createElement("div");
                         item.className = "editor_nodes_item";
                         item.dataset.id = current;
-                        item.innerHTML = '<div class="editor_nodes_row"><span class="editor_nodes_toggle" onclick="uiBindings.treeNodeToggle(this)"></span><input type="checkbox"><span onclick="uiBindings.treeNodeClick(this)">' + node + '</span></div><div class="editor_nodes_children"></div>';
+                        item.innerHTML = '<div class="editor_nodes_row"><span class="editor_nodes_toggle" onclick="uiBindings.treeNodeToggle(this)"></span><input type="checkbox" checked onchange="uiBindings.treeNodeEnable(this)"><span onclick="uiBindings.treeNodeClick(this)">' + node + '</span></div><div class="editor_nodes_children"></div>';
                         parent.appendChild(item);
                     }
                     item.classList.remove("editor_nodes_closed");
@@ -337,6 +337,11 @@
                     utility.nodeTreeItem(name).classList.add("editor_nodes_prefab");
                 }
                 utility.selectNode(name);
+            },
+            setNodeEnabled: function(id, enabled) {
+                const item = utility.nodeTreeItem(id);
+                item.querySelector("input").checked = enabled;
+                item.classList.toggle("editor_nodes_off", !enabled);
             },
             hostUpdateResources: async function(handler) {
                 try {
@@ -441,6 +446,11 @@
             },
             treeNodeToggle: function(e) {
                 e.closest(".editor_nodes_item").classList.toggle("editor_nodes_closed");
+            },
+            treeNodeEnable: function(e) {
+                const id = e.closest(".editor_nodes_item").dataset.id;
+                utility.setNodeEnabled(id, e.checked);
+                uiEditor.sendMsg("editor.enableNode", id + " " + e.checked);
             },
             treeNodeClick: function(e) {
                 utility.selectNode(e.closest(".editor_nodes_item").dataset.id);
@@ -1221,10 +1231,12 @@
                 if (success == "ok") {
                     const item = utility.nodeTreeItem(old);
                     const isPrefab = item.classList.contains("editor_nodes_prefab");
+                    const enabled = item.querySelector("input").checked;
                     const children = item.lastElementChild;
                     children.querySelectorAll(".editor_nodes_item").forEach(child => child.dataset.id = child.dataset.id.replace(old, nv));
                     item.remove();
                     utility.addItemToNodeTree(nv, isPrefab);
+                    utility.setNodeEnabled(nv, enabled);
                     utility.nodeTreeItem(nv).lastElementChild.replaceWith(children);
                 }
                 else {
@@ -1240,6 +1252,11 @@
             uiEditor["engine.insertNode"] = function(data) {
                 print("[JS] engine.insertNode", data);
                 utility.insertItemToNodeTree(data);
+            }
+            uiEditor["engine.enableNode"] = function(data) {
+                print("[JS] engine.enableNode", data);
+                const [name, enabled] = data.split(' ');
+                utility.setNodeEnabled(name, enabled == "true");
             }
             uiEditor["engine.saved"] = async function(data) {
                 print("[JS] engine.saved", data);

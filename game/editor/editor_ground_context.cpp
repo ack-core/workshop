@@ -19,9 +19,15 @@ namespace game {
             api.resources->getOrLoadGround(path.c_str(), [this, weak = weak_from_this(), &api](const foundation::RenderDataPtr &msh, const foundation::RenderTexturePtr &t, const resource::GroundMapDescription &desc) {
                 if (auto self = weak.lock()) {
                     mesh = api.scene->addGroundMesh(msh, t);
+                    mesh->setEnabled(isEnabled());
                     api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
                 }
             });
+        }
+    }
+    void EditorNodeGround::setEnabled(bool value) {
+        if (mesh) {
+            mesh->setEnabled(value);
         }
     }
 

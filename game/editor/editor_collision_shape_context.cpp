@@ -52,6 +52,7 @@ namespace game {
     void EditorNodeCollisionShape::updateVisual(const API &api) {
         if (visual == nullptr) {
             visual = api.scene->addLineSet();
+            visual->setEnabled(isEnabled());
         }
 
         if (shapeType == core::SimulationInterface::ShapeType::CircleXZ) {
@@ -65,6 +66,11 @@ namespace game {
             visual->fillAsClosedPolygon(points, {0.0f, 1.0f, 1.0f, 0.7f});
         }
         api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
+    }
+    void EditorNodeCollisionShape::setEnabled(bool value) {
+        if (visual) {
+            visual->setEnabled(value);
+        }
     }
 
     EditorCollisionShapeContext::EditorCollisionShapeContext(API &&api, NodeAccessInterface &nodeAccess, CameraAccessInterface &cameraAccess)

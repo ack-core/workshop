@@ -26,6 +26,7 @@ namespace game {
         _handlers["editor.selectNode"] = &EditorMainContext::_selectNode;
         _handlers["editor.renameNode"] = &EditorMainContext::_renameNode;
         _handlers["editor.moveNode"] = &EditorMainContext::_moveNode;
+        _handlers["editor.enableNode"] = &EditorMainContext::_enableNode;
         _handlers["editor.clearNodeSelection"] = &EditorMainContext::_clearNodeSelection;
         _handlers["editor.startEditing"] = &EditorMainContext::_startEditing;
         _handlers["editor.stopEditing"] = &EditorMainContext::_stopEditing;
@@ -85,7 +86,7 @@ namespace game {
         }
     }
     
-    void EditorMainContext::createNode(core::WorldInterface::NodeType type, const std::string &name, const math::transform3f &transform, const std::string &resourcePath) {
+    void EditorMainContext::createNode(core::WorldInterface::NodeType type, const std::string &name, const math::transform3f &transform, const std::string &resourcePath, bool enabled) {
         const std::size_t typeIndex = std::size_t(type);
         const auto &value = _nodes.emplace(name, EditorNode::makeByType[typeIndex](typeIndex)).first;
         const std::string parentName = editor::getParentName(name);
@@ -101,15 +102,18 @@ namespace game {
         }
         value->second->name = name;
         value->second->localTransform = transform;
+        value->second->enabled = enabled;
         value->second->setResourcePath(_api, resourcePath);
     }
     
     void EditorMainContext::update(float dtSec) {
         struct fn {
             static void updateNode(EditorNode *node, float dtSec) {
-                node->update(dtSec);
-                for (auto &item : node->children) {
-                    updateNode(item.second.get(), dtSec);
+                if (node->isEnabled()) {
+                    node->update(dtSec);
+                    for (auto &item : node->children) {
+                        updateNode(item.second.get(), dtSec);
+                    }
                 }
             }
         };
@@ -145,6 +149,7 @@ namespace game {
         stat += ",\"groundMeshesCount\":" + std::to_string(info.groundMeshesCount);
         stat += ",\"vegetationsCount\":" + std::to_string(info.vegetationsCount);
         stat += ",\"particleEmittersCount\":" + std::to_string(info.particleEmittersCount);
+        stat += ",\"enabledVoxelMeshesCount\":" + std::to_string(info.enabledVoxelMeshesCount);
         stat += "}";
         _api.platform->sendEditorMsg("engine.sceneStat", stat);
 
@@ -267,6 +272,7 @@ namespace game {
                             }
                             tmp->parent = newParentIndex->second;
                             tmp->localTransform = math::transform3f::identity();
+                            tmp->applyEnabled();
                         }
                     }
 
@@ -315,7 +321,26 @@ namespace game {
 
         return true;
     }
-    
+
+    bool EditorMainContext::_enableNode(const std::string &data) {
+        util::strstream args(data.c_str(), data.length());
+        std::string name, value;
+        if (args >> name >> value) {
+            const auto &index = _nodes.find(name);
+            if (index != _nodes.end()) {
+                index->second->enabled = value == "true";
+                index->second->applyEnabled();
+            }
+            else {
+                _api.platform->logError("[EditorMainContext::_enableNode] Node '%s' not found", name.data());
+            }
+        }
+        else {
+            _api.platform->logError("[EditorMainContext::_enableNode] Invalid arguments");
+        }
+        return true;
+    }
+
     bool EditorMainContext::_clearNodeSelection(const std::string &data) {
         _movingTool = nullptr;
         _currentNode.reset();
