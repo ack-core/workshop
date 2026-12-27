@@ -12,7 +12,7 @@ extern "C" {
     auto webgl_createData(const void *layout, std::uint32_t layoutLen, const void *data, std::uint32_t dataLen, std::uint32_t stride, const std::uint32_t *idx, std::uint32_t icount) -> WebGLId;
     auto webgl_createTexture(GLenum format, GLenum internal, GLenum type, std::uint32_t sz, std::uint32_t w, std::uint32_t h, const std::uint32_t *mipAdds, std::uint32_t mipCount) -> WebGLId;
     auto webgl_createCubeTexture(GLenum format, GLenum internal, GLenum type, std::uint32_t sz, std::uint32_t w, std::uint32_t h, const std::uint8_t *faces) -> WebGLId;
-    auto webgl_createTarget(GLenum format, GLenum internal, GLenum type, std::uint32_t w, std::uint32_t h, std::uint32_t count, bool enableDepth, WebGLId *textures) -> WebGLId;
+    auto webgl_createTarget(GLenum format, GLenum internal, GLenum type, std::uint32_t w, std::uint32_t h, std::uint32_t count, bool enableDepth, std::uint32_t msaa, WebGLId *textures) -> WebGLId;
     void webgl_viewPort(std::uint32_t w, std::uint32_t h);
     void webgl_setScissor(std::int32_t x, std::int32_t y, std::int32_t w, std::int32_t h);
     void webgl_setWireframe(bool enabled);
@@ -209,11 +209,12 @@ namespace foundation {
 }
 
 namespace foundation {
-    WASMTarget::WASMTarget(WebGLId target, const WebGLId *textures, std::uint32_t count, WebGLId depth, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h)
+    WASMTarget::WASMTarget(WebGLId target, const WebGLId *textures, std::uint32_t count, WebGLId depth, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h, std::uint32_t msaa)
         : _target(target)
         , _count(count)
         , _width(w)
         , _height(h)
+        , _msaa(msaa)
     {
         for (unsigned i = 0; i < count; i++) {
             _textures[i] = std::make_shared<RTTexture>(*this, fmt, textures[i]);
@@ -247,6 +248,9 @@ namespace foundation {
     }
     const std::shared_ptr<RenderTexture> &WASMTarget::getDepth() const {
         return _depth;
+    }
+    std::uint32_t WASMTarget::getSampleCount() const {
+        return _msaa;
     }
     WebGLId WASMTarget::getWebGLTarget() const {
         return _target;
@@ -373,14 +377,15 @@ namespace foundation {
         return std::make_shared<WASMAtlasTexture>(texture, size.x, size.y, uvStart, uvSize);
     }
 
-    RenderTargetPtr WASMRendering::createRenderTarget(RenderTextureFormat format, std::uint32_t count, std::uint32_t w, std::uint32_t h, bool withZBuffer) {
+    RenderTargetPtr WASMRendering::createRenderTarget(RenderTextureFormat format, std::uint32_t count, std::uint32_t w, std::uint32_t h, bool withZBuffer, std::uint32_t msaa) {
         RenderTargetPtr result = nullptr;
-        
+
         if (count && w && h) {
             const NativeTextureFormat &fmt = g_textureFormatTable[int(format)];
             WebGLId *textureIds = reinterpret_cast<WebGLId *>(_getUploadBuffer(sizeof(WebGLId) * (count + 1)));
-            WebGLId webglTarget = webgl_createTarget(fmt.format, fmt.internal, fmt.type, w, h, count, withZBuffer, textureIds);
-            result = std::make_shared<WASMTarget>(webglTarget, &textureIds[1], count, textureIds[0], format, w, h);
+            msaa = std::clamp(msaa, 1u, 4u);
+            WebGLId webglTarget = webgl_createTarget(fmt.format, fmt.internal, fmt.type, w, h, count, withZBuffer, msaa, textureIds);
+            result = std::make_shared<WASMTarget>(webglTarget, &textureIds[1], count, textureIds[0], format, w, h, msaa);
         }
         
         return result;
@@ -432,7 +437,7 @@ namespace foundation {
             _frameConstants->rtBounds.y = _platform->getScreenHeight();
         }
         
-        if (depth) {
+        if (depth && (platformTarget == nullptr || platformTarget->getSampleCount() == 1)) {
             platformDepth = static_cast<const WASMTexture *>(depth.get())->getWebGLTexture();
         }
         else {

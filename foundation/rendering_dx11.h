@@ -44,6 +44,7 @@ namespace foundation {
         auto getUVSize() const -> math::vector2f override;
 
         auto getShaderResourceView() const -> ID3D11ShaderResourceView *;
+        auto getNativeTexture() const -> ID3D11Texture2D *;
 
     private:
         ComPtr<ID3D11Texture2D> _texture;
@@ -71,7 +72,7 @@ namespace foundation {
             ComPtr<ID3D11DepthStencilView> _depthView;
         };
 
-        Direct3D11Target(const RenderTexturePtr *textures, const ComPtr<ID3D11RenderTargetView> *views, std::uint32_t count, const RenderTexturePtr &depth, RenderTextureFormat format, std::uint32_t w, std::uint32_t h);
+        Direct3D11Target(const RenderTexturePtr *textures, const ComPtr<ID3D11RenderTargetView> *views, const ComPtr<ID3D11Texture2D> *msaaTextures, std::uint32_t count, const RenderTexturePtr &depth, const ComPtr<ID3D11DepthStencilView> &depthView, RenderTextureFormat format, std::uint32_t w, std::uint32_t h, std::uint32_t msaa);
         ~Direct3D11Target() override;
 
         auto getWidth() const -> std::uint32_t override;
@@ -80,17 +81,23 @@ namespace foundation {
         auto getTextureCount() const -> std::uint32_t override;
         auto getTexture(unsigned index) const -> const std::shared_ptr<RenderTexture> & override;
         auto getDepth() const -> const std::shared_ptr<RenderTexture> & override;
+        auto getSampleCount() const -> std::uint32_t override;
 
         auto getRenderTargetViews() const -> ID3D11RenderTargetView *const *;
+        auto getDepthStencilView() const -> ID3D11DepthStencilView *;
+        void resolve(const ComPtr<ID3D11DeviceContext1> &context) const;
 
     private:
         RenderTexturePtr _textures[RenderTarget::MAX_TEXTURE_COUNT];
         ComPtr<ID3D11RenderTargetView> _views[RenderTarget::MAX_TEXTURE_COUNT];
+        ComPtr<ID3D11Texture2D> _msaaTextures[RenderTarget::MAX_TEXTURE_COUNT];
         RenderTexturePtr _depth;
+        ComPtr<ID3D11DepthStencilView> _depthView;
         RenderTextureFormat _format;
         std::uint32_t _count;
         std::uint32_t _width;
         std::uint32_t _height;
+        std::uint32_t _msaa;
     };
 
     class Direct3D11Data : public RenderData {
@@ -125,7 +132,7 @@ namespace foundation {
         auto createTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const std::initializer_list<const void *> &mipsData) -> RenderTexturePtr override;
         auto createCubeTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const void *(&faceData)[6]) -> RenderTexturePtr override;
         auto createAtlasTexture(const RenderTexturePtr &texture, const math::vector2i &start, const math::vector2i &size) -> RenderTexturePtr override;
-        auto createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer) -> RenderTargetPtr override;
+        auto createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer, std::uint32_t msaa) -> RenderTargetPtr override;
         auto createData(const InputLayout &layout, const void *data, std::uint32_t vcnt, const std::uint32_t *indexes, std::uint32_t icnt) -> RenderDataPtr override;
 
         auto getBackBufferSize() const -> math::vector2f override;
