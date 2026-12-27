@@ -1646,7 +1646,7 @@ namespace test {
             first = nullptr;
 
             _second = resource::ResourceProvider::instance(api.platform, api.rendering);
-            _second->getOrLoadVoxelMesh(MESH, [this](const Mesh &, const std::vector<std::uint32_t> &, const util::Description &) { _releasedCalls++; });
+            _second->getOrLoadVoxelMesh(MESH, [this](const Mesh &, const std::vector<std::uint32_t> &, const util::Description &) { _releasedCalls += _second == nullptr; });
             api.platform->loadFile((std::string(MESH) + ".vxm").data(), [this, api](ByteDataPtr &&, std::size_t) {
                 _second = nullptr;
                 const resource::ResourceProviderPtr &provider = api.resourceProvider;
