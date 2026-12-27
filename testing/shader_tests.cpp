@@ -1118,6 +1118,50 @@ namespace test {
         return true;
     }
 
+    bool shader_same_member_name_across_blocks_test(const API& api) {
+        // One name shared by a vertex attribute, 'fixed', 'const', 'inout' members, a local variable and a 'fndef' parameter
+        //
+        const char* shaderSrc = R"(
+            fixed {
+                color : float4 = [1.0, 1.0, 1.0, 1.0]
+            }
+            const {
+                color : float4
+            }
+            inout {
+                color : float4
+            }
+            fndef tint(float4 color) -> float4 {
+                return color * const_color * fixed_color;
+            }
+            vssrc {
+                float4 color = vertex_color;
+                output_color = tint(color) + fixed_color;
+                output_position = color * const_color;
+            }
+            fssrc {
+                float4 color = input_color;
+                output_color[0] = tint(color) + const_color;
+            }
+        )";
+        const std::vector<foundation::InputLayout::Attribute> attributes = {
+            {"color", foundation::InputAttributeFormat::FLOAT4}
+        };
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 1,
+            .attributes = attributes
+        };
+        std::string error = "dirty";
+        const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(shaderSrc, layout, error);
+        EXPECT_EQ(vs.empty(), false);
+        EXPECT_EQ(fs.empty(), false);
+        EXPECT_EQ(error.empty(), true);
+        EXPECT_EQ(constLength, 16);
+        EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, layout), nullptr);
+        EXPECT_NOT_EQ(api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4, .attributes = attributes }), nullptr);
+        return true;
+    }
+
     bool shader_error_messages_test(const API& api) {
         // makePlatformShaderSource reports a specific error text for each failure path
         //
@@ -1187,5 +1231,6 @@ namespace test {
         REGISTER_UNIT_TEST(shader_fndef_signature_types_test);
         REGISTER_UNIT_TEST(shader_prefixed_names_after_operators_test);
         REGISTER_UNIT_TEST(shader_error_messages_test);
+        REGISTER_UNIT_TEST(shader_same_member_name_across_blocks_test);
     }
 }
