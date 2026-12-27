@@ -666,6 +666,17 @@ namespace core {
             _gravity = gravity;
         }
 
+        void setSpaceCellSize(float size) override {
+            _circlesMap = SpaceMapXZ(size);
+            _circlesBySpaceId.clear();
+
+            for (std::shared_ptr<CircleXZImpl> &circle : _circlesXZ) {
+                circle->spaceId = _circlesMap.addObject(circle->transform.v3.xyz, circle->radius);
+                _circlesBySpaceId.resize(std::max(_circlesBySpaceId.size(), std::size_t(circle->spaceId) + 1));
+                _circlesBySpaceId[circle->spaceId] = circle.get();
+            }
+        }
+
         void update(float dtSec) override {
             util::cleanupUnused(_circlesXZ, [this](std::shared_ptr<CircleXZImpl> &circle) {
                 _circlesMap.removeObject(circle->spaceId);
