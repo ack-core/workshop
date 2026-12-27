@@ -526,6 +526,31 @@ module.exports = {
             slider.dispatchEvent(new Event('input'));
         });
     },
+    scenario_particles_start_shape_type_is_changed: async page => {
+        const args = () => [0, 1, 2].map(i => Number(testing_value('inspect_ptc_sshape_arg' + i))).join();
+        await EXPECT_TRUE(page, () => testing_scene_stat().lineSetsCount != null);
+        const lineSets = await page.evaluate(() => testing_scene_stat().lineSetsCount) + 3;
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_20');
+        await ACTION(page, 'node_resource_list', 'emitters/basic');
+        await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'inspect_ptc_sshape_type');
+        await EXPECT_TRUE(page, () => testing_value('inspect_ptc_sshape_type') == '1');
+        for (const i of [0, 1, 2]) {
+            await ACTION(page, 'inspect_ptc_sshape_arg' + i, '8');
+        }
+        await ACTION(page, 'inspect_ptc_sshape_type', '2');
+        await page.evaluate(() => {
+            const slider = document.getElementById('inspect_ptc_time_offset');
+            slider.value = '0.5';
+            slider.dispatchEvent(new Event('input'));
+        });
+        await EXPECT_TRUE(page, () => testing_value('inspect_ptc_sshape_type') == '2');
+        await EXPECT_TRUE(page, `() => (${args})() == '8,8,8'`);
+        await EXPECT_TRUE(page, `() => testing_scene_stat().lineSetsCount == ${lineSets}`);
+        await EXPECT_TRUE(page, () => testing_scene_stat().particleEmittersCount == 1);
+    },
     scenario_raycast_shape_point_is_added: async page => {
         await ACTION(page, 'button_node_new');
         await ACTION(page, 'new_node_30');
