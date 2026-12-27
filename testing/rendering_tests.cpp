@@ -2430,6 +2430,86 @@ namespace test {
 }
 
 namespace test {
+    class rendering_dynamic_data_copied_per_draw_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_dynamic_data_copied_per_draw_test>();
+        }
+        void init(const API &api) override {
+            const char *shaderSrc = R"(
+                inout {
+                    color : float4
+                }
+                vssrc {
+                    output_position = float4(vertex_position, 0.5, 1.0);
+                    output_color = vertex_rgba;
+                }
+                fssrc {
+                    output_color[0] = input_color;
+                }
+            )";
+            const foundation::InputLayout layout = foundation::InputLayout {
+                .attributes = {
+                    {"position", foundation::InputAttributeFormat::FLOAT2},
+                    {"rgba", foundation::InputAttributeFormat::FLOAT4},
+                }
+            };
+            _shader = api.rendering->createShader(shaderSrc, layout);
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+
+                for (std::uint32_t cell = 0; cell < 64; cell++) {
+                    const bool indexed = cell % 2 != 0;
+                    const float x = -0.95f + 0.25f * float(cell % 8), y = 0.95f - 0.25f * float(cell / 8);
+                    const float corners[4][2] = { { x, y }, { x + 0.15f, y }, { x, y - 0.15f }, { x + 0.15f, y - 0.15f } };
+
+                    for (std::uint32_t i = 0; i < 4; i++) {
+                        const std::uint32_t v = indexed ? 3 - i : i;
+                        const math::color c = math::color(cellColor(cell));
+                        _indexes[v] = i;
+                        _vertexes[v * 6 + 0] = corners[i][0];
+                        _vertexes[v * 6 + 1] = corners[i][1];
+                        _vertexes[v * 6 + 2] = c.r;
+                        _vertexes[v * 6 + 3] = c.g;
+                        _vertexes[v * 6 + 4] = c.b;
+                        _vertexes[v * 6 + 5] = 1.0f;
+                    }
+                    rendering.draw(_vertexes.data(), 4, indexed ? _indexes : nullptr, indexed ? 4 : 0);
+                }
+            });
+            std::fill(_vertexes.begin(), _vertexes.end(), 0.0f);
+            std::fill(std::begin(_indexes), std::end(_indexes), 0);
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_shader, nullptr);
+
+            auto isPixel = [frame](std::size_t x, std::size_t y, std::uint32_t rgba) {
+                const std::uint8_t *p = frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+                return p[0] == (rgba & 255) && p[1] == ((rgba >> 8) & 255) && p[2] == ((rgba >> 16) & 255) && p[3] == 255;
+            };
+
+            for (std::uint32_t cell = 0; cell < 64; cell++) {
+                const std::size_t x = 64 * (cell % 8), y = 64 * (cell / 8);
+                EXPECT_TRUE(isPixel(x + 32, y + 32, cellColor(cell)));  // cell's own color
+                EXPECT_TRUE(isPixel(x + 4, y + 4, 0));                  // clear between cells
+            }
+            return true;
+        }
+
+    private:
+        static std::uint32_t cellColor(std::uint32_t cell) {
+            return 0xff000000u | (cell % 2 ? 200u : 100u) << 16 | (28u * (cell / 8 + 1)) << 8 | 28u * (cell % 8 + 1);
+        }
+
+        std::vector<float> _vertexes = std::vector<float>(24);
+        std::uint32_t _indexes[4] = {};
+        foundation::RenderShaderPtr _shader;
+    };
+}
+
+namespace test {
     void registerRenderingTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(rendering_uniquty_test);
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
@@ -2461,5 +2541,6 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_tests", rendering_wireframe_draw_paths_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_vertex_texture_fetch_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_triangle_winding_test);
+        REGISTER_PIXEL_TEST("rendering_tests", rendering_dynamic_data_copied_per_draw_test);
     }
 }
