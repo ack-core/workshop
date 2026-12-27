@@ -1131,6 +1131,147 @@ namespace test {
 }
 
 namespace test {
+    class rendering_target_msaa_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<rendering_target_msaa_test>();
+        }
+        void init(const API &api) override {
+            // Near white triangle with oblique edge over far red quad, both depth tested
+            // Left half: MSAA target (depth override is ignored), right half: target without MSAA
+            //
+            const char *sceneSrc = R"(
+                const {
+                    params : float4
+                    points[4] : float4
+                }
+                vssrc {
+                    output_position = float4(const_points[repeat_ID].xy, const_params.z, 1.0);
+                }
+                fssrc {
+                    output_color[0] = float4(1.0, const_params.x, const_params.x, 1.0);
+                }
+            )";
+            const char *screenSrc = R"(
+                fixed {
+                    quad[4] : float2 = [0.0, 1.0][1.0, 1.0][0.0, -1.0][1.0, -1.0]
+                    uv[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+                }
+                const {
+                    offset : float4
+                }
+                inout {
+                    uv : float2
+                }
+                vssrc {
+                    output_position = float4(fixed_quad[repeat_ID] + const_offset.xy, 0.5, 1.0);
+                    output_uv = fixed_uv[repeat_ID];
+                }
+                fssrc {
+                    output_color[0] = _tex2d(0, input_uv);
+                }
+            )";
+            _sceneShader = api.rendering->createShader(sceneSrc, foundation::InputLayout { .repeat = 4 });
+            _screenShader = api.rendering->createShader(screenSrc, foundation::InputLayout { .repeat = 4 });
+            _msaaTarget = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, SIZE, SIZE, true, 4);
+            _plainTarget = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, SIZE, SIZE, true, 1);
+            _clampedTarget = api.rendering->createRenderTarget(foundation::RenderTextureFormat::RGBA8UN, 1, SIZE, SIZE, false, 64);
+        }
+        void updateAndDraw(const API &api) override {
+            api.rendering->forTarget(_plainTarget, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                drawScene(rendering);
+            });
+            api.rendering->forTarget(_msaaTarget, _plainTarget->getDepth(), math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                drawScene(rendering);
+            });
+            api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
+                drawScreen(rendering, _msaaTarget->getTexture(0), -1.0f);
+                drawScreen(rendering, _plainTarget->getTexture(0), 0.0f);
+            });
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_sceneShader, nullptr);
+            EXPECT_NOT_EQ(_screenShader, nullptr);
+            EXPECT_NOT_EQ(_msaaTarget, nullptr);
+            EXPECT_NOT_EQ(_plainTarget, nullptr);
+            EXPECT_NOT_EQ(_clampedTarget, nullptr);
+            EXPECT_EQ(_msaaTarget->getSampleCount(), 4);
+            EXPECT_EQ(_plainTarget->getSampleCount(), 1);
+            EXPECT_EQ(_clampedTarget->getSampleCount(), 4);
+            EXPECT_EQ(_msaaTarget->getDepth(), nullptr);
+            EXPECT_NOT_EQ(_plainTarget->getDepth(), nullptr);
+            EXPECT_NOT_EQ(_msaaTarget->getTexture(0), nullptr);
+
+            auto texel = [frame](float screenX, std::uint32_t i, std::uint32_t j) {
+                const std::size_t x = std::size_t(foundation::TESTING_RENDER_WIDTH * (screenX + (float(i) + 0.5f) / float(SIZE)) * 0.5f);
+                const std::size_t y = std::size_t(foundation::TESTING_RENDER_HEIGHT * (float(j) + 0.5f) / float(SIZE));
+                return frame + (y * foundation::TESTING_RENDER_WIDTH + x) * 4;
+            };
+            auto countBlended = [&](float screenX) {
+                std::uint32_t result = 0;
+                for (std::uint32_t j = 0; j < SIZE; j++) {
+                    for (std::uint32_t i = 0; i < SIZE; i++) {
+                        const std::uint8_t *p = texel(screenX, i, j);
+                        if (p[0] != 255 || p[1] != p[2] || p[3] != 255) return std::uint32_t(-1);
+                        result += p[1] > 0 && p[1] < 255 ? 1 : 0;
+                    }
+                }
+                return result;
+            };
+
+            for (float screenX : { 0.0f, 1.0f }) {
+                EXPECT_EQ(texel(screenX, 1, 8)[1], 255);            // near triangle covers far quad
+                EXPECT_EQ(texel(screenX, 14, 1)[1], 0);             // far quad outside triangle
+                EXPECT_EQ(texel(screenX, 14, 14)[1], 0);
+            }
+
+            const std::uint32_t msaaBlended = countBlended(0.0f);
+            EXPECT_TRUE(msaaBlended >= SIZE / 2 &&msaaBlended != std::uint32_t(-1));
+            EXPECT_EQ(countBlended(1.0f), 0);
+            return true;
+        }
+
+    private:
+#ifdef PLATFORM_WASM
+        static constexpr float CLIP_Z_MIN = -1.0f;
+#else
+        static constexpr float CLIP_Z_MIN = 0.0f;
+#endif
+        static constexpr std::uint32_t SIZE = 16;
+
+        struct Constants {
+            math::vector4f params;
+            math::vector4f points[4];
+        };
+
+        // second strip triangle of the near triangle is degenerate
+        //
+        void drawScene(foundation::RenderingInterface &rendering) {
+            const Constants near = { { 1.0f, 0.0f, CLIP_Z_MIN + 0.75f * (1.0f - CLIP_Z_MIN), 0.0f }, { { -1.0f, -1.0f, 0, 0 }, { 1.0f, 0.5f, 0, 0 }, { -1.0f, 1.0f, 0, 0 }, { -1.0f, 1.0f, 0, 0 } } };
+            const Constants far = { { 0.0f, 0.0f, CLIP_Z_MIN + 0.25f * (1.0f - CLIP_Z_MIN), 0.0f }, { { -1.0f, 1.0f, 0, 0 }, { 1.0f, 1.0f, 0, 0 }, { -1.0f, -1.0f, 0, 0 }, { 1.0f, -1.0f, 0, 0 } } };
+            rendering.applyShader(_sceneShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::TEST_AND_WRITE);
+            rendering.applyShaderConstants(&near);
+            rendering.draw(1);
+            rendering.applyShaderConstants(&far);
+            rendering.draw(1);
+        }
+        void drawScreen(foundation::RenderingInterface &rendering, const foundation::RenderTexturePtr &texture, float x) {
+            const math::vector4f offset = { x, 0.0f, 0.0f, 0.0f };
+            rendering.applyShader(_screenShader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
+            rendering.applyShaderConstants(&offset);
+            rendering.applyTextures({ { texture, foundation::SamplerType::NEAREST } });
+            rendering.draw(1);
+        }
+
+        foundation::RenderShaderPtr _sceneShader;
+        foundation::RenderShaderPtr _screenShader;
+        foundation::RenderTargetPtr _msaaTarget;
+        foundation::RenderTargetPtr _plainTarget;
+        foundation::RenderTargetPtr _clampedTarget;
+    };
+}
+
+namespace test {
     class rendering_partial_data_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -2237,6 +2378,7 @@ namespace test {
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_cube_texture_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_cube_texture_face_texels_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_target_depth_sampling_test);
+        REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_target_msaa_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_partial_data_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_indexed_data_test);
         REGISTER_PIXEL_TEST("rendering_objects_tests", rendering_vertex_attribute_formats_test);
