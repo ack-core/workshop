@@ -102,7 +102,8 @@ namespace foundation {
         virtual auto getTextureCount() const -> std::uint32_t = 0;
         virtual auto getTexture(unsigned index) const -> const std::shared_ptr<RenderTexture> & = 0;
         virtual auto getDepth() const -> const std::shared_ptr<RenderTexture> & = 0;
-        
+        virtual auto getSampleCount() const -> std::uint32_t = 0;
+
     public:
         virtual ~RenderTarget() = default;
     };
@@ -234,8 +235,10 @@ namespace foundation {
         // Create render target texture
         // @count       - color targets count
         // @w and @h    - width and height
+        // @msaa        - sample count clamped to [1, 4]. 1 means no MSAA. Multisampled content is resolved into target textures at the end of forTarget
+        //                MSAA target has no sampleable depth: getDepth() returns nullptr
         //
-        virtual auto createRenderTarget(foundation::RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer) -> RenderTargetPtr = 0;
+        virtual auto createRenderTarget(foundation::RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer, std::uint32_t msaa = 1) -> RenderTargetPtr = 0;
         
         // Create static vertex data buffer
         // @layout      - vertex description. Should match the description in shader
@@ -256,7 +259,7 @@ namespace foundation {
         
         // Set target configuration
         // @t           - render target where to perform rendering. Can be nullptr
-        // @d           - Optionally override depth buffer from @target or nullptr. If not null depth buffer won't be cleared
+        // @d           - Optionally override depth buffer from @target or nullptr. If not null depth buffer won't be cleared. Ignored for MSAA @target
         // @rgba        - clear color or nullopt if no clear
         //
         virtual void forTarget(const RenderTargetPtr &target, const RenderTexturePtr &depth, const std::optional<math::color> &rgba, util::callback<void(RenderingInterface &)> &&pass) = 0;

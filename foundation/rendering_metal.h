@@ -79,24 +79,31 @@ namespace foundation {
             id<MTLTexture> _texture;
         };
 
-        MetalTarget(__strong id<MTLTexture> *targets, std::uint32_t count, id<MTLTexture> depth, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h);
+        MetalTarget(__strong id<MTLTexture> *targets, __strong id<MTLTexture> *msaaTargets, std::uint32_t count, id<MTLTexture> depth, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h, std::uint32_t msaa);
         ~MetalTarget() override;
-        
+
         std::uint32_t getWidth() const override;
         std::uint32_t getHeight() const override;
-        
+
         RenderTextureFormat getFormat() const override;
         std::uint32_t getTextureCount() const override;
-        
+
         const std::shared_ptr<RenderTexture> &getTexture(unsigned index) const override;
         const std::shared_ptr<RenderTexture> &getDepth() const override;
-        
+        std::uint32_t getSampleCount() const override;
+
+        id<MTLTexture> getColorAttachment(unsigned index) const;
+        id<MTLTexture> getDepthAttachment() const;
+
     private:
         std::shared_ptr<RenderTexture> _textures[RenderTarget::MAX_TEXTURE_COUNT] = {nullptr};
         std::shared_ptr<RenderTexture> _depth = nullptr;
+        id<MTLTexture> _colorAttachments[RenderTarget::MAX_TEXTURE_COUNT] = {nil};
+        id<MTLTexture> _depthAttachment = nil;
         std::uint32_t _count;
         std::uint32_t _width;
         std::uint32_t _height;
+        std::uint32_t _msaa;
     };
     
     class MetalData : public RenderData {
@@ -130,7 +137,7 @@ namespace foundation {
         RenderTexturePtr createTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const std::initializer_list<const void *> &mipsData) override;
         RenderTexturePtr createCubeTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const void *(&faceData)[6]) override;
         RenderTexturePtr createAtlasTexture(const RenderTexturePtr &texture, const math::vector2i &start, const math::vector2i &size) override;
-        RenderTargetPtr createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer) override;
+        RenderTargetPtr createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer, std::uint32_t msaa) override;
         RenderDataPtr createData(const InputLayout &layout, const void *data, std::uint32_t vcnt, const std::uint32_t *indexes, std::uint32_t icnt) override;
         
         auto getBackBufferSize() const -> math::vector2f override;

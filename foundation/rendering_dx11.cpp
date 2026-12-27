@@ -155,19 +155,26 @@ namespace foundation {
     auto Direct3D11Texture::getShaderResourceView() const -> ID3D11ShaderResourceView * {
         return _view.Get();
     }
+
+    auto Direct3D11Texture::getNativeTexture() const -> ID3D11Texture2D * {
+        return _texture.Get();
+    }
 }
 
 namespace foundation {
-    Direct3D11Target::Direct3D11Target(const RenderTexturePtr *textures, const ComPtr<ID3D11RenderTargetView> *views, std::uint32_t count, const RenderTexturePtr &depth, RenderTextureFormat format, std::uint32_t w, std::uint32_t h)
+    Direct3D11Target::Direct3D11Target(const RenderTexturePtr *textures, const ComPtr<ID3D11RenderTargetView> *views, const ComPtr<ID3D11Texture2D> *msaaTextures, std::uint32_t count, const RenderTexturePtr &depth, const ComPtr<ID3D11DepthStencilView> &depthView, RenderTextureFormat format, std::uint32_t w, std::uint32_t h, std::uint32_t msaa)
         : _depth(depth)
+        , _depthView(depthView)
         , _format(format)
         , _count(count)
         , _width(w)
         , _height(h)
+        , _msaa(msaa)
     {
         for (std::uint32_t i = 0; i < count; i++) {
             _textures[i] = textures[i];
             _views[i] = views[i];
+            _msaaTextures[i] = msaaTextures[i];
         }
         g_statistics.targetsCount++;
     }
@@ -200,8 +207,23 @@ namespace foundation {
         return _depth;
     }
 
+    auto Direct3D11Target::getSampleCount() const -> std::uint32_t {
+        return _msaa;
+    }
+
     auto Direct3D11Target::getRenderTargetViews() const -> ID3D11RenderTargetView *const * {
         return _views[0].GetAddressOf();
+    }
+
+    auto Direct3D11Target::getDepthStencilView() const -> ID3D11DepthStencilView * {
+        return _depthView.Get();
+    }
+
+    void Direct3D11Target::resolve(const ComPtr<ID3D11DeviceContext1> &context) const {
+        for (std::uint32_t i = 0; i < _count && _msaaTextures[i]; i++) {
+            ID3D11Texture2D *result = static_cast<const Direct3D11Texture *>(_textures[i].get())->getNativeTexture();
+            context->ResolveSubresource(result, 0, _msaaTextures[i].Get(), 0, g_textureFormatTable[int(_format)].format);
+        }
     }
 }
 
@@ -631,11 +653,15 @@ namespace foundation {
         return std::make_shared<Direct3D11Texture>(*static_cast<const Direct3D11Texture *>(texture.get()), size.x, size.y, uvStart, uvSize);
     }
 
-    auto Direct3D11Rendering::createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer) -> RenderTargetPtr {
+    auto Direct3D11Rendering::createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer, std::uint32_t msaa) -> RenderTargetPtr {
         HRESULT hresult;
         RenderTexturePtr textures[RenderTarget::MAX_TEXTURE_COUNT];
         ComPtr<ID3D11RenderTargetView> views[RenderTarget::MAX_TEXTURE_COUNT];
+        ComPtr<ID3D11Texture2D> msaaTextures[RenderTarget::MAX_TEXTURE_COUNT];
+        ComPtr<ID3D11DepthStencilView> depthView;
         RenderTexturePtr depth;
+
+        msaa = std::clamp(msaa, 1u, 4u);
 
         D3D11_TEXTURE2D_DESC desc = {};
         desc.Width = w;
@@ -655,16 +681,40 @@ namespace foundation {
                 _platform->logError("[Direct3D11Rendering::createRenderTarget] texture creation failed with result = %p", hresult);
                 return nullptr;
             }
-            _device->CreateRenderTargetView(texture.Get(), nullptr, &views[i]);
             _device->CreateShaderResourceView(texture.Get(), nullptr, &view);
-
             textures[i] = std::make_shared<Direct3D11Texture>(texture, view, format, w, h, 1);
+
+            if (msaa > 1) {
+                D3D11_TEXTURE2D_DESC msaaDesc = desc;
+                msaaDesc.SampleDesc.Count = msaa;
+                msaaDesc.BindFlags = D3D11_BIND_RENDER_TARGET;
+
+                if ((hresult = _device->CreateTexture2D(&msaaDesc, nullptr, &msaaTextures[i])) != S_OK) {
+                    _platform->logError("[Direct3D11Rendering::createRenderTarget] msaa texture creation failed with result = %p", hresult);
+                    return nullptr;
+                }
+                texture = msaaTextures[i];
+            }
+
+            _device->CreateRenderTargetView(texture.Get(), nullptr, &views[i]);
         }
 
-        if (withZBuffer) {
+        if (withZBuffer && msaa > 1) {
+            ComPtr<ID3D11Texture2D> texture;
+
+            desc.Format = DXGI_FORMAT_D32_FLOAT;
+            desc.SampleDesc.Count = msaa;
+            desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+
+            if ((hresult = _device->CreateTexture2D(&desc, nullptr, &texture)) != S_OK) {
+                _platform->logError("[Direct3D11Rendering::createRenderTarget] msaa depth texture creation failed with result = %p", hresult);
+                return nullptr;
+            }
+            _device->CreateDepthStencilView(texture.Get(), nullptr, &depthView);
+        }
+        else if (withZBuffer) {
             ComPtr<ID3D11Texture2D> texture;
             ComPtr<ID3D11ShaderResourceView> view;
-            ComPtr<ID3D11DepthStencilView> depthView;
 
             desc.Format = DXGI_FORMAT_R32_TYPELESS;
             desc.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
@@ -688,7 +738,7 @@ namespace foundation {
             depth = std::make_shared<Direct3D11Target::DepthTexture>(texture, view, depthView, w, h);
         }
 
-        return std::make_shared<Direct3D11Target>(textures, views, textureCount, depth, format, w, h);
+        return std::make_shared<Direct3D11Target>(textures, views, msaaTextures, textureCount, depth, depthView, format, w, h, msaa);
     }
 
     auto Direct3D11Rendering::createData(const InputLayout &layout, const void *data, std::uint32_t vcnt, const std::uint32_t *indexes, std::uint32_t icnt) -> RenderDataPtr {
@@ -745,24 +795,23 @@ namespace foundation {
     void Direct3D11Rendering::forTarget(const RenderTargetPtr &target, const RenderTexturePtr &depth, const std::optional<math::color> &rgba, util::callback<void(RenderingInterface &)> &&pass) {
         ID3D11RenderTargetView *const *rtViews = _defaultRTView.GetAddressOf();
         ID3D11DepthStencilView *depthView = _defaultDepthView.Get();
+        const Direct3D11Target *platformTarget = nullptr;
         std::uint32_t rtCount = 1;
 
         _frameConstants.rtBounds.x = _platform->getScreenWidth();
         _frameConstants.rtBounds.y = _platform->getScreenHeight();
 
         if (target) {
-            const Direct3D11Target *platformTarget = static_cast<const Direct3D11Target *>(target.get());
-            const RenderTexturePtr &targetDepth = platformTarget->getDepth();
-
+            platformTarget = static_cast<const Direct3D11Target *>(target.get());
             rtViews = platformTarget->getRenderTargetViews();
             rtCount = platformTarget->getTextureCount();
-            depthView = targetDepth ? static_cast<const Direct3D11Target::DepthTexture *>(targetDepth.get())->getDepthStencilView() : nullptr;
+            depthView = platformTarget->getDepthStencilView();
 
             _frameConstants.rtBounds.x = float(platformTarget->getWidth());
             _frameConstants.rtBounds.y = float(platformTarget->getHeight());
         }
 
-        if (depth) {
+        if (depth && (platformTarget == nullptr || platformTarget->getSampleCount() == 1)) {
             depthView = static_cast<const Direct3D11Target::DepthTexture *>(depth.get())->getDepthStencilView();
         }
         else if (depthView) {
@@ -795,6 +844,10 @@ namespace foundation {
 
         // release target textures so the next passes can sample them
         _context->OMSetRenderTargets(0, nullptr, nullptr);
+
+        if (platformTarget) {
+            platformTarget->resolve(_context);
+        }
     }
 
     void Direct3D11Rendering::applyShader(const RenderShaderPtr &shader, RenderTopology topology, BlendType blendType, DepthBehavior depthBehavior) {

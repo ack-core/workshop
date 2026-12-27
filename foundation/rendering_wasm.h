@@ -110,7 +110,7 @@ namespace foundation {
             const WebGLId _texture;
         };
 
-        WASMTarget(WebGLId target, const WebGLId *textures, std::uint32_t count, WebGLId depth, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h);
+        WASMTarget(WebGLId target, const WebGLId *textures, std::uint32_t count, WebGLId depth, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h, std::uint32_t msaa);
         ~WASMTarget() override;
         
         auto getWidth() const -> std::uint32_t override;
@@ -119,13 +119,15 @@ namespace foundation {
         auto getTextureCount() const -> std::uint32_t override;
         auto getTexture(unsigned index) const -> const std::shared_ptr<RenderTexture> & override;
         auto getDepth() const -> const std::shared_ptr<RenderTexture> & override;
+        auto getSampleCount() const -> std::uint32_t override;
         auto getWebGLTarget() const -> WebGLId;
-        
+
     private:
         const WebGLId _target;
         const std::uint32_t _count;
         const std::uint32_t _width;
         const std::uint32_t _height;
+        const std::uint32_t _msaa;
 
         std::shared_ptr<RenderTexture> _textures[RenderTarget::MAX_TEXTURE_COUNT] = {nullptr};
         std::shared_ptr<RenderTexture> _depth = nullptr;
@@ -142,7 +144,7 @@ namespace foundation {
         auto createTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const std::initializer_list<const void *> &mipsData) -> RenderTexturePtr override;
         auto createCubeTexture(RenderTextureFormat format, std::uint32_t w, std::uint32_t h, const void *(&faceData)[6]) -> RenderTexturePtr override;
         auto createAtlasTexture(const RenderTexturePtr &texture, const math::vector2i &start, const math::vector2i &size) -> RenderTexturePtr override;
-        auto createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer) -> RenderTargetPtr override;
+        auto createRenderTarget(RenderTextureFormat format, std::uint32_t textureCount, std::uint32_t w, std::uint32_t h, bool withZBuffer, std::uint32_t msaa) -> RenderTargetPtr override;
         auto createData(const InputLayout &layout, const void *data, std::uint32_t vcnt, const std::uint32_t *indexes, std::uint32_t icnt) -> RenderDataPtr override;
         
         auto getBackBufferSize() const -> math::vector2f override;

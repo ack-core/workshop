@@ -415,16 +415,16 @@ const imports = {
             gltextures[glTextureIDCounter] = texture;
             return glTextureIDCounter++;
         },
-        webgl_createTarget(format, internal, type, w, h, count, enableDepth, textures) {
+        webgl_createTarget(format, internal, type, w, h, count, enableDepth, msaa, textures) {
             const texarray = new Uint32Array(memory.buffer, textures, count + 1);
             const frameBuffer = glcontext.createFramebuffer();
 
             texarray[0] = 0;
             glcontext.bindFramebuffer(glcontext.FRAMEBUFFER, frameBuffer);
             glcontext.activeTexture(glcontext.TEXTURE0);
-            var result = {fb: frameBuffer, depth: null, attachments: []};
+            var result = {fb: frameBuffer, depth: null, attachments: [], w: w, h: h, msaaFb: null, renderbuffers: []};
 
-            if (enableDepth) {
+            if (enableDepth && msaa == 1) {
                 const texture = glcontext.createTexture();
                 glcontext.bindTexture(glcontext.TEXTURE_2D, texture);
                 glcontext.texStorage2D(glcontext.TEXTURE_2D, 1, glcontext.DEPTH_COMPONENT32F, w, h);
@@ -443,6 +443,24 @@ const imports = {
                 gltextures[glTextureIDCounter] = texture;
                 texarray[i + 1] = glTextureIDCounter++;
                 result.attachments[i] = glcontext.COLOR_ATTACHMENT0 + i;
+            }
+            if (msaa > 1) {
+                const createRenderbuffer = (attachment, internal) => {
+                    const renderbuffer = glcontext.createRenderbuffer();
+                    glcontext.bindRenderbuffer(glcontext.RENDERBUFFER, renderbuffer);
+                    glcontext.renderbufferStorageMultisample(glcontext.RENDERBUFFER, msaa, internal, w, h);
+                    glcontext.framebufferRenderbuffer(glcontext.FRAMEBUFFER, attachment, glcontext.RENDERBUFFER, renderbuffer);
+                    result.renderbuffers.push(renderbuffer);
+                };
+
+                result.msaaFb = glcontext.createFramebuffer();
+                glcontext.bindFramebuffer(glcontext.FRAMEBUFFER, result.msaaFb);
+                result.attachments.forEach(attachment => createRenderbuffer(attachment, internal));
+
+                if (enableDepth) {
+                    createRenderbuffer(glcontext.DEPTH_ATTACHMENT, glcontext.DEPTH_COMPONENT32F);
+                }
+                glcontext.bindRenderbuffer(glcontext.RENDERBUFFER, null);
             }
             if (glcontext.checkFramebufferStatus(glcontext.FRAMEBUFFER) != glcontext.FRAMEBUFFER_COMPLETE) {
                 printError("[WebGL] Framebuffer is not complete");
@@ -473,6 +491,8 @@ const imports = {
         webgl_deleteTarget(id) {
             const target = glframebuffers[id]
             glcontext.deleteFramebuffer(target.fb);
+            glcontext.deleteFramebuffer(target.msaaFb);
+            target.renderbuffers.forEach(renderbuffer => glcontext.deleteRenderbuffer(renderbuffer));
             glframebuffers[id] = null;
         },
         webgl_readPixels(ptr, w, h) {
@@ -494,7 +514,7 @@ const imports = {
         },
         webgl_beginTarget: function(frameBufferID, depth, mask, r, g, b, a, d) {
             const target = glframebuffers[frameBufferID];
-            glcontext.bindFramebuffer(glcontext.FRAMEBUFFER, target.fb);
+            glcontext.bindFramebuffer(glcontext.FRAMEBUFFER, target.msaaFb ?? target.fb);
             glcontext.disable(glcontext.SCISSOR_TEST);
             
             if (depth) {
@@ -520,6 +540,18 @@ const imports = {
             const target = glframebuffers[frameBufferID];
             if (depth) {
                 glcontext.framebufferTexture2D(glcontext.FRAMEBUFFER, glcontext.DEPTH_ATTACHMENT, glcontext.TEXTURE_2D, target.depth, 0);
+                glcontext.bindFramebuffer(glcontext.FRAMEBUFFER, null);
+            }
+            if (target.msaaFb) {
+                glcontext.disable(glcontext.SCISSOR_TEST);
+                glcontext.bindFramebuffer(glcontext.READ_FRAMEBUFFER, target.msaaFb);
+                glcontext.bindFramebuffer(glcontext.DRAW_FRAMEBUFFER, target.fb);
+
+                for (const attachment of target.attachments) {
+                    glcontext.readBuffer(attachment);
+                    glcontext.drawBuffers(target.attachments.map(a => a == attachment ? a : glcontext.NONE));
+                    glcontext.blitFramebuffer(0, 0, target.w, target.h, 0, 0, target.w, target.h, glcontext.COLOR_BUFFER_BIT, glcontext.NEAREST);
+                }
                 glcontext.bindFramebuffer(glcontext.FRAMEBUFFER, null);
             }
         },

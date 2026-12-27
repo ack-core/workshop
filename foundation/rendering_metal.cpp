@@ -33,11 +33,12 @@ namespace {
     
     const std::string &generateRenderPipelineStateName(const foundation::MetalShader *platformShader, const foundation::MetalTarget *platformTarget, foundation::BlendType blendType) {
         static std::string buffer = std::string(1024, 0);
-        strcpy(buffer.data(), "r0_b0_d0_");
-        strcpy(buffer.data() + 9, platformShader->getName().c_str());
+        strcpy(buffer.data(), "r0_b0_d0_s1_");
+        strcpy(buffer.data() + 12, platformShader->getName().c_str());
         buffer[1] = platformTarget ? '0' + int(platformTarget->getTexture(0)->getFormat()) : int(foundation::RenderTextureFormat::RGBA8UN);
         buffer[4] = '0' + int(blendType);
-        buffer[7] = platformTarget && platformTarget->getDepth() == nullptr ? '0' : '1';
+        buffer[7] = platformTarget && platformTarget->getDepthAttachment() == nil ? '0' : '1';
+        buffer[10] = platformTarget ? '0' + platformTarget->getSampleCount() : '1';
         return buffer;
     }
     
@@ -161,15 +162,18 @@ namespace foundation {
 }
 
 namespace foundation {
-    MetalTarget::MetalTarget(__strong id<MTLTexture> *targets, std::uint32_t count, id<MTLTexture> depth, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h)
-        : _count(count)
+    MetalTarget::MetalTarget(__strong id<MTLTexture> *targets, __strong id<MTLTexture> *msaaTargets, std::uint32_t count, id<MTLTexture> depth, RenderTextureFormat fmt, std::uint32_t w, std::uint32_t h, std::uint32_t msaa)
+        : _depthAttachment(depth)
+        , _count(count)
         , _width(w)
         , _height(h)
+        , _msaa(msaa)
     {
         for (unsigned i = 0; i < count; i++) {
             _textures[i] = std::make_shared<RTTexture>(*this, fmt, targets[i]);
+            _colorAttachments[i] = msaa > 1 ? msaaTargets[i] : targets[i];
         }
-        if (depth) {
+        if (depth && msaa == 1) {
             _depth = std::make_shared<RTTexture>(*this, RenderTextureFormat::R32F, depth);
         }
         g_statistics.targetsCount++;
@@ -178,8 +182,10 @@ namespace foundation {
     MetalTarget::~MetalTarget() {
         for (unsigned i = 0; i < _count; i++) {
             _textures[i] = nullptr;
+            _colorAttachments[i] = nil;
         }
         _depth = nullptr;
+        _depthAttachment = nil;
         g_statistics.targetsCount--;
     }
     
@@ -205,6 +211,18 @@ namespace foundation {
     
     const std::shared_ptr<RenderTexture> &MetalTarget::getDepth() const {
         return _depth;
+    }
+
+    std::uint32_t MetalTarget::getSampleCount() const {
+        return _msaa;
+    }
+
+    id<MTLTexture> MetalTarget::getColorAttachment(unsigned index) const {
+        return _colorAttachments[index];
+    }
+
+    id<MTLTexture> MetalTarget::getDepthAttachment() const {
+        return _depthAttachment;
     }
 }
 
@@ -436,11 +454,14 @@ namespace foundation {
         return std::make_shared<MetalTexture>(native, texture->getFormat(), size.x, size.y, texture->getMipCount(), uvStart, uvSize);
     }
     
-    RenderTargetPtr MetalRendering::createRenderTarget(RenderTextureFormat format, std::uint32_t count, std::uint32_t w, std::uint32_t h, bool withZBuffer) {
+    RenderTargetPtr MetalRendering::createRenderTarget(RenderTextureFormat format, std::uint32_t count, std::uint32_t w, std::uint32_t h, bool withZBuffer, std::uint32_t msaa) {
         @autoreleasepool {
             MTLTextureDescriptor *desc = [MTLTextureDescriptor new];
             id<MTLTexture> targets[RenderTarget::MAX_TEXTURE_COUNT] = {nullptr, nullptr, nullptr, nullptr};
-            
+            id<MTLTexture> msaaTargets[RenderTarget::MAX_TEXTURE_COUNT] = {nullptr, nullptr, nullptr, nullptr};
+
+            msaa = std::clamp(msaa, 1u, 4u);
+
             desc.pixelFormat = nativeTextureFormat[int(format)];
             desc.width = w;
             desc.height = h;
@@ -452,19 +473,29 @@ namespace foundation {
                 targets[i] = [_device newTextureWithDescriptor:desc];
             }
 
+            if (msaa > 1) {
+                desc.textureType = MTLTextureType2DMultisample;
+                desc.sampleCount = msaa;
+                desc.usage = MTLTextureUsageRenderTarget;
+
+                for (unsigned i = 0; i < count; i++) {
+                    msaaTargets[i] = [_device newTextureWithDescriptor:desc];
+                }
+            }
+
             id<MTLTexture> depth = nil;
-            
+
             if (withZBuffer) {
                 desc.pixelFormat = MTLPixelFormatDepth32Float;
-                desc.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
+                desc.usage = msaa > 1 ? MTLTextureUsageRenderTarget : MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
                 desc.storageMode = MTLStorageModePrivate;
                 desc.width = w;
                 desc.height = h;
                 desc.mipmapLevelCount = 1;
                 depth = [_device newTextureWithDescriptor:desc];
             }
-            
-            return std::make_shared<MetalTarget>(targets, count, depth, format, w, h);
+
+            return std::make_shared<MetalTarget>(targets, msaaTargets, count, depth, format, w, h, msaa);
         }
     }
     
@@ -521,14 +552,24 @@ namespace foundation {
             }
             
             if (target) {
+                const MetalTarget *platformTarget = static_cast<const MetalTarget *>(target.get());
+                const bool isMSAA = platformTarget->getSampleCount() > 1;
+
                 for (std::uint32_t i = 0; i < target->getTextureCount(); i++) {
-                    renderPassDescriptor.colorAttachments[i].texture = static_cast<const MetalTexBase *>(target->getTexture(i).get())->getNativeTexture();
-                    renderPassDescriptor.colorAttachments[i].storeAction = MTLStoreActionStore;
+                    renderPassDescriptor.colorAttachments[i].texture = platformTarget->getColorAttachment(i);
+                    renderPassDescriptor.colorAttachments[i].storeAction = isMSAA ? MTLStoreActionMultisampleResolve : MTLStoreActionStore;
+                    renderPassDescriptor.colorAttachments[i].resolveTexture = isMSAA ? static_cast<const MetalTexBase *>(target->getTexture(i).get())->getNativeTexture() : nil;
                     renderPassDescriptor.colorAttachments[i].loadAction = colorClearAction;
                     renderPassDescriptor.colorAttachments[i].clearColor = colorClearValue;
                 }
-                
-                if (depth == nullptr && target->getDepth()) {
+
+                if (isMSAA) {
+                    renderPassDescriptor.depthAttachment.texture = platformTarget->getDepthAttachment();
+                    renderPassDescriptor.depthAttachment.loadAction = MTLLoadActionClear;
+                    renderPassDescriptor.depthAttachment.storeAction = MTLStoreActionDontCare;
+                    renderPassDescriptor.depthAttachment.clearDepth = 0.0;
+                }
+                else if (depth == nullptr && target->getDepth()) {
                     renderPassDescriptor.depthAttachment.texture = static_cast<const MetalTexBase *>(target->getDepth().get())->getNativeTexture();
                     renderPassDescriptor.depthAttachment.storeAction = MTLStoreActionStore;
                 }
@@ -614,9 +655,10 @@ namespace foundation {
                             desc.colorAttachments[i].pixelFormat = nativeTextureFormat[int(platformTarget->getTexture(0)->getFormat())];
                             initializeBlendOptions[int(blendType)](desc.colorAttachments[i]);
                         }
-                        if (platformTarget->getDepth()) {
+                        if (platformTarget->getDepthAttachment()) {
                             desc.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
                         }
+                        desc.rasterSampleCount = platformTarget->getSampleCount();
                     }
                     else {
                         desc.colorAttachments[0].pixelFormat = _view.colorPixelFormat;
@@ -638,7 +680,7 @@ namespace foundation {
                 
                 if (state) {
                     [_currentRenderCommandEncoder setRenderPipelineState:state];
-                    [_currentRenderCommandEncoder setDepthStencilState:_depthStates[platformTarget && platformTarget->getDepth() == nullptr ? int(DepthBehavior::DISABLED) : int(depthBehavior)]];
+                    [_currentRenderCommandEncoder setDepthStencilState:_depthStates[platformTarget && platformTarget->getDepthAttachment() == nil ? int(DepthBehavior::DISABLED) : int(depthBehavior)]];
                     
                     _currentTopology = topology;
                     _currentShader = shader;
