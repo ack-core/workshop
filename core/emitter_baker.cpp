@@ -305,7 +305,7 @@ namespace {
                 float r = 0.5f * args.x;
 
                 if (fill) { // cube root spreads points evenly over the volume
-                    r *= std::cbrt(float(rnd.getNextRandom() % 10001) / 10000.0f);
+                    r *= float(std::pow(double(rnd.getNextRandom() % 10001) / 10000.0, 1.0 / 3.0));
                 }
 
                 points.emplace_back(math::vector3f(r * xy * std::cosf(phi), r * xy * std::sinf(phi), r * z));
