@@ -39,6 +39,20 @@ namespace game {
                 lineSet->setLine(10, math::vector3f(bbmax.x, bbmin.y, bbmax.z), math::vector3f(bbmax.x, bbmax.y, bbmax.z), {0.7f, 0.7f, 0.0f, alpha});
                 lineSet->setLine(11, math::vector3f(bbmin.x, bbmin.y, bbmax.z), math::vector3f(bbmin.x, bbmax.y, bbmax.z), {0.7f, 0.7f, 0.0f, alpha});
             }
+            else if (type == core::EmitterBaker::ShapeType::SPHERE) {
+                const std::uint32_t segCount = 36;
+                const float r = 0.5f * args.x;
+                lineSet->clear();
+                for (std::uint32_t i = 0; i < segCount; i++) {
+                    const float a0 = 2.0f * MATH_PI * float(i) / float(segCount);
+                    const float a1 = 2.0f * MATH_PI * float(i + 1) / float(segCount);
+                    const float c0 = r * std::cosf(a0), s0 = r * std::sinf(a0);
+                    const float c1 = r * std::cosf(a1), s1 = r * std::sinf(a1);
+                    lineSet->setLine(i, math::vector3f(c0, s0, 0.0f), math::vector3f(c1, s1, 0.0f), {0.7f, 0.7f, 0.0f, 0.6f});
+                    lineSet->setLine(segCount + i, math::vector3f(c0, 0.0f, s0), math::vector3f(c1, 0.0f, s1), {0.7f, 0.7f, 0.0f, 0.6f});
+                    lineSet->setLine(2 * segCount + i, math::vector3f(0.0f, c0, s0), math::vector3f(0.0f, c1, s1), {0.7f, 0.7f, 0.0f, 0.6f});
+                }
+            }
         }
         auto getOffsetTime(const EditorNodeParticles &node) -> float {
             const util::Description &desc = node.currentDesc.value();
