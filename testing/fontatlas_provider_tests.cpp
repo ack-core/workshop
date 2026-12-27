@@ -1123,9 +1123,9 @@ namespace test {
             _shader = api.rendering->createShader(shaderSrc, foundation::InputLayout { .repeat = 4 });
 
             const resource::FontAtlasProviderPtr &fonts = api.fontAtlasProvider;
-            fonts->prepareFontAtlas(TEXT, FONT_SIZE, 0, [this, fonts]() {
+            fonts->prepareFontAtlas(_text, FONT_SIZE, 0, [this, fonts]() {
                 fonts->prepareFontAtlas("O", FONT_SIZE, BLUR, [this, fonts]() {
-                    fonts->getTextFontAtlas(TEXT, FONT_SIZE, 0, _chars);
+                    fonts->getTextFontAtlas(_text, FONT_SIZE, 0, _chars);
                     _texture = fonts->getTextFontAtlas("O", FONT_SIZE, BLUR, _blurred);
                 });
             });
@@ -1139,7 +1139,6 @@ namespace test {
         }
 
     protected:
-        static constexpr const char *TEXT = "OIl-";
         static constexpr std::uint8_t FONT_SIZE = 48;
         static constexpr int BLUR = 3;
 
@@ -1161,6 +1160,7 @@ namespace test {
             return result;
         }
 
+        const char *_text = "OIl-";
         foundation::RenderShaderPtr _shader;
         foundation::RenderTexturePtr _texture;
         std::vector<resource::FontCharInfo> _chars, _blurred;
@@ -1255,6 +1255,47 @@ namespace test {
             return true;
         }
     };
+
+    class fontatlas_provider_non_ascii_glyph_texels_test : public fontatlas_provider_glyph_texels_test_base {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<fontatlas_provider_non_ascii_glyph_texels_test>();
+        }
+        fontatlas_provider_non_ascii_glyph_texels_test() {
+            _text = "\xD0\x96\xD1\x8F\xE2\x82\xAC" "Co";
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_chars.size(), 5);
+            for (const resource::FontCharInfo &ch : _chars) {
+                const Rect rc(ch);
+                EXPECT_LT(0.0f, ch.pxSize.x);
+                EXPECT_LT(0.0f, ch.pxSize.y);
+                EXPECT_EQ(maxIn(frame, rc.l, rc.t, rc.r, rc.b), 255);
+                EXPECT_EQ(maxIn(frame, rc.l - 1, rc.t - 1, rc.r + 1, rc.t), 0);
+                EXPECT_EQ(maxIn(frame, rc.l - 1, rc.b, rc.r + 1, rc.b + 1), 0);
+                EXPECT_EQ(maxIn(frame, rc.l - 1, rc.t, rc.l, rc.b), 0);
+                EXPECT_EQ(maxIn(frame, rc.r, rc.t, rc.r + 1, rc.b), 0);
+            }
+
+            const resource::FontCharInfo &zhe = _chars[0], &ya = _chars[1], &euro = _chars[2], &C = _chars[3], &o = _chars[4];
+            EXPECT_LT(ya.pxSize.x, zhe.pxSize.x);
+            EXPECT_LT(o.pxSize.y, zhe.pxSize.y);
+            EXPECT_LT(zhe.voffset, ya.voffset);
+            EXPECT_LT(std::abs(zhe.voffset + zhe.pxSize.y - ya.voffset - ya.pxSize.y), 1.01f);
+            EXPECT_LT(std::abs(euro.pxSize.y - C.pxSize.y), 2.01f);
+
+            const Rect e(euro), c(C);
+            int differentTexels = 0;
+            for (int y = 0; y < std::min(e.b - e.t, c.b - c.t); y++) {
+                for (int x = 0; x < std::min(e.r - e.l, c.r - c.l); x++) {
+                    differentTexels += texel(frame, e.l + x, e.t + y) != texel(frame, c.l + x, c.t + y) ? 1 : 0;
+                }
+            }
+            EXPECT_LT(20, differentTexels);
+            return true;
+        }
+    };
 }
 
 namespace test {
@@ -1275,6 +1316,7 @@ namespace test {
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_texture_content_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_glyph_shapes_texels_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_blur_glyph_texels_test);
+        REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_non_ascii_glyph_texels_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_atlas_test);
         REGISTER_SCREENSHOT_TEST("fontatlas_provider_tests", fontatlas_provider_blur_levels_atlas_test);
