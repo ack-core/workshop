@@ -887,6 +887,36 @@ namespace test {
         return true;
     }
 
+    bool util_description_mixed_type_name_accessors_test(const API &api) {
+        util::Description desc = util::Description::parse("a : integer = 1 a : string = \"x\" a { b : bool = true }");
+        EXPECT_EQ(desc.size(), 3u);
+        EXPECT_EQ(*desc.getInteger("a"), 1);
+        EXPECT_EQ(desc.getString("a"), nullptr);
+        EXPECT_EQ(desc.getDescription("a"), nullptr);
+        EXPECT_EQ(desc.getString("a", "def"), "def");
+
+        EXPECT_FALSE(desc.setString("a", "y"));
+        EXPECT_FALSE(desc.setString("a", "y", false));
+        EXPECT_EQ(desc.setDescription("a"), nullptr);
+        EXPECT_EQ(desc.size(), 3u);
+        EXPECT_EQ(desc.getStrings("a"), std::vector<std::string>({"x"}));
+
+        EXPECT_TRUE(desc.setInteger("a", 5));
+        EXPECT_EQ(desc.size(), 3u);
+        EXPECT_EQ(desc.getIntegers("a"), std::vector<std::int64_t>({5}));
+
+        EXPECT_EQ(desc.getStrings().at("a"), "x");
+        EXPECT_TRUE(*desc.getDescriptions().at("a")->getBool("b"));
+
+        util::Description block;
+        block.setDescription("a");
+        EXPECT_FALSE(block.setInteger("a", 1));
+        EXPECT_FALSE(block.setInteger("a", 1, false));
+        EXPECT_EQ(block.size(), 1u);
+
+        return true;
+    }
+
     bool util_description_serialize_repeated_blocks_test(const API &api) {
         const std::string text = util::Description::serialize(util::Description::parse(
             "item { x : integer[2] = 1 2 tag : string = \"a\" sub { y : number = 0.5 } sub { y : number = 1.5 } } "
@@ -2075,6 +2105,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_description_serialize_test);
         REGISTER_UNIT_TEST(util_description_serialize_text_test);
         REGISTER_UNIT_TEST(util_description_serialize_mixed_types_test);
+        REGISTER_UNIT_TEST(util_description_mixed_type_name_accessors_test);
         REGISTER_UNIT_TEST(util_description_serialize_repeated_blocks_test);
         REGISTER_UNIT_TEST(util_description_collections_test);
         REGISTER_UNIT_TEST(util_description_typed_arrays_parse_test);
