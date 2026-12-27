@@ -364,6 +364,46 @@ namespace test {
         return true;
     }
 
+    bool shader_const_block_arrays_test(const API& api) {
+        // 'const' arrays of matrix4, int4 and uint4 are dynamically indexable in vssrc, fssrc and fndef code
+        //
+        const std::string code = R"(
+            fndef maskOf(int1 index) -> uint4 { return const_masks[index & 0x1]; }
+            vssrc {
+                float4 position = float4(const_tint.xyz, float1(maskOf(repeat_ID).x));
+                output_position = _transform(position, const_bones[const_ids[repeat_ID & 0x3].x & 0x7]);
+            }
+            fssrc {
+                int1 index = int1(_fragcoord().x) & 0x7;
+                float4 color = _transform(const_tint, const_bones[index]);
+                output_color[0] = color * float1(const_ids[index & 0x3].y) * float1(maskOf(index).z);
+            }
+        )";
+        const std::string direct = "const { bones[8] : matrix4 ids[4] : int4 masks[2] : uint4 tint : float4 }" + code;
+        const std::string reordered = "const { tint : float4 masks[2] : uint4 ids[4] : int4 bones[8] : matrix4 }" + code;
+        const foundation::InputLayout layout = foundation::InputLayout {
+            .repeat = 4
+        };
+        const auto lengthOf = [&layout](const std::string &src) {
+            std::string error = "dirty";
+            const auto &[vs, fs, constLength] = foundation::makePlatformShaderSource(src.data(), layout, error);
+            return vs.empty() || fs.empty() || !error.empty() ? -1 : int(constLength);
+        };
+        const std::string trivial = " vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); } fssrc { output_color[0] = float4(1.0, 1.0, 1.0, 1.0); }";
+        const std::string single = "const { a[1] : matrix4 }" + trivial;
+        const std::string integers = "const { b[3] : uint4 c[3] : int4 }" + trivial;
+
+        EXPECT_EQ(lengthOf(direct), 624);
+        EXPECT_NOT_EQ(api.rendering->createShader(direct.data(), layout), nullptr);
+        EXPECT_EQ(lengthOf(reordered), 624);
+        EXPECT_NOT_EQ(api.rendering->createShader(reordered.data(), layout), nullptr);
+        EXPECT_EQ(lengthOf(single), 64);
+        EXPECT_NOT_EQ(api.rendering->createShader(single.data(), layout), nullptr);
+        EXPECT_EQ(lengthOf(integers), 96);
+        EXPECT_NOT_EQ(api.rendering->createShader(integers.data(), layout), nullptr);
+        return true;
+    }
+
     bool shader_ill_formed_source_result_test(const API& api) {
         // makePlatformShaderSource returns empty sources, zero length and an error for ill-formed shaders
         //
@@ -1168,6 +1208,7 @@ namespace test {
         REGISTER_UNIT_TEST(shader_fixed_array_count_mismatch_test);
         REGISTER_UNIT_TEST(shader_const_block_test);
         REGISTER_UNIT_TEST(shader_const_block_length_test);
+        REGISTER_UNIT_TEST(shader_const_block_arrays_test);
         REGISTER_UNIT_TEST(shader_ill_formed_source_result_test);
         REGISTER_UNIT_TEST(shader_inout_block_test);
         REGISTER_UNIT_TEST(shader_inout_block_remaining_types_test);
