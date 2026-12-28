@@ -223,6 +223,7 @@ elseif (PLATFORM STREQUAL "PLATFORM_IOS" OR PLATFORM STREQUAL "PLATFORM_MAC")
 
 	target_link_libraries(app PUBLIC "-framework Metal")
 	target_link_libraries(app PUBLIC "-framework MetalKit")
+	target_link_libraries(app PUBLIC "-framework GameController")
 
 	if (PLATFORM STREQUAL "PLATFORM_IOS")
 		target_link_libraries(app PUBLIC "-framework UIKit")
@@ -262,7 +263,7 @@ elseif (PLATFORM STREQUAL "PLATFORM_WASM")
 	endif()
 	target_link_options(app PUBLIC --export=initialize --export=deinitialize --export=malloc --export=free)
 	target_link_options(app PUBLIC --export=updateFrame --export=fileLoaded --export=fileSaved --export=taskExecute --export=taskComplete)
-	target_link_options(app PUBLIC --export=pointerEvent --export=editorEvent --export=resized --export=keyboardEvent --export=wheelEvent)
+	target_link_options(app PUBLIC --export=pointerEvent --export=editorEvent --export=resized --export=keyboardEvent --export=wheelEvent --export=gamepadEvent)
 endif()
 
 

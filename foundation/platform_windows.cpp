@@ -1,6 +1,5 @@
 
 // TODO:
-// + gamepad
 // + text input
 
 #ifdef PLATFORM_WINDOWS
@@ -21,8 +20,11 @@
 #define WIN32_LEAN_AND_MEAN
 
 #include <d3d11_1.h>
+#include <Xinput.h>
 
 #include "platform_windows.h"
+
+#pragma comment(lib, "xinput.lib")
 
 namespace {
     const wchar_t *APP_CLASS_NAME = L"Application";
@@ -35,6 +37,8 @@ namespace {
     const unsigned APP_HEIGHT = 720;
 #endif
     const unsigned BUFFER_SIZE = 65536;
+    const unsigned GAMEPAD_RECONNECT_FRAMES = 60;
+    const float GAMEPAD_DEAD_ZONE = 0.15f;
 
     unsigned g_width = APP_WIDTH;
     unsigned g_height = APP_HEIGHT;
@@ -53,7 +57,17 @@ namespace {
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const std::string &, const std::string &)>>> g_editorHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformPointerEventArgs &)>>> g_pointerHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformKeyboardEventArgs &)>>> g_keyboardHandlers;
+    std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformGamepadEventArgs &)>>> g_gamepadHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<void()>>> g_resizeHandlers;
+
+    struct GamepadState {
+        foundation::PlatformGamepadEventArgs args;
+        bool menu = false;
+        bool connected = false;
+    };
+
+    GamepadState g_gamepads[XUSER_MAX_COUNT];
+    unsigned g_gamepadFrame = 0;
 
     std::vector<std::unique_ptr<foundation::AsyncTask>> g_foregroundQueue;
     std::mutex g_foregroundMutex;
@@ -173,6 +187,62 @@ namespace {
 
         if (translateKey(vk, args.key)) {
             dispatchHandlers(g_keyboardHandlers, args);
+        }
+    }
+
+    math::vector2f gamepadAxis(SHORT x, SHORT y) {
+        const math::vector2f axis = math::vector2f(std::max(float(x) / 32767.0f, -1.0f), std::max(float(y) / 32767.0f, -1.0f));
+        return axis.length() > GAMEPAD_DEAD_ZONE ? axis : math::vector2f(0.0f);
+    }
+
+    void gamepadEvent(std::size_t id, GamepadState &state, const GamepadState &current) {
+        using Args = foundation::PlatformGamepadEventArgs;
+        Args args;
+        args.gamepadID = id;
+        args.leftAxis = current.args.leftAxis;
+        args.rightAxis = current.args.rightAxis;
+
+        if (current.args.leftAxis != state.args.leftAxis || current.args.rightAxis != state.args.rightAxis) {
+            args.type = Args::EventType::AXIS;
+            dispatchHandlers(g_gamepadHandlers, args);
+        }
+        for (Args::Buttons Args::*set : {&Args::left, &Args::right}) {
+            for (bool Args::Buttons::*button : {&Args::Buttons::north, &Args::Buttons::east, &Args::Buttons::west, &Args::Buttons::south}) {
+                if ((current.args.*set).*button != (state.args.*set).*button) {
+                    Args buttonArgs = args;
+                    buttonArgs.type = (current.args.*set).*button ? Args::EventType::PRESSED : Args::EventType::RELEASED;
+                    (buttonArgs.*set).*button = true;
+                    dispatchHandlers(g_gamepadHandlers, buttonArgs);
+                }
+            }
+        }
+        if (current.menu && !state.menu) {
+            args.type = Args::EventType::MENU;
+            dispatchHandlers(g_gamepadHandlers, args);
+        }
+
+        state = current;
+    }
+
+    void pollGamepads() {
+        const bool reconnect = g_gamepadFrame++ % GAMEPAD_RECONNECT_FRAMES == 0; // XInputGetState is slow on empty slots
+
+        for (DWORD i = 0; i < XUSER_MAX_COUNT; i++) {
+            XINPUT_STATE input = {};
+            GamepadState current;
+
+            if ((g_gamepads[i].connected || reconnect) && ::XInputGetState(i, &input) == ERROR_SUCCESS) {
+                const XINPUT_GAMEPAD &pad = input.Gamepad;
+                const auto pressed = [&pad](WORD button) { return (pad.wButtons & button) != 0; };
+
+                current.connected = true;
+                current.menu = pressed(XINPUT_GAMEPAD_START);
+                current.args.leftAxis = gamepadAxis(pad.sThumbLX, pad.sThumbLY);
+                current.args.rightAxis = gamepadAxis(pad.sThumbRX, pad.sThumbRY);
+                current.args.left = { pressed(XINPUT_GAMEPAD_DPAD_UP), pressed(XINPUT_GAMEPAD_DPAD_RIGHT), pressed(XINPUT_GAMEPAD_DPAD_LEFT), pressed(XINPUT_GAMEPAD_DPAD_DOWN) };
+                current.args.right = { pressed(XINPUT_GAMEPAD_Y), pressed(XINPUT_GAMEPAD_B), pressed(XINPUT_GAMEPAD_X), pressed(XINPUT_GAMEPAD_A) };
+            }
+            gamepadEvent(i, g_gamepads[i], current);
         }
     }
 
@@ -504,7 +574,7 @@ namespace foundation {
         return addHandler(g_pointerHandlers, std::move(handler), setTop);
     }
     EventHandlerToken WindowsPlatform::addGamepadEventHandler(util::callback<bool(const PlatformGamepadEventArgs &)> &&handler, bool setTop) {
-        return nullptr;
+        return addHandler(g_gamepadHandlers, std::move(handler), setTop);
     }
     EventHandlerToken WindowsPlatform::addResizeHandler(util::callback<void()> &&handler) {
         return addHandler(g_resizeHandlers, std::move(handler), false);
@@ -514,6 +584,7 @@ namespace foundation {
         removeHandler(g_editorHandlers, token);
         removeHandler(g_pointerHandlers, token);
         removeHandler(g_keyboardHandlers, token);
+        removeHandler(g_gamepadHandlers, token);
         removeHandler(g_resizeHandlers, token);
     }
 
@@ -614,7 +685,7 @@ namespace foundation {
         const auto count = [](const auto &list) {
             return std::count_if(list.begin(), list.end(), [](const auto &item) { return item.first != INVALID_EVENT_TOKEN; });
         };
-        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers) + count(g_resizeHandlers);
+        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers) + count(g_gamepadHandlers) + count(g_resizeHandlers);
         return g_statistics;
     }
 }
@@ -670,11 +741,13 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
         auto curFrameTime = std::chrono::high_resolution_clock::now();
         float dt = std::chrono::duration<float>(curFrameTime - prevFrameTime).count();
 
+        pollGamepads();
+
         if (g_updateAndDraw) {
             g_updateAndDraw(dt);
         }
 
-        cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_resizeHandlers);
+        cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_gamepadHandlers, g_resizeHandlers);
         prevFrameTime = curFrameTime;
     }
 

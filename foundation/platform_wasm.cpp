@@ -158,6 +158,7 @@ namespace {
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const std::string &, const std::string &)>>> g_editorHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformPointerEventArgs &)>>> g_pointerHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformKeyboardEventArgs &)>>> g_keyboardHandlers;
+    std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformGamepadEventArgs &)>>> g_gamepadHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<void()>>> g_resizeHandlers;
 
     util::callback<void(float)> g_updateAndDraw;
@@ -315,7 +316,14 @@ namespace foundation {
         return token;
     }
     EventHandlerToken WASMPlatform::addGamepadEventHandler(util::callback<bool(const PlatformGamepadEventArgs &)> &&handler, bool setTop) {
-        return nullptr;
+        EventHandlerToken token = g_tokenCounter++;
+        if (setTop) {
+            g_gamepadHandlers.emplace_front(std::make_pair(token, std::move(handler)));
+        }
+        else {
+            g_gamepadHandlers.emplace_back(std::make_pair(token, std::move(handler)));
+        }
+        return token;
     }
     EventHandlerToken WASMPlatform::addResizeHandler(util::callback<void()> &&handler) {
         EventHandlerToken token = g_tokenCounter++;
@@ -327,6 +335,7 @@ namespace foundation {
         removeHandler(g_editorHandlers, token);
         removeHandler(g_pointerHandlers, token);
         removeHandler(g_keyboardHandlers, token);
+        removeHandler(g_gamepadHandlers, token);
         removeHandler(g_resizeHandlers, token);
     }
 
@@ -352,7 +361,7 @@ namespace foundation {
         const auto count = [](const auto &list) {
             return std::count_if(list.begin(), list.end(), [](const auto &item) { return item.first != INVALID_EVENT_TOKEN; });
         };
-        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers) + count(g_resizeHandlers);
+        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers) + count(g_gamepadHandlers) + count(g_resizeHandlers);
         return g_statistics;
     }
     
@@ -464,7 +473,7 @@ extern "C" {
         if (g_updateAndDraw) {
             g_updateAndDraw(dt);
         }
-        cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_resizeHandlers);
+        cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_gamepadHandlers, g_resizeHandlers);
     }
     void resized(std::uint32_t w, std::uint32_t h, float pixelRatio) {
         g_width = w;
@@ -543,6 +552,24 @@ extern "C" {
             };
             args.flags.wheel = increment;
             dispatchHandlers(g_pointerHandlers, args);
+        }
+    }
+    void gamepadEvent(std::uint32_t id, foundation::PlatformGamepadEventArgs::EventType type, float lx, float ly, float rx, float ry, std::uint32_t button) {
+        if (auto p = g_instance.lock()) {
+            foundation::PlatformGamepadEventArgs args = {
+                .type = type,
+                .gamepadID = id,
+                .leftAxis = {lx, ly},
+                .rightAxis = {rx, ry}
+            };
+            bool *buttons[] = {
+                &args.left.north, &args.left.east, &args.left.west, &args.left.south,
+                &args.right.north, &args.right.east, &args.right.west, &args.right.south
+            };
+            if (button < std::size(buttons)) {
+                *buttons[button] = true;
+            }
+            dispatchHandlers(g_gamepadHandlers, args);
         }
     }
 }

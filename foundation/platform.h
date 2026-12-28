@@ -66,9 +66,27 @@ namespace foundation {
         }
         flags;
     };
-  
-    // TODO:
-    struct PlatformGamepadEventArgs {};
+    struct PlatformGamepadEventArgs {
+        enum class EventType : std::uint32_t {
+            AXIS,
+            PRESSED,
+            RELEASED,
+            MENU
+        };
+        struct Buttons {
+            bool north = false;
+            bool east = false;
+            bool west = false;
+            bool south = false;
+        };
+
+        EventType type = EventType::AXIS;
+        std::size_t gamepadID = 0;
+        math::vector2f leftAxis = 0.0f;  // [-1, 1], y is up
+        math::vector2f rightAxis = 0.0f;
+        Buttons left;  // d-pad
+        Buttons right; // face buttons
+    };
     
     // Classes to control asynchronous work
     //
