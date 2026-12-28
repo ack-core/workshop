@@ -16,6 +16,7 @@ namespace core {
         enum class ShapeType {
             DISK = 1,     // args: radius
             BOX,          // args: x-size, y-size, z-size
+            SPHERE,       // args: diameter
             MESH          // args: unused
         };
         enum class ShapeDistribution {

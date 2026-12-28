@@ -187,7 +187,10 @@ namespace {
         else if (type == core::EmitterBaker::ShapeType::BOX) {
             return args.max();
         }
-        
+        else if (type == core::EmitterBaker::ShapeType::SPHERE) {
+            return args.x;
+        }
+
         return 0.0f;
     }
     void Shape::generate(const math::vector3f &dir, std::size_t randomSeed, std::size_t amount) {
@@ -290,6 +293,22 @@ namespace {
                     }
                 }
 
+            }
+        }
+        else if (type == core::EmitterBaker::ShapeType::SPHERE) {
+            points.clear();
+
+            for (std::size_t i = 0; i < amount; i++) {
+                const float z = rnd.getNextRandomF();
+                const float phi = MATH_PI * rnd.getNextRandomF();
+                const float xy = std::sqrt(1.0f - z * z);
+                float r = 0.5f * args.x;
+
+                if (fill) { // cube root spreads points evenly over the volume
+                    r *= float(std::pow(double(rnd.getNextRandom() % 10001) / 10000.0, 1.0 / 3.0));
+                }
+
+                points.emplace_back(math::vector3f(r * xy * std::cosf(phi), r * xy * std::sinf(phi), r * z));
             }
         }
     }

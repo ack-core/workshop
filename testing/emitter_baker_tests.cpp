@@ -430,6 +430,53 @@ namespace test {
         return true;
     }
 
+    bool emitter_baker_sphere_shape_test(const API &api) {
+        // Motionless particles start from sphere of diameter 4: on its surface without fill, inside it with fill
+        //
+        for (bool fill : {false, true}) {
+            util::Description desc = makeEmitterDesc();
+            desc.setInteger("particlesToEmit", 200);
+            desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::SPHERE));
+            desc.setBool("startShapeFill", fill);
+            desc.setVector3f("startShapeArgs", math::vector3f(4.0f, 0.0f, 0.0f));
+            desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+            desc.setVector3f("endShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+            desc.setString("speedGraphData", "0 0 0");
+            core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->refresh();
+
+            const math::vector3f minXYZ = baker->getMinXYZ();
+            const math::vector3f maxXYZ = baker->getMaxXYZ();
+            const math::vector3f range = maxXYZ - minXYZ;
+            for (int i = 0; i < 3; i++) {
+                EXPECT_TRUE(minXYZ.flat[i] >= -2.0f && minXYZ.flat[i] < -1.5f);
+                EXPECT_TRUE(maxXYZ.flat[i] <= 2.0f && maxXYZ.flat[i] > 1.5f);
+            }
+
+            auto decode = [](const std::uint8_t *bytes, float range) {
+                return (float(bytes[0]) + float(bytes[1]) / 255.0f) / 255.0f * range;
+            };
+
+            float minRadius = 2.0f;
+            for (std::uint32_t p = 0; p < 200; p++) {
+                for (std::uint32_t k = 0; k < baker->getMapWidth(); k++) {
+                    if (getMapPixel3(*baker, p, k)[3] & 3) {
+                        const std::uint8_t *m0 = getMapPixel(*baker, p, k, 0);
+                        const std::uint8_t *m1 = getMapPixel(*baker, p, k, 1);
+                        const math::vector3f position = minXYZ + math::vector3f(decode(m0, range.x), decode(m0 + 2, range.y), decode(m1, range.z));
+                        const float radius = position.length();
+                        EXPECT_TRUE(radius < 2.01f);
+                        EXPECT_TRUE(fill || radius > 1.99f);
+                        minRadius = std::min(minRadius, radius);
+                    }
+                }
+            }
+            EXPECT_TRUE(!fill || minRadius < 1.0f);
+        }
+        return true;
+    }
+
     bool emitter_baker_render_options_test(const API &api) {
         // Description keeps orientation, blending and texture from parameters and keeps them if later parameters omit them
         //
@@ -1660,6 +1707,7 @@ namespace test {
         REGISTER_UNIT_TEST(emitter_baker_color_graph_test);
         REGISTER_UNIT_TEST(emitter_baker_texture_index_graph_test);
         REGISTER_UNIT_TEST(emitter_baker_map_position_size_encoding_test);
+        REGISTER_UNIT_TEST(emitter_baker_sphere_shape_test);
         REGISTER_UNIT_TEST(emitter_baker_render_options_test);
         REGISTER_PIXEL_TEST("emitter_baker_tests", emitter_baker_additive_blend_test);
         REGISTER_PIXEL_TEST("emitter_baker_tests", emitter_baker_color_over_lifetime_test);
