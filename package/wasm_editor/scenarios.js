@@ -607,6 +607,25 @@ module.exports = {
         await ACTION(page, 'inspect_raycast_shape_arg_z', '15');
         await EXPECT_TRUE(page, () => ['x', 'y', 'z'].map(k => Number(testing_value('inspect_raycast_shape_arg_' + k))).join() == '10,5,15');
     },
+    scenario_raycast_cylinder_point_is_added: async page => {
+        await EXPECT_TRUE(page, () => testing_scene_stat().lineSetsCount != null);
+        const lineSets = await page.evaluate(() => testing_scene_stat().lineSetsCount);
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_30');
+        await ACTION(page, 'node_resource_list', 'raycast/test_cylinder');
+        await EXPECT_TRUE(page, `() => testing_scene_stat().lineSetsCount == ${lineSets + 2}`);
+        await ACTION(page, 'button_resource_edit');
+        await EXPECT_VISIBLE(page, 'raycast_edit_0');
+        await EXPECT_TRUE(page, () => testing_value('inspect_raycast_shape_type') == '3');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_raycast_shape_pointlist').options.length == 2);
+        await ACTION(page, 'button_raycast_point_add');
+        await EXPECT_TRUE(page, () => document.getElementById('inspect_raycast_shape_pointlist').options.length == 3);
+        await EXPECT_TRUE(page, `() => testing_scene_stat().lineSetsCount == ${lineSets + 3}`);
+        await EXPECT_TRUE(page, () => ['x', 'y'].map(k => Number(testing_value('inspect_raycast_shape_arg_' + k))).join() == '1,1');
+        await ACTION(page, 'inspect_raycast_shape_arg_x', '3');
+        await ACTION(page, 'inspect_raycast_shape_arg_y', '7');
+        await EXPECT_TRUE(page, () => ['x', 'y'].map(k => Number(testing_value('inspect_raycast_shape_arg_' + k))).join() == '3,7');
+    },
     scenario_collision_shape_point_is_added: async page => {
         await EXPECT_TRUE(page, () => testing_scene_stat().lineSetsCount != null);
         const lineSets = await page.evaluate(() => testing_scene_stat().lineSetsCount) + 1;

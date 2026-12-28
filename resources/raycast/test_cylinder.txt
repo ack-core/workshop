@@ -1,0 +1,4 @@
+heights : number[2] = 4.0000  2.0000
+points : vector3f[2] = 0.0000 10.1319 0.0000  0.0000 0.0000 0.0000
+radiuses : number[2] = 5.0000  10.0000
+type : integer = 3
