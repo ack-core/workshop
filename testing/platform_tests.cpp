@@ -482,7 +482,8 @@ namespace test {
             expected += token != foundation::INVALID_EVENT_TOKEN ? 1 : 0;
         }
 
-        EXPECT_LT(initial + 2, expected);
+        EXPECT_LT(initial + 3, expected);
+        EXPECT_NOT_EQ(tokens[4], foundation::INVALID_EVENT_TOKEN);
         EXPECT_EQ(api.platform->getStatistics().eventHandlersCount, expected);
 
         for (foundation::EventHandlerToken token : tokens) {
