@@ -1625,6 +1625,84 @@ namespace test {
 }
 
 namespace test {
+    class resource_provider_destroyed_while_loading_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<resource_provider_destroyed_while_loading_test>();
+        }
+        void init(const API &api) override {
+            using Texture = foundation::RenderTexturePtr;
+            using Mesh = foundation::RenderDataPtr;
+            api.platform->setSuppressOutput(true, false);
+            resource::ResourceProviderPtr first = resource::ResourceProvider::instance(api.platform, api.rendering);
+            first->getOrLoadTexture(TEXTURE, [this](const Texture &) { _releasedCalls++; });
+            first->getOrLoadCubeTexture(CUBE, [this](const Texture &) { _releasedCalls++; });
+            first->getOrLoadVoxelMesh(MESH, [this](const Mesh &, const std::vector<std::uint32_t> &, const util::Description &) { _releasedCalls++; });
+            first->getOrLoadGround(GROUND, [this](const Mesh &, const Texture &, const resource::GroundMapDescription &) { _releasedCalls++; });
+            first->getOrLoadEmitter(EMITTER, [this](const util::Description &, const Texture &, const Texture &) { _releasedCalls++; });
+            first->getOrLoadDescription(DESCRIPTION, [this](const util::Description &) { _releasedCalls++; });
+            first->update(0.0f);
+            _queued = first->getStatistics().queuedCallsCount;
+            first = nullptr;
+
+            _second = resource::ResourceProvider::instance(api.platform, api.rendering);
+            _second->getOrLoadVoxelMesh(MESH, [this](const Mesh &, const std::vector<std::uint32_t> &, const util::Description &) { _releasedCalls += _second == nullptr; });
+            api.platform->loadFile((std::string(MESH) + ".vxm").data(), [this, api](ByteDataPtr &&, std::size_t) {
+                _second = nullptr;
+                const resource::ResourceProviderPtr &provider = api.resourceProvider;
+                provider->removeTexture(TEXTURE);
+                provider->removeCubeTexture(CUBE);
+                provider->removeMesh(MESH);
+                provider->removeGround(GROUND);
+                provider->removeEmitter(EMITTER);
+                provider->removeDescription(DESCRIPTION);
+                provider->getOrLoadTexture(TEXTURE, [this](const Texture &texture) { _texture = texture; });
+                provider->getOrLoadCubeTexture(CUBE, [this](const Texture &texture) { _cube = texture; });
+                provider->getOrLoadVoxelMesh(MESH, [this](const Mesh &, const std::vector<std::uint32_t> &frameOffsets, const util::Description &) {
+                    _frameOffsets = frameOffsets;
+                });
+                provider->getOrLoadGround(GROUND, [this](const Mesh &mesh, const Texture &, const resource::GroundMapDescription &) { _ground = mesh; });
+                provider->getOrLoadEmitter(EMITTER, [this](const util::Description &, const Texture &map, const Texture &) { _emitterMap = map; });
+                provider->getOrLoadDescription(DESCRIPTION, [this](const util::Description &desc) { _descValue = desc.getInteger("i", 0); });
+            });
+        }
+        bool testResult(const API &api) override {
+            EXPECT_EQ(_queued, 5);
+            EXPECT_EQ(_second, nullptr);
+            EXPECT_EQ(_releasedCalls, 0);
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_texture->getWidth(), 32);
+            EXPECT_NOT_EQ(_cube, nullptr);
+            EXPECT_EQ(_cube->getWidth(), 4);
+            EXPECT_EQ(_frameOffsets.size(), 2);
+            EXPECT_NOT_EQ(_ground, nullptr);
+            EXPECT_NOT_EQ(_emitterMap, nullptr);
+            EXPECT_EQ(_emitterMap->getWidth(), 2);
+            EXPECT_EQ(_descValue, 7);
+            return true;
+        }
+
+    private:
+        static constexpr const char *TEXTURE = "resource_provider_tests/resource_provider_texture_loading_test";
+        static constexpr const char *CUBE = "resource_provider_tests/resource_provider_cube_texture_loading_test";
+        static constexpr const char *MESH = "resource_provider_tests/resource_provider_voxel_mesh_loading_test";
+        static constexpr const char *GROUND = "resource_provider_tests/resource_provider_ground_loading_test";
+        static constexpr const char *EMITTER = "resource_provider_tests/resource_provider_emitter_loading_test";
+        static constexpr const char *DESCRIPTION = "resource_provider_tests/resource_provider_description_loading_test";
+
+        resource::ResourceProviderPtr _second;
+        foundation::RenderTexturePtr _texture;
+        foundation::RenderTexturePtr _cube;
+        foundation::RenderTexturePtr _emitterMap;
+        foundation::RenderDataPtr _ground;
+        std::vector<std::uint32_t> _frameOffsets;
+        std::int64_t _descValue = 0;
+        std::size_t _queued = 0;
+        std::size_t _releasedCalls = 0;
+    };
+}
+
+namespace test {
     void registerResourceProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(resource_provider_non_uniquity_test);
         REGISTER_UNIT_TEST(resource_provider_prefabs_test);
@@ -1648,6 +1726,7 @@ namespace test {
         REGISTER_STEP_TEST(resource_provider_voxel_mesh_offset_and_bounds_test);
         REGISTER_STEP_TEST(resource_provider_ground_vegetation_entries_test);
         REGISTER_STEP_TEST(resource_provider_ground_map_and_count_test);
+        REGISTER_STEP_TEST(resource_provider_destroyed_while_loading_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_cube_texture_faces_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_rgba8_texels_test);
         REGISTER_PIXEL_TEST("resource_provider_tests", resource_provider_texture_lum8_texels_test);
