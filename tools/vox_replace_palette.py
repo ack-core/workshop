@@ -2,7 +2,7 @@ from __future__ import annotations
 
 """
 Tool to replace the palette of every *.vox file in tools/tmp and its subfolders,
-each voxel gets the index of the nearest RGB color in the new palette
+each voxel gets the index of the nearest HSV color in the new palette
 Format: https://github.com/ephtracy/voxel-model/blob/master/MagicaVoxel-file-format-vox.txt
 """
 
@@ -14,10 +14,19 @@ import struct
 import sys
 import png
 
-from png_adjust_colors import rgb_distance_sq
+from palette_fill_colors import rgb_byte_to_hsv
 from vox_scale import VOX_READ_MAIN, VoxError, read_chunks
 
 PALETTE_COLORS = 256
+HUE_WEIGHT = 4.0
+SATURATION_WEIGHT = 1.0
+VALUE_WEIGHT = 1.0
+
+
+def hsv_distance_sq(c1, c2) -> float:
+    (h1, s1, v1), (h2, s2, v2) = c1, c2
+    dh = min(abs(h1 - h2), 360.0 - abs(h1 - h2)) / 180.0 * min(s1, s2)
+    return HUE_WEIGHT * dh * dh + SATURATION_WEIGHT * (s1 - s2) ** 2 + VALUE_WEIGHT * (v1 - v2) ** 2
 
 
 def load_palette(path: str) -> bytes:
@@ -48,9 +57,9 @@ def replace_palette(path: str, palette: bytes):
     if rgba is None:
         raise VoxError("'{}' has no palette ('RGBA' chunk)".format(path))
 
-    new_colors = rgb_list(palette)
-    nearest = [1 + min(range(len(new_colors)), key=lambda k: rgb_distance_sq(c, new_colors[k]))
-               for c in rgb_list(rgba.content)]
+    new_colors = [rgb_byte_to_hsv(c) for c in rgb_list(palette)]
+    old_colors = [rgb_byte_to_hsv(c) for c in rgb_list(rgba.content)]
+    nearest = [1 + min(range(len(new_colors)), key=lambda k: hsv_distance_sq(c, new_colors[k])) for c in old_colors]
     remap = bytes([0] + nearest)
 
     rgba.content = palette
