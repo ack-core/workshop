@@ -15,7 +15,6 @@
 
 namespace {
     const unsigned BUFFER_SIZE = 65536;
-    const float GAMEPAD_DEAD_ZONE = 0.15f;
     char g_buffer[BUFFER_SIZE];
     
     std::weak_ptr<foundation::PlatformInterface> g_instance;
@@ -62,7 +61,7 @@ namespace {
 
     math::vector2f gamepadAxis(GCControllerDirectionPad *stick) {
         const math::vector2f axis = math::vector2f(stick.xAxis.value, stick.yAxis.value);
-        return axis.length() > GAMEPAD_DEAD_ZONE ? axis : math::vector2f(0.0f);
+        return axis.length() > foundation::GAMEPAD_DEAD_ZONE ? axis : math::vector2f(0.0f);
     }
 
     void gamepadEvent(std::size_t id, GamepadState &state, const GamepadState &current) {

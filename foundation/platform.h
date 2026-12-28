@@ -20,6 +20,7 @@ namespace foundation {
     using EventHandlerToken = unsigned char *;
     const EventHandlerToken INVALID_EVENT_TOKEN = nullptr;
     const std::size_t INVALID_POINTER_ID = std::size_t(-1);
+    const float GAMEPAD_DEAD_ZONE = 0.15f;
     
     enum class Key : std::uint32_t {
         A = 0, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,

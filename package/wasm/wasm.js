@@ -767,23 +767,34 @@ worker.onmessage = (msg) => {
             const y = (event.clientY - rect.top) * window.devicePixelRatio;
             return [x, y];
         }
+        function readGamepad(pad) {
+            const pressed = (index) => pad?.buttons[index]?.pressed ?? false;
+            const stick = (x, y) => {
+                if (pad == null || Math.hypot(pad.axes[x], pad.axes[y]) <= GAMEPAD_DEAD_ZONE) {
+                    return [0, 0];
+                }
+                return [pad.axes[x], -pad.axes[y]];
+            };
+            return {
+                axes: [...stick(0, 1), ...stick(2, 3)],
+                buttons: GAMEPAD_BUTTONS.map(pressed),
+                menu: pressed(GAMEPAD_MENU_BUTTON)
+            };
+        }
         function pollGamepads() {
             const pads = navigator.getGamepads?.() ?? [];
-            gamepadStates.length = Math.max(gamepadStates.length, pads.length);
+            const count = Math.max(pads.length, gamepadStates.length);
 
-            for (let i = 0; i < gamepadStates.length; i++) {
-                const pad = pads[i];
-                const prev = gamepadStates[i] ?? { axes: [0, 0, 0, 0], buttons: [], menu: false };
-                const pressed = (index) => pad?.buttons[index]?.pressed ?? false;
-                const axis = (x, y) => Math.hypot(pad?.axes[x], pad?.axes[y]) > GAMEPAD_DEAD_ZONE ? [pad.axes[x], -pad.axes[y]] : [0, 0];
-                const curr = { axes: [...axis(0, 1), ...axis(2, 3)], buttons: GAMEPAD_BUTTONS.map(pressed), menu: pressed(GAMEPAD_MENU_BUTTON) };
+            for (let i = 0; i < count; i++) {
+                const prev = gamepadStates[i] ?? readGamepad(null);
+                const curr = readGamepad(pads[i]);
                 const send = (type, button) => instance.exports.gamepadEvent(i, type, ...curr.axes, button);
 
                 if (curr.axes.some((value, k) => value != prev.axes[k])) {
                     send(GAMEPAD_AXIS, -1);
                 }
                 curr.buttons.forEach((value, k) => {
-                    if (value != (prev.buttons[k] ?? false)) {
+                    if (value != prev.buttons[k]) {
                         send(value ? GAMEPAD_PRESSED : GAMEPAD_RELEASED, k);
                     }
                 });

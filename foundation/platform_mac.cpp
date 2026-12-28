@@ -36,7 +36,6 @@ namespace {
     const unsigned APP_HEIGHT = 720;
 #endif
     const unsigned BUFFER_SIZE = 65536;
-    const float GAMEPAD_DEAD_ZONE = 0.15f;
 
     const std::uint16_t KEY_CODES[std::size_t(foundation::Key::_count)] = { // index is foundation::Key value
         kVK_ANSI_A, kVK_ANSI_B, kVK_ANSI_C, kVK_ANSI_D, kVK_ANSI_E, kVK_ANSI_F, kVK_ANSI_G, kVK_ANSI_H, kVK_ANSI_I, kVK_ANSI_J, kVK_ANSI_K, kVK_ANSI_L, kVK_ANSI_M,
@@ -183,7 +182,7 @@ namespace {
 
     math::vector2f gamepadAxis(GCControllerDirectionPad *stick) {
         const math::vector2f axis = math::vector2f(stick.xAxis.value, stick.yAxis.value);
-        return axis.length() > GAMEPAD_DEAD_ZONE ? axis : math::vector2f(0.0f);
+        return axis.length() > foundation::GAMEPAD_DEAD_ZONE ? axis : math::vector2f(0.0f);
     }
 
     void gamepadEvent(std::size_t id, GamepadState &state, const GamepadState &current) {

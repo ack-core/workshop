@@ -38,7 +38,6 @@ namespace {
 #endif
     const unsigned BUFFER_SIZE = 65536;
     const unsigned GAMEPAD_RECONNECT_FRAMES = 60;
-    const float GAMEPAD_DEAD_ZONE = 0.15f;
 
     unsigned g_width = APP_WIDTH;
     unsigned g_height = APP_HEIGHT;
@@ -192,7 +191,7 @@ namespace {
 
     math::vector2f gamepadAxis(SHORT x, SHORT y) {
         const math::vector2f axis = math::vector2f(std::max(float(x) / 32767.0f, -1.0f), std::max(float(y) / 32767.0f, -1.0f));
-        return axis.length() > GAMEPAD_DEAD_ZONE ? axis : math::vector2f(0.0f);
+        return axis.length() > foundation::GAMEPAD_DEAD_ZONE ? axis : math::vector2f(0.0f);
     }
 
     void gamepadEvent(std::size_t id, GamepadState &state, const GamepadState &current) {
@@ -225,7 +224,9 @@ namespace {
     }
 
     void pollGamepads() {
-        const bool reconnect = g_gamepadFrame++ % GAMEPAD_RECONNECT_FRAMES == 0; // XInputGetState is slow on empty slots
+        // XInputGetState on a disconnected slot enumerates devices and can stall for milliseconds,
+        // so empty slots are re-checked only once per GAMEPAD_RECONNECT_FRAMES frames
+        const bool reconnect = g_gamepadFrame++ % GAMEPAD_RECONNECT_FRAMES == 0;
 
         for (DWORD i = 0; i < XUSER_MAX_COUNT; i++) {
             XINPUT_STATE input = {};
