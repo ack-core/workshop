@@ -1299,6 +1299,111 @@ namespace test {
 }
 
 namespace test {
+    class InvalidTTFPlatform : public foundation::PlatformInterface {
+    public:
+        InvalidTTFPlatform(const foundation::PlatformInterfacePtr &target) : _target(target) {}
+        void executeAsync(std::unique_ptr<foundation::AsyncTask> &&task) override { _target->executeAsync(std::move(task)); }
+        bool isAsyncWorkInProgress() const override { return _target->isAsyncWorkInProgress(); }
+        void loadFile(const char *filePath, util::callback<void(ByteDataPtr &&data, std::size_t size)> &&completion) override {
+            const bool corrupt = std::strcmp(filePath, resource::FONT_TTF) == 0 && ttfLoadCount++ == 0;
+            _target->loadFile(filePath, [corrupt, completion = std::move(completion)](ByteDataPtr &&data, std::size_t size) mutable {
+                completion(corrupt ? std::make_unique<std::uint8_t[]>(64) : std::move(data), corrupt ? 64 : size);
+            });
+        }
+        void saveFile(const char *filePath, const std::uint8_t *data, std::size_t size, util::callback<void(bool)> &&completion) override { _target->saveFile(filePath, data, size, std::move(completion)); }
+        float getScreenWidth() const override { return _target->getScreenWidth(); }
+        float getScreenHeight() const override { return _target->getScreenHeight(); }
+        float getScreenScale() const override { return _target->getScreenScale(); }
+        void *attachNativeRenderingContext(void *context) override { return _target->attachNativeRenderingContext(context); }
+        void showCursor() override { _target->showCursor(); }
+        void hideCursor() override { _target->hideCursor(); }
+        void showKeyboard() override { _target->showKeyboard(); }
+        void hideKeyboard() override { _target->hideKeyboard(); }
+        void sendEditorMsg(const std::string &msg, const std::string &data) override { _target->sendEditorMsg(msg, data); }
+        void editorLoopbackMsg(const std::string &msg, const std::string &data) override { _target->editorLoopbackMsg(msg, data); }
+        foundation::EventHandlerToken addEditorEventHandler(util::callback<bool(const std::string &, const std::string &)> &&handler, bool setTop) override { return _target->addEditorEventHandler(std::move(handler), setTop); }
+        foundation::EventHandlerToken addKeyboardEventHandler(util::callback<bool(const foundation::PlatformKeyboardEventArgs &)> &&handler, bool setTop) override { return _target->addKeyboardEventHandler(std::move(handler), setTop); }
+        foundation::EventHandlerToken addInputEventHandler(util::callback<bool(const char(&)[4])> &&input, bool setTop) override { return _target->addInputEventHandler(std::move(input), setTop); }
+        foundation::EventHandlerToken addPointerEventHandler(util::callback<bool(const foundation::PlatformPointerEventArgs &)> &&handler, bool setTop) override { return _target->addPointerEventHandler(std::move(handler), setTop); }
+        foundation::EventHandlerToken addGamepadEventHandler(util::callback<bool(const foundation::PlatformGamepadEventArgs &)> &&handler, bool setTop) override { return _target->addGamepadEventHandler(std::move(handler), setTop); }
+        foundation::EventHandlerToken addResizeHandler(util::callback<void()> &&handler) override { return _target->addResizeHandler(std::move(handler)); }
+        void removeEventHandler(foundation::EventHandlerToken token) override { _target->removeEventHandler(token); }
+        void sendPointerEvent(const foundation::PlatformPointerEventArgs &args) override { _target->sendPointerEvent(args); }
+        void sendKeyboardEvent(const foundation::PlatformKeyboardEventArgs &args) override { _target->sendKeyboardEvent(args); }
+        void setLoop(util::callback<void(float)> &&updateAndDraw) override { _target->setLoop(std::move(updateAndDraw)); }
+        void exit(int returnCode) override { _target->exit(returnCode); }
+        void setSuppressOutput(bool info, bool errors) override { _target->setSuppressOutput(info, errors); }
+        void logMsg(const char *fmt, ...) override {}
+        void logError(const char *fmt, ...) override {}
+        const StatInfo &getStatistics() const override { return _target->getStatistics(); }
+
+        int ttfLoadCount = 0;
+
+    private:
+        const foundation::PlatformInterfacePtr _target;
+    };
+
+    class fontatlas_provider_invalid_ttf_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<fontatlas_provider_invalid_ttf_test>();
+        }
+        void init(const API &api) override {
+            _platform = std::make_shared<InvalidTTFPlatform>(api.platform);
+            _fonts = resource::FontAtlasProvider::instance(_platform, api.rendering);
+            _fonts->prepareFontAtlas("AB", FONT_SIZE, 0, [this]() {
+                _order.push_back(0);
+                _failedTexture = _fonts->getTextFontAtlas("AB", FONT_SIZE, 0, _untouched);
+                _failedWidth = _fonts->getTextWidth("AB", FONT_SIZE);
+            });
+            _fonts->prepareFontAtlas("CD", 30, 2, [this]() {
+                _order.push_back(1);
+                _fonts->prepareFontAtlas("AB", FONT_SIZE, 0, [this]() {
+                    _texture = _fonts->getTextFontAtlas("AB", FONT_SIZE, 0, _chars);
+                    _width = _fonts->getTextWidth("AB", FONT_SIZE);
+                    _done = true;
+                });
+            });
+            _pump();
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_done);
+            EXPECT_TRUE(_order == std::vector<int>({ 0, 1 }));
+            EXPECT_EQ(_failedTexture, nullptr);
+            EXPECT_EQ(_untouched.size(), 1);
+            EXPECT_EQ(_untouched[0].u16ch, std::uint32_t('Z'));
+            EXPECT_TRUE(_failedWidth == math::vector2f(0.0f, 0.0f));
+            EXPECT_EQ(_platform->ttfLoadCount, 2);
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_chars.size(), 2);
+            EXPECT_LT(0.0f, _width.x);
+            return true;
+        }
+
+    private:
+        static constexpr std::uint8_t FONT_SIZE = 20;
+        struct Empty {};
+
+        void _pump() {
+            _fonts->update(0.0f);
+            if (_done == false) {
+                _platform->executeAsync(std::make_unique<foundation::CommonAsyncTask<Empty>>([](Empty &) {}, [this](Empty &) {
+                    _pump();
+                }));
+            }
+        }
+
+        std::shared_ptr<InvalidTTFPlatform> _platform;
+        resource::FontAtlasProviderPtr _fonts;
+        foundation::RenderTexturePtr _failedTexture, _texture;
+        std::vector<resource::FontCharInfo> _untouched = { resource::FontCharInfo{ .u16ch = 'Z' } }, _chars;
+        math::vector2f _failedWidth = { 1.0f, 1.0f }, _width;
+        std::vector<int> _order;
+        bool _done = false;
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
@@ -1313,6 +1418,7 @@ namespace test {
         REGISTER_STEP_TEST(fontatlas_provider_queued_requests_while_rasterizing_test);
         REGISTER_STEP_TEST(fontatlas_provider_released_during_rasterization_test);
         REGISTER_STEP_TEST(fontatlas_provider_large_blur_rows_test);
+        REGISTER_STEP_TEST(fontatlas_provider_invalid_ttf_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_texture_content_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_glyph_shapes_texels_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_blur_glyph_texels_test);
