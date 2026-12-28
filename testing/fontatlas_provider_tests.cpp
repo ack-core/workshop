@@ -1299,6 +1299,71 @@ namespace test {
 }
 
 namespace test {
+    class fontatlas_provider_invalid_ttf_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<fontatlas_provider_invalid_ttf_test>();
+        }
+        void init(const API &api) override {
+            _platform = api.platform;
+            _fonts = resource::FontAtlasProvider::instance(_platform, api.rendering);
+            _platform->setSuppressOutput(true, true);
+            resource::FONT_TTF = "fontatlas_provider_tests/fontatlas_provider_invalid_ttf_test.ttf";
+            _fonts->prepareFontAtlas("AB", FONT_SIZE, 0, [this]() {
+                _order.push_back(0);
+                resource::FONT_TTF = PRIMARY_TTF;
+                _failedTexture = _fonts->getTextFontAtlas("AB", FONT_SIZE, 0, _untouched);
+                _failedWidth = _fonts->getTextWidth("AB", FONT_SIZE);
+            });
+            _fonts->prepareFontAtlas("CD", 30, 2, [this]() {
+                _order.push_back(1);
+                _platform->setSuppressOutput(false, false);
+                _fonts->prepareFontAtlas("AB", FONT_SIZE, 0, [this]() {
+                    _texture = _fonts->getTextFontAtlas("AB", FONT_SIZE, 0, _chars);
+                    _width = _fonts->getTextWidth("AB", FONT_SIZE);
+                    _done = true;
+                });
+            });
+            _pump();
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(_done);
+            EXPECT_TRUE(_order == std::vector<int>({ 0, 1 }));
+            EXPECT_EQ(_failedTexture, nullptr);
+            EXPECT_EQ(_untouched.size(), 1);
+            EXPECT_EQ(_untouched[0].u16ch, std::uint32_t('Z'));
+            EXPECT_TRUE(_failedWidth == math::vector2f(0.0f, 0.0f));
+            EXPECT_NOT_EQ(_texture, nullptr);
+            EXPECT_EQ(_chars.size(), 2);
+            EXPECT_LT(0.0f, _width.x);
+            return true;
+        }
+
+    private:
+        static constexpr std::uint8_t FONT_SIZE = 20;
+        const char *const PRIMARY_TTF = resource::FONT_TTF;
+        struct Empty {};
+
+        void _pump() {
+            _fonts->update(0.0f);
+            if (_done == false) {
+                _platform->executeAsync(std::make_unique<foundation::CommonAsyncTask<Empty>>([](Empty &) {}, [this](Empty &) {
+                    _pump();
+                }));
+            }
+        }
+
+        foundation::PlatformInterfacePtr _platform;
+        resource::FontAtlasProviderPtr _fonts;
+        foundation::RenderTexturePtr _failedTexture, _texture;
+        std::vector<resource::FontCharInfo> _untouched = { resource::FontCharInfo{ .u16ch = 'Z' } }, _chars;
+        math::vector2f _failedWidth = { 1.0f, 1.0f }, _width;
+        std::vector<int> _order;
+        bool _done = false;
+    };
+}
+
+namespace test {
     void registerFontAtlasProviderTests(TestRunner& runner) {
         REGISTER_UNIT_TEST(fontatlas_provider_non_uniquity_test);
         REGISTER_STEP_TEST(fontatlas_provider_blur_precache_test);
@@ -1313,6 +1378,7 @@ namespace test {
         REGISTER_STEP_TEST(fontatlas_provider_queued_requests_while_rasterizing_test);
         REGISTER_STEP_TEST(fontatlas_provider_released_during_rasterization_test);
         REGISTER_STEP_TEST(fontatlas_provider_large_blur_rows_test);
+        REGISTER_STEP_TEST(fontatlas_provider_invalid_ttf_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_atlas_texture_content_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_glyph_shapes_texels_test);
         REGISTER_PIXEL_TEST("fontatlas_provider_tests", fontatlas_provider_blur_glyph_texels_test);
