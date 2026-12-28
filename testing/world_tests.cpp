@@ -233,10 +233,75 @@ namespace test {
 }
 
 namespace test {
+    class world_object_node_hierarchy_transform_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<world_object_node_hierarchy_transform_test>();
+        }
+        void init(const API &api) override {
+            const std::string node = "type : integer = 30 resourcePath : string = \"none\" ";
+            const std::string prefab =
+                "a {" + node + "transform : vector4f[4] = 0 0 1 0  0 1 0 0  -1 0 0 0  1 0 0 1 }"
+                "b {" + node + "parentIndex : integer = 0 transform : vector4f[4] = 1 0 0 0  0 1 0 0  0 0 1 0  0 0 2 1 }"
+                "c {" + node + "parentIndex : integer = 1 }";
+            std::vector<std::uint8_t> data = {'P', 'R', 'E', 'F', 'A', 'B', 'S', '!', 1, 0, 0, 0};
+            for (const std::string str : {std::string(PREFAB), prefab}) {
+                const std::uint32_t size = std::uint32_t(str.length() + 5);
+                data.insert(data.end(), reinterpret_cast<const std::uint8_t *>(&size), reinterpret_cast<const std::uint8_t *>(&size) + 4);
+                data.insert(data.end(), str.begin(), str.end());
+                data.push_back(0);
+            }
+            _provider = resource::ResourceProvider::instance(api.platform, api.rendering);
+            _provider->setPrefabsData(data.data(), data.size());
+            _world = core::WorldInterface::instance(api.platform, _provider, api.scene, api.raycast, api.simulation);
+            _object = _world->createObject(PREFAB);
+        }
+        bool testResult(const API &api) override {
+            EXPECT_TRUE(isAt(_object->getWorldTransform("b"), {-1.0f, 0.0f, 0.0f}));
+            EXPECT_TRUE(isAt(_object->getWorldTransform("c"), {-1.0f, 0.0f, 0.0f}));
+            EXPECT_TRUE(isAt(_object->getLocalTransform("c"), {0.0f, 0.0f, 0.0f}));
+            EXPECT_TRUE(&_object->getWorldTransform() == &_object->getWorldTransform("a"));
+            EXPECT_FALSE(_object->isNodeExist("d"));
+            EXPECT_TRUE(isAt(_object->getWorldTransform("d"), {0.0f, 0.0f, 0.0f}));
+
+            _object->setPosition({5.0f, 1.0f, 0.0f});
+            EXPECT_TRUE(_object->getWorldPosition().distanceTo({5.0f, 1.0f, 0.0f}) < EPS);
+            EXPECT_TRUE(isAt(_object->getWorldTransform("b"), {-1.0f, 0.0f, 0.0f}));
+            _world->update(0.0f);
+            EXPECT_TRUE(isAt(_object->getWorldTransform("b"), {3.0f, 1.0f, 0.0f}));
+            EXPECT_TRUE(isAt(_object->getWorldTransform("c"), {3.0f, 1.0f, 0.0f}));
+
+            _object->setLocalTransform("b", math::transform3f::identity().translated({0.0f, 3.0f, 0.0f}));
+            EXPECT_TRUE(isAt(_object->getLocalTransform("b"), {0.0f, 3.0f, 0.0f}));
+            EXPECT_TRUE(isAt(_object->getWorldTransform("c"), {3.0f, 1.0f, 0.0f}));
+            _world->update(0.0f);
+            EXPECT_TRUE(isAt(_object->getWorldTransform("c"), {5.0f, 4.0f, 0.0f}));
+
+            _object = nullptr;
+            _world->update(0.0f);
+            return true;
+        }
+
+    private:
+        static constexpr const char *PREFAB = "prefabs/hierarchy";
+        static constexpr float EPS = 1.0e-5f;
+
+        static bool isAt(const math::transform3f &trfm, const math::vector3f &position) {
+            return math::vector3f(trfm.m41, trfm.m42, trfm.m43).distanceTo(position) < EPS;
+        }
+
+        resource::ResourceProviderPtr _provider;
+        core::WorldInterfacePtr _world;
+        core::WorldInterface::ObjectPtr _object;
+    };
+}
+
+namespace test {
     void registerWorldTests(TestRunner &runner) {
         REGISTER_STEP_TEST(world_statistics_test);
         REGISTER_STEP_TEST(world_object_collision_body_test);
         REGISTER_STEP_TEST(world_object_position_and_direction_xz_test);
+        REGISTER_STEP_TEST(world_object_node_hierarchy_transform_test);
         REGISTER_PIXEL_TEST("world_tests", world_object_mesh_effect_test);
     }
 }
