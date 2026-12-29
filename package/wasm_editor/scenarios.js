@@ -156,6 +156,16 @@ module.exports = {
             await EXPECT_TRUE(page, `() => testing_value('node_tree') == "${tree}"`);
         }
     },
+    scenario_field_loses_focus_on_enter: async page => {
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_10');
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0');
+        await page.fill('#inspect_node_name', 'root');
+        await EXPECT_TRUE(page, () => document.activeElement.id == 'inspect_node_name');
+        await page.keyboard.press('Enter');
+        await EXPECT_FALSE(page, () => document.activeElement.id == 'inspect_node_name');
+        await EXPECT_TRUE(page, () => testing_value('node_tree') == "'root'");
+    },
     scenario_complex_node_tree: async page => {
         const shape = [
             [[[[[]]], []], [[], []]],
