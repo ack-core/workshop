@@ -1346,6 +1346,71 @@ namespace test {
 }
 
 namespace test {
+    class platform_async_work_in_progress_file_ops_test : public StepTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<StepTestInterface> {
+            return std::make_unique<platform_async_work_in_progress_file_ops_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, true);
+            _progressBefore = api.platform->isAsyncWorkInProgress();
+            api.platform->loadFile("platform_tests/file_5.txt", [this, platform = api.platform](ByteDataPtr &&, std::size_t) {
+                _order.push_back(0);
+                _progressInLoad = platform->isAsyncWorkInProgress();
+                _loadTasksInLoad = platform->getStatistics().fileLoadTasksCount;
+                const char *content = "progress";
+                platform->saveFile("platform_tests/file_progress.txt", reinterpret_cast<const std::uint8_t *>(content), 8, [this, platform](bool) {
+                    _order.push_back(1);
+                    _progressInSave = platform->isAsyncWorkInProgress();
+                    _saveTasksInSave = platform->getStatistics().fileSaveTasksCount;
+                    _loadTasksInSave = platform->getStatistics().fileLoadTasksCount;
+                    platform->loadFile("platform_tests/file_missing.txt", [this, platform](ByteDataPtr &&data, std::size_t size) {
+                        _order.push_back(2);
+                        _progressInMissing = platform->isAsyncWorkInProgress();
+                        _missingFailed = data == nullptr && size == 0;
+                        platform->saveFile("platform_tests/file_progress.txt", nullptr, 0, [this](bool result) {
+                            _order.push_back(3);
+                            _deleted = result;
+                        });
+                    });
+                });
+            });
+            _progressAfter = api.platform->isAsyncWorkInProgress();
+        }
+        bool testResult(const API &api) override {
+            EXPECT_FALSE(_progressBefore);
+            EXPECT_TRUE(_progressAfter);
+            EXPECT_TRUE(_progressInLoad);
+            EXPECT_EQ(_loadTasksInLoad, 1);
+            EXPECT_TRUE(_progressInSave);
+            EXPECT_EQ(_saveTasksInSave, 1);
+            EXPECT_EQ(_loadTasksInSave, 0);
+            EXPECT_TRUE(_progressInMissing);
+            EXPECT_TRUE(_missingFailed);
+            EXPECT_TRUE(_deleted);
+            EXPECT_FALSE(api.platform->isAsyncWorkInProgress());
+            EXPECT_EQ(api.platform->getStatistics().fileSaveTasksCount, 0);
+            EXPECT_EQ(api.platform->getStatistics().fileLoadTasksCount, 0);
+            EXPECT_EQ(_order, std::vector<int>({0, 1, 2, 3}));
+            return true;
+        }
+
+    private:
+        bool _progressBefore = true;
+        bool _progressAfter = false;
+        bool _progressInLoad = false;
+        bool _progressInSave = false;
+        bool _progressInMissing = false;
+        bool _missingFailed = false;
+        bool _deleted = false;
+        std::size_t _loadTasksInLoad = 0;
+        std::size_t _saveTasksInSave = 0;
+        std::size_t _loadTasksInSave = 1;
+        std::vector<int> _order;
+    };
+}
+
+namespace test {
     class platform_custom_async_task_lifecycle_test : public StepTestInterface {
     public:
         static auto make() -> std::unique_ptr<StepTestInterface> {
@@ -1448,6 +1513,7 @@ namespace test {
         REGISTER_STEP_TEST(platform_execute_async_test);
         REGISTER_STEP_TEST(platform_async_work_in_progress_test);
         REGISTER_STEP_TEST(platform_async_task_order_and_nesting_test);
+        REGISTER_STEP_TEST(platform_async_work_in_progress_file_ops_test);
         REGISTER_STEP_TEST(platform_custom_async_task_lifecycle_test);
     }
 }
