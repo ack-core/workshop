@@ -324,7 +324,7 @@
                         item = document.createElement("div");
                         item.className = "editor_nodes_item";
                         item.dataset.id = current;
-                        item.innerHTML = '<div class="editor_nodes_row"><span class="editor_nodes_toggle" onclick="uiBindings.treeNodeToggle(this)"></span><input type="checkbox" checked onchange="uiBindings.treeNodeEnable(this)"><span onclick="uiBindings.treeNodeClick(this)">' + node + '</span></div><div class="editor_nodes_children"></div>';
+                        item.innerHTML = '<div class="editor_nodes_row" onclick="if (!event.target.matches(\'.editor_nodes_toggle, input\')) uiBindings.treeNodeClick(this)"><span class="editor_nodes_toggle" onclick="uiBindings.treeNodeToggle(this)"></span><input type="checkbox" checked onchange="uiBindings.treeNodeEnable(this)"><span>' + node + '</span></div><div class="editor_nodes_children"></div>';
                         parent.appendChild(item);
                     }
                     item.classList.remove("editor_nodes_closed");
