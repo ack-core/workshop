@@ -57,6 +57,7 @@ namespace test {
     }
 
     bool rendering_data_repeat_with_indexes_rejected_test(const API &api) {
+        api.platform->setSuppressOutput(false, true);
         const foundation::RenderingInterface::StatInfo before = api.rendering->getStatistics();
         const foundation::InputLayout repeat4 = { .repeat = 4, .attributes = {{"position", foundation::InputAttributeFormat::FLOAT2}} };
         const foundation::InputLayout repeat2 = { .repeat = 2, .attributes = {{"position", foundation::InputAttributeFormat::FLOAT2}} };
@@ -2082,36 +2083,36 @@ namespace test {
 }
 
 namespace test {
-    const char *TEXEL_BLOCKS_SHADER = R"(
-        fixed {
-            quad[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
-        }
-        const {
-            rect : float4
-            uvScale : float4
-        }
-        inout {
-            uv : float2
-        }
-        vssrc {
-            float2 p = const_rect.xy + fixed_quad[repeat_ID] * const_rect.zw;
-            output_position = float4(p.x / 256.0 - 1.0, 1.0 - p.y / 256.0, 0.5, 1.0);
-            output_uv = fixed_quad[repeat_ID] * const_uvScale.x;
-        }
-        fssrc {
-            output_color[0] = float4(_tex2d(0, input_uv).xyz, 1.0);
-        }
-    )";
-
-    void drawTexelBlocks(foundation::RenderingInterface &rendering, const foundation::RenderTexturePtr &texture, float x, float y, float w, float h, float uvScale) {
-        const math::vector4f constants[2] = { { x, y, w, h }, { uvScale, 0.0f, 0.0f, 0.0f } };
-        rendering.applyTextures({ { texture, foundation::SamplerType::NEAREST } });
-        rendering.applyShaderConstants(constants);
-        rendering.draw(1);
-    }
-
     class rendering_odd_width_texture_rows_test : public PixelTestInterface {
     public:
+        static constexpr const char *TEXEL_BLOCKS_SHADER = R"(
+            fixed {
+                quad[4] : float2 = [0.0, 0.0][1.0, 0.0][0.0, 1.0][1.0, 1.0]
+            }
+            const {
+                rect : float4
+                uvScale : float4
+            }
+            inout {
+                uv : float2
+            }
+            vssrc {
+                float2 p = const_rect.xy + fixed_quad[repeat_ID] * const_rect.zw;
+                output_position = float4(p.x / 256.0 - 1.0, 1.0 - p.y / 256.0, 0.5, 1.0);
+                output_uv = fixed_quad[repeat_ID] * const_uvScale.x;
+            }
+            fssrc {
+                output_color[0] = float4(_tex2d(0, input_uv).xyz, 1.0);
+            }
+        )";
+
+        static void drawTexelBlocks(foundation::RenderingInterface &rendering, const foundation::RenderTexturePtr &texture, float x, float y, float w, float h, float uvScale) {
+            const math::vector4f constants[2] = { { x, y, w, h }, { uvScale, 0.0f, 0.0f, 0.0f } };
+            rendering.applyTextures({ { texture, foundation::SamplerType::NEAREST } });
+            rendering.applyShaderConstants(constants);
+            rendering.draw(1);
+        }
+
         static auto make() -> std::unique_ptr<PixelTestInterface> {
             return std::make_unique<rendering_odd_width_texture_rows_test>();
         }
@@ -2187,15 +2188,15 @@ namespace test {
             }
             const std::uint32_t mip1[2] = { 0xff0000ff, 0xff00ff00 };
             const std::uint32_t mip2[1] = { 0xffff0000 };
-            _shader = api.rendering->createShader(TEXEL_BLOCKS_SHADER, foundation::InputLayout { .repeat = 4 });
+            _shader = api.rendering->createShader(rendering_odd_width_texture_rows_test::TEXEL_BLOCKS_SHADER, foundation::InputLayout { .repeat = 4 });
             _texture = api.rendering->createTexture(foundation::RenderTextureFormat::RGBA8UN, 5, 3, { mip0, mip1, mip2 });
         }
         void updateAndDraw(const API &api) override {
             api.rendering->forTarget(nullptr, nullptr, math::color{ 0.0f, 0.0f, 0.0f, 1.0f }, [&](foundation::RenderingInterface &rendering) {
                 rendering.applyShader(_shader, foundation::RenderTopology::TRIANGLESTRIP, foundation::BlendType::DISABLED, foundation::DepthBehavior::DISABLED);
-                drawTexelBlocks(rendering, _texture, 32.0f, 32.0f, 80.0f, 48.0f, 1.0f);
-                drawTexelBlocks(rendering, _texture, 160.0f, 32.0f, 16.0f, 16.0f, 8.0f);
-                drawTexelBlocks(rendering, _texture, 224.0f, 32.0f, 16.0f, 16.0f, 16.0f);
+                rendering_odd_width_texture_rows_test::drawTexelBlocks(rendering, _texture, 32.0f, 32.0f, 80.0f, 48.0f, 1.0f);
+                rendering_odd_width_texture_rows_test::drawTexelBlocks(rendering, _texture, 160.0f, 32.0f, 16.0f, 16.0f, 8.0f);
+                rendering_odd_width_texture_rows_test::drawTexelBlocks(rendering, _texture, 224.0f, 32.0f, 16.0f, 16.0f, 16.0f);
             });
         }
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {

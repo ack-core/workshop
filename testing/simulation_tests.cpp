@@ -61,7 +61,7 @@ namespace {
 }
 
 namespace test {
-    bool simulationCircleMovesByVelocity(const API &api) {
+    bool simulation_circle_moves_by_velocity_test(const API &api) {
         util::Description desc;
         desc.setInteger("type", int(core::SimulationInterface::ShapeType::CircleXZ));
         desc.setNumber("mass", 1.0);
@@ -80,7 +80,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleObstacleStopAndSlide(const API &api) {
+    bool simulation_circle_obstacle_stop_and_slide_test(const API &api) {
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
         core::SimulationInterface::BodyPtr stopping = addTestCircle(api, {0, 0, 0}, {1, 0, 0});
         core::SimulationInterface::BodyPtr sliding = addTestCircle(api, {0, 0, -5}, {1, 0, 1});
@@ -101,7 +101,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleObstacleInactiveBodies(const API &api) {
+    bool simulation_circle_obstacle_inactive_bodies_test(const API &api) {
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
         core::SimulationInterface::BodyPtr disabled = addTestCircle(api, {1.8f, 0, 0}, {1, 0, 0});
         core::SimulationInterface::BodyPtr fixed = addTestCircle(api, {1.8f, 0, 3}, {1, 0, 0});
@@ -121,7 +121,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleImpulseFades(const API &api) {
+    bool simulation_circle_impulse_fades_test(const API &api) {
         util::Description desc;
         desc.setInteger("type", int(core::SimulationInterface::ShapeType::CircleXZ));
         desc.setNumber("mass", 1.0);
@@ -147,7 +147,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleImpulseFadeRate(const API &api) {
+    bool simulation_circle_impulse_fade_rate_test(const API &api) {
         core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr moving = addTestCircle(api, {0, 0, 10}, {1, 0, 0});
         pushed->addImpulse({2, 0, 0}, 1.0f);
@@ -167,7 +167,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleImpulseAccumulation(const API &api) {
+    bool simulation_circle_impulse_accumulation_test(const API &api) {
         core::SimulationInterface::BodyPtr summed = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr instant = addTestCircle(api, {0, 0, 10}, {0, 0, 0});
         core::SimulationInterface::BodyPtr disabled = addTestCircle(api, {0, 0, 20}, {0, 0, 0});
@@ -199,7 +199,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleGravity(const API &api) {
+    bool simulation_circle_gravity_test(const API &api) {
         core::SimulationInterface::BodyPtr falling = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr disabled = addTestCircle(api, {5, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr fixed = addTestCircle(api, {-5, 0, 0}, {0, 0, 0});
@@ -222,7 +222,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleGravityParabola(const API &api) {
+    bool simulation_circle_gravity_parabola_test(const API &api) {
         core::SimulationInterface::BodyPtr body = addTestCircle(api, {0, 0, 0}, {10, 0, -10});
         api.simulation->setGravity({0, 0, 10});
 
@@ -237,7 +237,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleDamping(const API &api) {
+    bool simulation_circle_damping_test(const API &api) {
         core::SimulationInterface::BodyPtr damped = addTestCircle(api, {0, 0, 0}, {10, 0, 0});
         core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {0, 0, 10}, {0, 0, 0});
         pushed->addImpulse({1, 0, 0}, 1.0f);
@@ -252,7 +252,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCirclesIndividualDamping(const API &api) {
+    bool simulation_circles_individual_damping_test(const API &api) {
         core::SimulationInterface::BodyPtr half = addTestCircle(api, {0, 0, 0}, {10, 0, 0});
         core::SimulationInterface::BodyPtr quarter = addTestCircle(api, {0, 0, 10}, {10, 0, 0});
         core::SimulationInterface::BodyPtr free = addTestCircle(api, {0, 0, 20}, {10, 0, 0});
@@ -267,7 +267,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCirclesCollision(const API &api) {
+    bool simulation_circles_collision_test(const API &api) {
         core::SimulationInterface::BodyPtr movableA = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr movableB = addTestCircle(api, {0.6f, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr fixed = addTestCircle(api, {0, 0, 10}, {0, 0, 0});
@@ -288,7 +288,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCirclesSpaceCellSize(const API &api) {
+    bool simulation_circles_space_cell_size_test(const API &api) {
         core::SimulationInterface::BodyPtr a = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr b = addTestCircle(api, {0.6f, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr c = addTestCircle(api, {0, 0, 10}, {0, 0, 0});
@@ -305,7 +305,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCirclesMassResponse(const API &api) {
+    bool simulation_circles_mass_response_test(const API &api) {
         core::SimulationInterface::BodyPtr light = addTestCircle(api, {0, 0, 0}, {0, 0, 0}, 1.0f);
         core::SimulationInterface::BodyPtr heavy = addTestCircle(api, {0.6f, 0, 0}, {0, 0, 0}, 3.0f);
         core::SimulationInterface::BodyPtr infinite = addTestCircle(api, {0, 0, 10}, {0, 0, 0}, 0.5f);
@@ -324,7 +324,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCirclesDistanceConstraint(const API &api) {
+    bool simulation_circles_distance_constraint_test(const API &api) {
         api.platform->setSuppressOutput(false, true);
         core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {0, 0, 0}, {1, 0, 0});
         core::SimulationInterface::BodyPtr follower = addTestCircle(api, {2, 0, 0}, {0, 0, 0});
@@ -345,7 +345,7 @@ namespace test {
         return true;
     }
 
-    bool simulationBodyProperties(const API &api) {
+    bool simulation_body_properties_test(const API &api) {
         util::Description desc;
         desc.setInteger("type", int(core::SimulationInterface::ShapeType::CircleXZ));
         core::SimulationInterface::BodyPtr defaultCircle = api.simulation->addBody(desc);
@@ -371,7 +371,7 @@ namespace test {
         return true;
     }
 
-    bool simulationObstacleTransform(const API &api) {
+    bool simulation_obstacle_transform_test(const API &api) {
         api.platform->setSuppressOutput(false, true);
         core::SimulationInterface::BodyPtr moved = addTestWall(api);
         core::SimulationInterface::BodyPtr tiltedX = addTestWall(api);
@@ -400,7 +400,7 @@ namespace test {
         return true;
     }
 
-    bool simulationPolygonObstacleEdges(const API &api) {
+    bool simulation_polygon_obstacle_edges_test(const API &api) {
         util::Description desc;
         desc.setInteger("type", int(core::SimulationInterface::ShapeType::ObstaclePolygonXZ));
         desc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f), false);
@@ -430,7 +430,7 @@ namespace test {
         return true;
     }
 
-    bool simulationBodyInitialState(const API &api) {
+    bool simulation_body_initial_state_test(const API &api) {
         util::Description desc;
         desc.setInteger("type", int(core::SimulationInterface::ShapeType::CircleXZ));
         core::SimulationInterface::BodyPtr circle = api.simulation->addBody(desc);
@@ -449,7 +449,7 @@ namespace test {
         return true;
     }
 
-    bool simulationReleasedConstraintAndBody(const API &api) {
+    bool simulation_released_constraint_and_body_test(const API &api) {
         core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {0, 0, 60}, {1, 0, 0});
         core::SimulationInterface::BodyPtr follower = addTestCircle(api, {-2, 0, 60}, {0, 0, 0});
         core::SimulationInterface::ConstraintPtr constraint = api.simulation->addCircleCircleConstraintXZ(pushed, follower, 2.0f);
@@ -466,7 +466,7 @@ namespace test {
         return true;
     }
 
-    bool simulationStatistics(const API &api) {
+    bool simulation_statistics_test(const API &api) {
         api.simulation->update(0.0f);
         const core::SimulationInterface::StatInfo before = api.simulation->getStatistics();
         {
@@ -490,7 +490,7 @@ namespace test {
         return true;
     }
 
-    bool simulationStatisticsCollisionChecks(const API &api) {
+    bool simulation_statistics_collision_checks_test(const API &api) {
         api.simulation->update(0.0f);
         EXPECT_EQ(api.simulation->getStatistics().collisionChecksCount, 0);
 
@@ -508,7 +508,7 @@ namespace test {
         return true;
     }
 
-    bool simulationVelocityYIgnored(const API &api) {
+    bool simulation_velocity_y_ignored_test(const API &api) {
         core::SimulationInterface::BodyPtr moving = addTestCircle(api, {-10, 1, 0}, {1, 5, 1});
         core::SimulationInterface::BodyPtr movingRef = addTestCircle(api, {-10, 1, 10}, {1, 0, 1});
         core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {-10, 1, 20}, {0, 0, 0});
@@ -539,7 +539,7 @@ namespace test {
         return true;
     }
 
-    bool simulationDisabledObstacle(const API &api) {
+    bool simulation_disabled_obstacle_test(const API &api) {
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
         core::SimulationInterface::BodyPtr circle = addTestCircle(api, {0, 0, 0}, {1, 0, 0});
         wall->setEnabled(false);
@@ -560,7 +560,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCollisionDerivedVelocity(const API &api) {
+    bool simulation_collision_derived_velocity_test(const API &api) {
         core::SimulationInterface::BodyPtr left = addTestCircle(api, {0, 0, 10}, {0, 0, 0});
         core::SimulationInterface::BodyPtr right = addTestCircle(api, {0.5f, 0, 10}, {0, 0, 0});
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
@@ -590,7 +590,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConstraintBodyStates(const API &api) {
+    bool simulation_constraint_body_states_test(const API &api) {
         core::SimulationInterface::BodyPtr anchor = addTestCircle(api, {0, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr swinging = addTestCircle(api, {2, 0, 0}, {0, 0, 1});
         core::SimulationInterface::BodyPtr light = addTestCircle(api, {0, 0, 10}, {-1, 0, 0}, 1.0f);
@@ -626,7 +626,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConstraintReleasedBody(const API &api) {
+    bool simulation_constraint_released_body_test(const API &api) {
         api.simulation->update(0.0f);
         const std::size_t constraintsBefore = api.simulation->getStatistics().constraintsCount;
         core::SimulationInterface::BodyPtr pushed = addTestCircle(api, {0, 0, 0}, {1, 0, 0});
@@ -646,7 +646,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexProperties(const API &api) {
+    bool simulation_convex_properties_test(const API &api) {
         api.simulation->update(0.0f);
         const std::size_t convexesBefore = api.simulation->getStatistics().convexesXZCount;
         {
@@ -669,7 +669,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexKeepsOrientation(const API &api) {
+    bool simulation_convex_keeps_orientation_test(const API &api) {
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 310}, 0.5f);
         const math::vector3f axisX = convex->getTransform().v0.xyz;
         convex->setVelocity({1, 0, 1});
@@ -681,7 +681,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexObstacle(const API &api) {
+    bool simulation_convex_obstacle_test(const API &api) {
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 0});
         convex->setVelocity({1, 0, 0});
@@ -696,7 +696,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexCircleCollision(const API &api) {
+    bool simulation_convex_circle_collision_test(const API &api) {
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 320});
         core::SimulationInterface::BodyPtr circle = addTestCircle(api, {1.3f, 0, 320}, {0, 0, 0});
         convex->setMovable(false);
@@ -714,7 +714,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexesCollision(const API &api) {
+    bool simulation_convexes_collision_test(const API &api) {
         core::SimulationInterface::BodyPtr a = addTestConvex(api, {0, 0, 340});
         core::SimulationInterface::BodyPtr b = addTestConvex(api, {1.8f, 0, 340});
 
@@ -724,7 +724,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexOffCenterHit(const API &api) {
+    bool simulation_convex_off_center_hit_test(const API &api) {
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 350});
         core::SimulationInterface::BodyPtr hitter = addTestCircle(api, {1.3f, 0, 350.4f}, {0, 0, 0});
         const auto angle = [&convex] {
@@ -743,7 +743,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexCenterOfMass(const API &api) {
+    bool simulation_convex_center_of_mass_test(const API &api) {
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 360}, 1.5707963f, {0.5f, 0, 0});
         core::SimulationInterface::BodyPtr front = addTestCircle(api, {0, 0, 360.8f}, {0, 0, 0});
         core::SimulationInterface::BodyPtr back = addTestCircle(api, {0, 0, 358.2f}, {0, 0, 0});
@@ -756,7 +756,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexMassResponse(const API &api) {
+    bool simulation_convex_mass_response_test(const API &api) {
         core::SimulationInterface::BodyPtr heavy = addTestConvex(api, {0, 0, 400}, 0.0f, {0, 0, 0}, 3.0f);
         core::SimulationInterface::BodyPtr infinite = addTestConvex(api, {0, 0, 405}, 0.0f, {0, 0, 0}, 0.0f);
         core::SimulationInterface::BodyPtr heavyHitter = addTestCircle(api, {1.3f, 0, 400}, {0, 0, 0});
@@ -770,7 +770,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexGravity(const API &api) {
+    bool simulation_convex_gravity_test(const API &api) {
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {70, 0, 0});
         core::SimulationInterface::BodyPtr disabled = addTestConvex(api, {75, 0, 0});
         core::SimulationInterface::BodyPtr fixed = addTestConvex(api, {80, 0, 0});
@@ -791,7 +791,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexDampingAndImpulse(const API &api) {
+    bool simulation_convex_damping_and_impulse_test(const API &api) {
         core::SimulationInterface::BodyPtr damped = addTestConvex(api, {0, 0, 415});
         core::SimulationInterface::BodyPtr pushed = addTestConvex(api, {0, 0, 420});
         damped->setVelocity({10, 0, 0});
@@ -807,7 +807,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexSpinStopsOnTransform(const API &api) {
+    bool simulation_convex_spin_stops_on_transform_test(const API &api) {
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 430});
         core::SimulationInterface::BodyPtr hitter = addTestCircle(api, {1.3f, 0, 430.4f}, {0, 0, 0});
 
@@ -823,7 +823,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexObstacleCornerRotation(const API &api) {
+    bool simulation_convex_obstacle_corner_rotation_test(const API &api) {
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 0}, 0.3f);
         const float yaw = getTestYaw(convex);
@@ -848,7 +848,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexObstacleSpinAfterDisable(const API &api) {
+    bool simulation_convex_obstacle_spin_after_disable_test(const API &api) {
         util::Description desc;
         desc.setInteger("type", int(core::SimulationInterface::ShapeType::ObstaclePolygonXZ));
         desc.setVector3f("points", math::vector3f(0.9f, 0.0f, 600.3f), false);
@@ -869,7 +869,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexSpinDamping(const API &api) {
+    bool simulation_convex_spin_damping_test(const API &api) {
         const auto spinStep = [&api](float z, float damping) {
             core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, z});
             core::SimulationInterface::BodyPtr hitter = addTestCircle(api, {1.3f, 0, z + 0.4f}, {0, 0, 0});
@@ -888,7 +888,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexesInactiveStates(const API &api) {
+    bool simulation_convexes_inactive_states_test(const API &api) {
         core::SimulationInterface::BodyPtr fixed = addTestConvex(api, {0, 0, 630});
         core::SimulationInterface::BodyPtr pushed = addTestConvex(api, {1.8f, 0, 630});
         core::SimulationInterface::BodyPtr fixedA = addTestConvex(api, {0, 0, 640});
@@ -916,7 +916,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleInsideObstaclePushout(const API &api) {
+    bool simulation_circle_inside_obstacle_pushout_test(const API &api) {
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
         core::SimulationInterface::BodyPtr nearLeft = addTestCircle(api, {2.4f, 0, 0}, {0, 0, 0});
         core::SimulationInterface::BodyPtr nearRight = addTestCircle(api, {3.7f, 0, 3}, {0, 0, 0});
@@ -935,7 +935,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConcaveObstacleCircles(const API &api) {
+    bool simulation_concave_obstacle_circles_test(const API &api) {
         core::SimulationInterface::BodyPtr shapeL = addTestObstacle(api, {{0, 0, 4}, {1, 0, 4}, {1, 0, 1}, {4, 0, 1}, {4, 0, 0}, {0, 0, 0}}, {0, 0, 1000});
         core::SimulationInterface::BodyPtr shapeU = addTestObstacleU(api, {0, 0, 1010});
         core::SimulationInterface::BodyPtr notchL = addTestCircle(api, {2.5f, 0, 1002.5f}, {0, 0, 0});
@@ -958,7 +958,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConcaveObstacleConvexes(const API &api) {
+    bool simulation_concave_obstacle_convexes_test(const API &api) {
         core::SimulationInterface::BodyPtr shapeU = addTestObstacleU(api, {0, 0, 1100});
         core::SimulationInterface::BodyPtr notch = addTestConvex(api, {3.0f, 0, 1102.5f}, 1.5707963f);
         core::SimulationInterface::BodyPtr outer = addTestConvex(api, {6.3f, 0, 1102.0f}, 1.5707963f);
@@ -975,7 +975,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleObstacleTransformStorage(const API &api) {
+    bool simulation_circle_obstacle_transform_storage_test(const API &api) {
         const math::transform3f tilted = math::transform3f({1, 0, 0}, 0.7853982f).translated({1, 2, 503});
         core::SimulationInterface::BodyPtr circle = addTestCircle(api, {}, {});
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
@@ -1001,7 +1001,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConvexTransformStorage(const API &api) {
+    bool simulation_convex_transform_storage_test(const API &api) {
         core::SimulationInterface::BodyPtr tiltedX = addTestConvex(api, {});
         core::SimulationInterface::BodyPtr tiltedZ = addTestConvex(api, {});
         tiltedX->setTransform(math::transform3f({1, 0, 0}, 0.7853982f).translated({1, 2, 520}));
@@ -1026,7 +1026,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleConvexConstraint(const API &api) {
+    bool simulation_circle_convex_constraint_test(const API &api) {
         api.platform->setSuppressOutput(false, true);
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 500});
         core::SimulationInterface::BodyPtr circle = addTestCircle(api, {2.5f, 0, 499.5f}, {1, 0, 0});
@@ -1052,7 +1052,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleConvexConstraintRotation(const API &api) {
+    bool simulation_circle_convex_constraint_rotation_test(const API &api) {
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 520});
         core::SimulationInterface::BodyPtr circle = addTestCircle(api, {1, 0, 518}, {0, 0, -1});
         core::SimulationInterface::ConstraintPtr constraint = api.simulation->addCircleConvexConstraintXZ(circle, convex, 1, 1.5f);
@@ -1068,7 +1068,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleConvexConstraintReleased(const API &api) {
+    bool simulation_circle_convex_constraint_released_test(const API &api) {
         api.simulation->update(0.0f);
         const std::size_t constraintsBefore = api.simulation->getStatistics().constraintsCount;
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 530});
@@ -1087,7 +1087,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConstrainedCirclesNoCollision(const API &api) {
+    bool simulation_constrained_circles_no_collision_test(const API &api) {
         core::SimulationInterface::BodyPtr tiedA = addTestCircle(api, {0, 0, 600}, {0, 0, 0});
         core::SimulationInterface::BodyPtr tiedB = addTestCircle(api, {0.6f, 0, 600}, {0, 0, 0});
         core::SimulationInterface::BodyPtr freeA = addTestCircle(api, {0, 0, 605}, {0, 0, 0});
@@ -1106,7 +1106,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConstrainedCircleConvexNoCollision(const API &api) {
+    bool simulation_constrained_circle_convex_no_collision_test(const API &api) {
         core::SimulationInterface::BodyPtr tiedConvex = addTestConvex(api, {0, 0, 620});
         core::SimulationInterface::BodyPtr freeConvex = addTestConvex(api, {0, 0, 630});
         core::SimulationInterface::BodyPtr tied = addTestCircle(api, {1.2f, 0, 620}, {0, 0, 0});
@@ -1126,7 +1126,7 @@ namespace test {
         return true;
     }
 
-    bool simulationConstraintChainNoCollision(const API &api) {
+    bool simulation_constraint_chain_no_collision_test(const API &api) {
         api.platform->setSuppressOutput(false, true);
         core::SimulationInterface::BodyPtr a = addTestCircle(api, {0, 0, 640}, {0, 0, 0});
         core::SimulationInterface::BodyPtr b = addTestCircle(api, {0.3f, 0, 640 + std::sqrt(3.91f)}, {0, 0, 0});
@@ -1153,7 +1153,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCirclesDifferentRadii(const API &api) {
+    bool simulation_circles_different_radii_test(const API &api) {
         core::SimulationInterface::BodyPtr small = addTestCircle(api, {0, 0, 660}, {0, 0, 0});
         core::SimulationInterface::BodyPtr big = addTestCircle(api, {1.6f, 0, 660}, {0, 0, 0}, 1.0f, 1.5f);
         core::SimulationInterface::BodyPtr touchingA = addTestCircle(api, {0, 0, 670}, {0, 0, 0});
@@ -1177,7 +1177,7 @@ namespace test {
         return true;
     }
 
-    bool simulationCircleRadiusContactBoundaries(const API &api) {
+    bool simulation_circle_radius_contact_boundaries_test(const API &api) {
         core::SimulationInterface::BodyPtr wall = addTestWall(api);
         core::SimulationInterface::BodyPtr resting = addTestCircle(api, {1.0f, 0, -8}, {0, 0, 0}, 1.0f, 1.0f);
         core::SimulationInterface::BodyPtr overlapping = addTestCircle(api, {1.5f, 0, -5}, {0, 0, 0}, 1.0f, 1.0f);
@@ -1207,7 +1207,7 @@ namespace test {
         return true;
     }
 
-    bool simulationVariableStepCircleVelocity(const API &api) {
+    bool simulation_variable_step_circle_velocity_test(const API &api) {
         const math::vector3f velocity = {2, 0, -1};
         core::SimulationInterface::BodyPtr body = addTestCircle(api, {0, 0, 0}, velocity);
 
@@ -1220,7 +1220,7 @@ namespace test {
         return true;
     }
 
-    bool simulationVariableStepDampingAndGravity(const API &api) {
+    bool simulation_variable_step_damping_and_gravity_test(const API &api) {
         core::SimulationInterface::BodyPtr split = addTestCircle(api, {0, 0, 0}, {4, 0, 0});
         core::SimulationInterface::BodyPtr single = addTestCircle(api, {0, 0, 10}, {4, 0, 0});
         split->setDamping(25.0f);
@@ -1245,7 +1245,7 @@ namespace test {
         return true;
     }
 
-    bool simulationVariableStepConvexSpin(const API &api) {
+    bool simulation_variable_step_convex_spin_test(const API &api) {
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 900});
         core::SimulationInterface::BodyPtr hitter = addTestCircle(api, {1.3f, 0, 900.4f}, {0, 0, 0});
 
@@ -1262,7 +1262,7 @@ namespace test {
         return true;
     }
 
-    bool simulationZeroStepStopsBodies(const API &api) {
+    bool simulation_zero_step_stops_bodies_test(const API &api) {
         core::SimulationInterface::BodyPtr circle = addTestCircle(api, {0, 0, 0}, {2, 0, -1});
         core::SimulationInterface::BodyPtr convex = addTestConvex(api, {0, 0, 910});
         core::SimulationInterface::BodyPtr hitter = addTestCircle(api, {1.3f, 0, 910.4f}, {0, 0, 0});
@@ -1291,10 +1291,10 @@ namespace test {
 }
 
 namespace test {
-    class simulation_debug_visual_test : public ScreenshotTestInterface {
+    class simulation_circle_obstacle_visual_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
-            return std::make_unique<simulation_debug_visual_test>();
+            return std::make_unique<simulation_circle_obstacle_visual_test>();
         }
         void init(const API &api) override {
             api.scene->setLinesDrawingEnabled(true);
@@ -1333,64 +1333,64 @@ namespace test {
 
 namespace test {
     void registerSimulationTests(TestRunner &runner) {
-        REGISTER_UNIT_TEST(simulationCircleMovesByVelocity);
-        REGISTER_UNIT_TEST(simulationCircleObstacleStopAndSlide);
-        REGISTER_UNIT_TEST(simulationCircleObstacleInactiveBodies);
-        REGISTER_UNIT_TEST(simulationCircleImpulseFades);
-        REGISTER_UNIT_TEST(simulationCircleImpulseFadeRate);
-        REGISTER_UNIT_TEST(simulationCircleImpulseAccumulation);
-        REGISTER_UNIT_TEST(simulationCircleGravity);
-        REGISTER_UNIT_TEST(simulationCircleGravityParabola);
-        REGISTER_UNIT_TEST(simulationCircleDamping);
-        REGISTER_UNIT_TEST(simulationCirclesIndividualDamping);
-        REGISTER_UNIT_TEST(simulationCirclesCollision);
-        REGISTER_UNIT_TEST(simulationCirclesSpaceCellSize);
-        REGISTER_UNIT_TEST(simulationCirclesMassResponse);
-        REGISTER_UNIT_TEST(simulationCirclesDistanceConstraint);
-        REGISTER_UNIT_TEST(simulationBodyProperties);
-        REGISTER_UNIT_TEST(simulationObstacleTransform);
-        REGISTER_UNIT_TEST(simulationPolygonObstacleEdges);
-        REGISTER_UNIT_TEST(simulationBodyInitialState);
-        REGISTER_UNIT_TEST(simulationReleasedConstraintAndBody);
-        REGISTER_UNIT_TEST(simulationStatistics);
-        REGISTER_UNIT_TEST(simulationStatisticsCollisionChecks);
-        REGISTER_UNIT_TEST(simulationVelocityYIgnored);
-        REGISTER_UNIT_TEST(simulationDisabledObstacle);
-        REGISTER_UNIT_TEST(simulationCollisionDerivedVelocity);
-        REGISTER_UNIT_TEST(simulationConstraintBodyStates);
-        REGISTER_UNIT_TEST(simulationConstraintReleasedBody);
-        REGISTER_UNIT_TEST(simulationConvexProperties);
-        REGISTER_UNIT_TEST(simulationConvexKeepsOrientation);
-        REGISTER_UNIT_TEST(simulationConvexObstacle);
-        REGISTER_UNIT_TEST(simulationConvexCircleCollision);
-        REGISTER_UNIT_TEST(simulationConvexesCollision);
-        REGISTER_UNIT_TEST(simulationConvexOffCenterHit);
-        REGISTER_UNIT_TEST(simulationConvexCenterOfMass);
-        REGISTER_UNIT_TEST(simulationConvexMassResponse);
-        REGISTER_UNIT_TEST(simulationConvexGravity);
-        REGISTER_UNIT_TEST(simulationConvexDampingAndImpulse);
-        REGISTER_UNIT_TEST(simulationConvexSpinStopsOnTransform);
-        REGISTER_UNIT_TEST(simulationConvexObstacleCornerRotation);
-        REGISTER_UNIT_TEST(simulationConvexObstacleSpinAfterDisable);
-        REGISTER_UNIT_TEST(simulationConvexSpinDamping);
-        REGISTER_UNIT_TEST(simulationConvexesInactiveStates);
-        REGISTER_UNIT_TEST(simulationCircleInsideObstaclePushout);
-        REGISTER_UNIT_TEST(simulationConcaveObstacleCircles);
-        REGISTER_UNIT_TEST(simulationConcaveObstacleConvexes);
-        REGISTER_UNIT_TEST(simulationCircleObstacleTransformStorage);
-        REGISTER_UNIT_TEST(simulationConvexTransformStorage);
-        REGISTER_UNIT_TEST(simulationCircleConvexConstraint);
-        REGISTER_UNIT_TEST(simulationCircleConvexConstraintRotation);
-        REGISTER_UNIT_TEST(simulationCircleConvexConstraintReleased);
-        REGISTER_UNIT_TEST(simulationConstrainedCirclesNoCollision);
-        REGISTER_UNIT_TEST(simulationConstrainedCircleConvexNoCollision);
-        REGISTER_UNIT_TEST(simulationConstraintChainNoCollision);
-        REGISTER_UNIT_TEST(simulationCirclesDifferentRadii);
-        REGISTER_UNIT_TEST(simulationCircleRadiusContactBoundaries);
-        REGISTER_UNIT_TEST(simulationVariableStepCircleVelocity);
-        REGISTER_UNIT_TEST(simulationVariableStepDampingAndGravity);
-        REGISTER_UNIT_TEST(simulationVariableStepConvexSpin);
-        REGISTER_UNIT_TEST(simulationZeroStepStopsBodies);
-        REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_debug_visual_test);
+        REGISTER_UNIT_TEST(simulation_circle_moves_by_velocity_test);
+        REGISTER_UNIT_TEST(simulation_circle_obstacle_stop_and_slide_test);
+        REGISTER_UNIT_TEST(simulation_circle_obstacle_inactive_bodies_test);
+        REGISTER_UNIT_TEST(simulation_circle_impulse_fades_test);
+        REGISTER_UNIT_TEST(simulation_circle_impulse_fade_rate_test);
+        REGISTER_UNIT_TEST(simulation_circle_impulse_accumulation_test);
+        REGISTER_UNIT_TEST(simulation_circle_gravity_test);
+        REGISTER_UNIT_TEST(simulation_circle_gravity_parabola_test);
+        REGISTER_UNIT_TEST(simulation_circle_damping_test);
+        REGISTER_UNIT_TEST(simulation_circles_individual_damping_test);
+        REGISTER_UNIT_TEST(simulation_circles_collision_test);
+        REGISTER_UNIT_TEST(simulation_circles_space_cell_size_test);
+        REGISTER_UNIT_TEST(simulation_circles_mass_response_test);
+        REGISTER_UNIT_TEST(simulation_circles_distance_constraint_test);
+        REGISTER_UNIT_TEST(simulation_body_properties_test);
+        REGISTER_UNIT_TEST(simulation_obstacle_transform_test);
+        REGISTER_UNIT_TEST(simulation_polygon_obstacle_edges_test);
+        REGISTER_UNIT_TEST(simulation_body_initial_state_test);
+        REGISTER_UNIT_TEST(simulation_released_constraint_and_body_test);
+        REGISTER_UNIT_TEST(simulation_statistics_test);
+        REGISTER_UNIT_TEST(simulation_statistics_collision_checks_test);
+        REGISTER_UNIT_TEST(simulation_velocity_y_ignored_test);
+        REGISTER_UNIT_TEST(simulation_disabled_obstacle_test);
+        REGISTER_UNIT_TEST(simulation_collision_derived_velocity_test);
+        REGISTER_UNIT_TEST(simulation_constraint_body_states_test);
+        REGISTER_UNIT_TEST(simulation_constraint_released_body_test);
+        REGISTER_UNIT_TEST(simulation_convex_properties_test);
+        REGISTER_UNIT_TEST(simulation_convex_keeps_orientation_test);
+        REGISTER_UNIT_TEST(simulation_convex_obstacle_test);
+        REGISTER_UNIT_TEST(simulation_convex_circle_collision_test);
+        REGISTER_UNIT_TEST(simulation_convexes_collision_test);
+        REGISTER_UNIT_TEST(simulation_convex_off_center_hit_test);
+        REGISTER_UNIT_TEST(simulation_convex_center_of_mass_test);
+        REGISTER_UNIT_TEST(simulation_convex_mass_response_test);
+        REGISTER_UNIT_TEST(simulation_convex_gravity_test);
+        REGISTER_UNIT_TEST(simulation_convex_damping_and_impulse_test);
+        REGISTER_UNIT_TEST(simulation_convex_spin_stops_on_transform_test);
+        REGISTER_UNIT_TEST(simulation_convex_obstacle_corner_rotation_test);
+        REGISTER_UNIT_TEST(simulation_convex_obstacle_spin_after_disable_test);
+        REGISTER_UNIT_TEST(simulation_convex_spin_damping_test);
+        REGISTER_UNIT_TEST(simulation_convexes_inactive_states_test);
+        REGISTER_UNIT_TEST(simulation_circle_inside_obstacle_pushout_test);
+        REGISTER_UNIT_TEST(simulation_concave_obstacle_circles_test);
+        REGISTER_UNIT_TEST(simulation_concave_obstacle_convexes_test);
+        REGISTER_UNIT_TEST(simulation_circle_obstacle_transform_storage_test);
+        REGISTER_UNIT_TEST(simulation_convex_transform_storage_test);
+        REGISTER_UNIT_TEST(simulation_circle_convex_constraint_test);
+        REGISTER_UNIT_TEST(simulation_circle_convex_constraint_rotation_test);
+        REGISTER_UNIT_TEST(simulation_circle_convex_constraint_released_test);
+        REGISTER_UNIT_TEST(simulation_constrained_circles_no_collision_test);
+        REGISTER_UNIT_TEST(simulation_constrained_circle_convex_no_collision_test);
+        REGISTER_UNIT_TEST(simulation_constraint_chain_no_collision_test);
+        REGISTER_UNIT_TEST(simulation_circles_different_radii_test);
+        REGISTER_UNIT_TEST(simulation_circle_radius_contact_boundaries_test);
+        REGISTER_UNIT_TEST(simulation_variable_step_circle_velocity_test);
+        REGISTER_UNIT_TEST(simulation_variable_step_damping_and_gravity_test);
+        REGISTER_UNIT_TEST(simulation_variable_step_convex_spin_test);
+        REGISTER_UNIT_TEST(simulation_zero_step_stops_bodies_test);
+        REGISTER_SCREENSHOT_TEST("simulation_tests", simulation_circle_obstacle_visual_test);
     }
 }

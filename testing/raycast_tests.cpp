@@ -1470,51 +1470,7 @@ namespace test {
         EXPECT_EQ_F(movedBoxHit.point.x, 425.0f);
         return true;
     }
-}
 
-namespace test {
-    class raycast_cylinder_visual_test : public ScreenshotTestInterface {
-    public:
-        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
-            return std::make_unique<raycast_cylinder_visual_test>();
-        }
-        void init(const API &api) override {
-            api.scene->setLinesDrawingEnabled(true);
-            api.scene->setCameraLookAt({0.0f, 6.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
-
-            util::Description desc;
-            desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::CYLINDERS));
-            desc.setVector3f("points", math::vector3f(-3.0f, 0.0f, 0.0f), false);
-            desc.setVector3f("points", math::vector3f(3.0f, 0.0f, 0.0f), false);
-            desc.setNumber("radiuses", 1.0, false);
-            desc.setNumber("radiuses", 2.0, false);
-            desc.setNumber("heights", 3.0, false);
-            desc.setNumber("heights", 1.0, false);
-            _upright = api.raycast->addShape(desc, 1);
-
-            util::Description rotatedDesc;
-            rotatedDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::CYLINDERS));
-            rotatedDesc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f));
-            rotatedDesc.setNumber("radiuses", 0.5);
-            rotatedDesc.setNumber("heights", 4.0);
-            _rotated = api.raycast->addShape(rotatedDesc, 2);
-            _rotated->setTransform(math::transform3f({0.0f, 0.0f, 1.0f}, MATH_PI / 6.0f).translated({0.0f, 0.0f, -2.0f}));
-        }
-        void updateAndDraw(const API &api) override {}
-        std::uint8_t getThreshold() const override {
-            return 16;
-        }
-        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
-            return outOfThresholdPixelCount <= 128;
-        }
-
-    private:
-        core::RaycastInterface::ShapePtr _upright;
-        core::RaycastInterface::ShapePtr _rotated;
-    };
-}
-
-namespace test {
     bool raycast_space_cell_size_test(const API &api) {
         util::Description spheresDesc;
         spheresDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::SPHERES));
@@ -1611,6 +1567,48 @@ namespace test {
         EXPECT_EQ(api.raycast->getStatistics().boxesShapesCount, initial.boxesShapesCount);
         return true;
     }
+}
+
+namespace test {
+    class raycast_cylinder_visual_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<raycast_cylinder_visual_test>();
+        }
+        void init(const API &api) override {
+            api.scene->setLinesDrawingEnabled(true);
+            api.scene->setCameraLookAt({0.0f, 6.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+
+            util::Description desc;
+            desc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::CYLINDERS));
+            desc.setVector3f("points", math::vector3f(-3.0f, 0.0f, 0.0f), false);
+            desc.setVector3f("points", math::vector3f(3.0f, 0.0f, 0.0f), false);
+            desc.setNumber("radiuses", 1.0, false);
+            desc.setNumber("radiuses", 2.0, false);
+            desc.setNumber("heights", 3.0, false);
+            desc.setNumber("heights", 1.0, false);
+            _upright = api.raycast->addShape(desc, 1);
+
+            util::Description rotatedDesc;
+            rotatedDesc.setInteger("type", std::int64_t(core::RaycastInterface::ShapeType::CYLINDERS));
+            rotatedDesc.setVector3f("points", math::vector3f(0.0f, 0.0f, 0.0f));
+            rotatedDesc.setNumber("radiuses", 0.5);
+            rotatedDesc.setNumber("heights", 4.0);
+            _rotated = api.raycast->addShape(rotatedDesc, 2);
+            _rotated->setTransform(math::transform3f({0.0f, 0.0f, 1.0f}, MATH_PI / 6.0f).translated({0.0f, 0.0f, -2.0f}));
+        }
+        void updateAndDraw(const API &api) override {}
+        std::uint8_t getThreshold() const override {
+            return 16;
+        }
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        core::RaycastInterface::ShapePtr _upright;
+        core::RaycastInterface::ShapePtr _rotated;
+    };
 }
 
 namespace test {

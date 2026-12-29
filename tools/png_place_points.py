@@ -2,11 +2,13 @@ from __future__ import annotations
 
 """
 Tool to randomly place points in the areas of an image filled with target color
+Output is a transparent tga of the source size with only the placed points
 Target color is taken from the pixel at -x -y
-Example: python png_place_points.py -s tmp/test_p.png -x 10 -y 10 -c 0x0000FF -R 4 -rmin 5 -rmax 10 -o tmp/test_points.png
+Example: python png_place_points.py -s tmp/test_p.png -x 10 -y 10 -c 0x0000FF -R 4 -rmin 5 -rmax 10 -o tmp/test_points.tga
 """
 
 import argparse
+import os
 import random
 
 from PIL import Image
@@ -79,7 +81,7 @@ def main():
     parser.add_argument("-R", type=int, required=True, help="min distance to pixels of other colors")
     parser.add_argument("-rmin", type=int, required=True, help="min distance between points")
     parser.add_argument("-rmax", type=int, required=True, help="max distance between points")
-    parser.add_argument("-o", help="output image, default is source")
+    parser.add_argument("-o", help="output tga, default is <source>_points.tga")
     args = parser.parse_args()
     if not 0 < args.rmin <= args.rmax:
         parser.error("0 < rmin <= rmax is required")
@@ -98,12 +100,12 @@ def main():
     free = find_free(pixels, target, color, args.R, w, h)
     existing = [i for i, p in enumerate(pixels) if p == color]
     points = place_points(free, existing, args.rmin, args.rmax, w, h)
-    for i in points:
-        pixels[i] = color
 
-    output = args.o or args.s
-    image.putdata(pixels)
-    image.save(output)
+    output = args.o or os.path.splitext(args.s)[0] + "_points.tga"
+    result = Image.new("RGBA", (w, h))
+    for i in points:
+        result.putpixel((i % w, i // w), color)
+    result.save(output, "TGA")
     print(f"Placed {len(points)} points, saved {output}")
 
 

@@ -405,7 +405,7 @@
                 utility.showSection("processing_popup", true);
                 await utility.updateResourcesList();
                 await utility.hostUpdateResources(() => {
-                    utility.showSection("processing_popup", false);
+                    uiEditor.sendMsg("editor.reloadPrefabs", "");
                 });
             },
             centerOnObject: function(e) {

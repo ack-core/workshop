@@ -916,7 +916,9 @@ namespace test {
         core::SceneInterface::VoxelMeshPtr _voxels;
         std::vector<core::SceneInterface::ParticlesPtr> _particles;
     };
+}
 
+namespace test {
     class scene_overlay_particles_screen_mesh_test : public scene_overlay_particles_gbuffer_depth_test {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -941,7 +943,9 @@ namespace test {
             return true;
         }
     };
+}
 
+namespace test {
     class scene_overlay_debug_objects_test : public scene_overlay_particles_gbuffer_depth_test {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
