@@ -286,6 +286,49 @@ namespace test {
         EXPECT_LT(std::fabs(offsetCenter.y - height * 0.5f), 0.01f);
         return true;
     }
+
+    bool scene_projection_round_trip_shifted_camera_test(const API &api) {
+        const float width = api.platform->getScreenWidth();
+        const float height = api.platform->getScreenHeight();
+        const math::vector3f position = {3, 7, -5};
+        const math::vector3f center = {1, 0, 2};
+        api.scene->setCameraLookAt(position, center, {1.5f, -0.5f}, {0.5f, -1.0f, 2.0f});
+
+        const math::vector3f right = api.scene->getCameraRight();
+        const math::vector3f direction = api.scene->getCameraDirection();
+        const math::vector3f expectedDirection = (center - position).normalized();
+        const math::vector3f camera = api.scene->getCameraPosition();
+        const math::vector2f centerScreen = api.scene->getScreenCoordinates(center);
+        const math::vector2f rightScreen = api.scene->getScreenCoordinates(center + right);
+        const math::vector2f upScreen = api.scene->getScreenCoordinates(center + right.cross(direction));
+
+        const auto worldError = [&](const math::vector3f &p) {
+            math::vector3f cam;
+            const math::vector3f dir = api.scene->getWorldDirection(api.scene->getScreenCoordinates(p), &cam);
+            return (dir - (p - camera).normalized()).length() + (cam - camera).length();
+        };
+        const auto screenError = [&](const math::vector2f &s) {
+            const math::vector2f back = api.scene->getScreenCoordinates(camera + api.scene->getWorldDirection(s) * 10.0f);
+            return std::max(std::fabs(back.x - s.x), std::fabs(back.y - s.y));
+        };
+        const float worldErrors[] = {worldError(center), worldError({4, 1, 0}), worldError({-2, 3, 5})};
+        const float screenErrors[] = {screenError({0, 0}), screenError({width, height}), screenError({width * 0.25f, height * 0.75f})};
+        api.scene->setCameraLookAt({45, 45, 45}, {0, 0, 0});
+
+        EXPECT_LT(std::fabs(right.length() - 1.0f), 1.0e-4f);
+        EXPECT_LT(std::fabs(right.y), 1.0e-4f);
+        EXPECT_LT(std::fabs(right.dot(direction)), 1.0e-4f);
+        EXPECT_LT((direction - expectedDirection).length(), 1.0e-4f);
+        EXPECT_LT(worldErrors[0], 1.0e-4f);
+        EXPECT_LT(worldErrors[1], 1.0e-4f);
+        EXPECT_LT(worldErrors[2], 1.0e-4f);
+        EXPECT_LT(screenErrors[0], 0.01f);
+        EXPECT_LT(screenErrors[1], 0.01f);
+        EXPECT_LT(screenErrors[2], 0.01f);
+        EXPECT_LT(centerScreen.x, rightScreen.x);
+        EXPECT_LT(upScreen.y, centerScreen.y);
+        return true;
+    }
 }
 
 namespace test {
@@ -1275,6 +1318,7 @@ namespace test {
         REGISTER_UNIT_TEST(scene_camera_look_at_test);
         REGISTER_UNIT_TEST(scene_screen_world_projection_test);
         REGISTER_UNIT_TEST(scene_camera_shift_test);
+        REGISTER_UNIT_TEST(scene_projection_round_trip_shifted_camera_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_sun_lighting_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_sun_color_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_environment_white_dark_test);
