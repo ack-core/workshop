@@ -87,6 +87,50 @@ namespace test {
         EXPECT_EQ(api.rendering->getStatistics().dataCount, before.dataCount);
         return true;
     }
+
+    bool rendering_shader_cache_by_source_test(const API &api) {
+        const std::size_t before = api.rendering->getStatistics().shadersCount;
+        const std::string src = R"(
+            fixed {
+                quad[4] : float2 = [-1.0, -1.0][1.0, -1.0][-1.0, 1.0][1.0, 1.0]
+            }
+            vssrc {
+                output_position = float4(fixed_quad[repeat_ID], 0.5, 1.0);
+            }
+            fssrc {
+                output_color[0] = float4(1.0, 0.0, 0.0, 1.0);
+            }
+        )";
+        const std::string copy = src;
+        const std::string spaced = src + " ";
+        const char *invalidSrc = "fixed { ids[3] : int4 = [0, 1, 2, 3] } vssrc { output_position = float4(0.0, 0.0, 0.5, 1.0); }";
+        {
+            const foundation::RenderShaderPtr shader = api.rendering->createShader(src.data(), foundation::InputLayout { .repeat = 4 });
+            EXPECT_NOT_EQ(shader, nullptr);
+            EXPECT_NOT_EQ(copy.data(), src.data());
+            EXPECT_EQ(api.rendering->createShader(copy.data(), foundation::InputLayout { .repeat = 4 }), shader);
+            EXPECT_EQ(api.rendering->getStatistics().shadersCount, before + 1);
+
+            const foundation::RenderShaderPtr other = api.rendering->createShader(spaced.data(), foundation::InputLayout { .repeat = 4 });
+            EXPECT_NOT_EQ(other, nullptr);
+            EXPECT_NOT_EQ(other, shader);
+            EXPECT_EQ(api.rendering->getStatistics().shadersCount, before + 2);
+
+            const foundation::RenderShaderPtr relayout = api.rendering->createShader(src.data(), foundation::InputLayout { .repeat = 3 });
+            EXPECT_EQ(relayout, shader);
+            EXPECT_EQ(relayout->getInputLayout().repeat, 4);
+            EXPECT_EQ(api.rendering->getStatistics().shadersCount, before + 2);
+
+            EXPECT_EQ(api.rendering->createShader(invalidSrc, foundation::InputLayout { .repeat = 1 }, true), nullptr);
+            EXPECT_EQ(api.rendering->createShader(invalidSrc, foundation::InputLayout { .repeat = 1 }, true), nullptr);
+            EXPECT_EQ(api.rendering->getStatistics().shadersCount, before + 2);
+        }
+        EXPECT_EQ(api.rendering->getStatistics().shadersCount, before);
+        const foundation::RenderShaderPtr recreated = api.rendering->createShader(src.data(), foundation::InputLayout { .repeat = 4 });
+        EXPECT_NOT_EQ(recreated, nullptr);
+        EXPECT_EQ(api.rendering->getStatistics().shadersCount, before + 1);
+        return true;
+    }
 }
 
 namespace test {
@@ -2516,6 +2560,7 @@ namespace test {
         REGISTER_UNIT_TEST(rendering_back_buffer_size_test);
         REGISTER_UNIT_TEST(rendering_statistics_test);
         REGISTER_UNIT_TEST(rendering_data_repeat_with_indexes_rejected_test);
+        REGISTER_UNIT_TEST(rendering_shader_cache_by_source_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_fill_green_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_white_line_on_black_test);
         REGISTER_PIXEL_TEST("rendering_tests", rendering_red_triangle_on_black_test);
