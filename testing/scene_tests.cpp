@@ -1282,7 +1282,7 @@ namespace test {
             )"));
             _effects.push_back(api.scene->addMeshEffect(3, R"(
                 fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
-                    return _lerp(color, float4(0.0, 1.0, 0.0, 1.0), _step(0.9, uv.y) * (1.0 - cover(uv)));
+                    return float4(0.0, 1.0, 0.0, _step(0.9, uv.y) * (1.0 - cover(uv)));
                 }
             )"));
             addVoxel(api, NEAR_POSITION, {1.0f, 1.0f, 0.0f})->setEffect(1);
