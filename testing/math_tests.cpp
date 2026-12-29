@@ -35,10 +35,6 @@ namespace {
     bool nearTransform(const math::transform3f &t, const math::transform3f &r) {
         return near4(t.row0, r.m11, r.m12, r.m13, r.m14) && near4(t.row1, r.m21, r.m22, r.m23, r.m24) && near4(t.row2, r.m31, r.m32, r.m33, r.m34) && near4(t.row3, r.m41, r.m42, r.m43, r.m44);
     }
-    math::vector3f unprojected(const math::vector4f &v, const math::transform3f &inv) {
-        const math::vector4f p = v.transformed(inv);
-        return {p.x / p.w, p.y / p.w, p.z / p.w};
-    }
 }
 
 namespace test {
@@ -791,6 +787,11 @@ namespace test {
     }
 
     bool math_transform3f_projective_inverted_test(const API &api) {
+        const auto unprojected = [](const math::vector4f &v, const math::transform3f &inv) {
+            const math::vector4f p = v.transformed(inv);
+            return math::vector3f(p.x / p.w, p.y / p.w, p.z / p.w);
+        };
+
         const math::transform3f id = math::transform3f::identity();
         const math::transform3f view = math::transform3f::lookAtRH({2.0f, 1.0f, 3.0f}, {-2.0f, 1.0f, 0.0f}, {0.0f, 2.0f, 0.0f});
         const math::transform3f viewi = view.inverted();
@@ -1208,31 +1209,31 @@ namespace test {
         return true;
     }
 
-    bool segmentBBoxCases(const API &api, const math::vector3f &o) {
-        const math::bound3f bb = {o.x, o.y, o.z, o.x + 1.0f, o.y + 1.0f, o.z + 1.0f};
-        const auto hit = [&](const math::vector3f &start, const math::vector3f &dir) {
-            return math::intersectSegmentBBox(o + start, dir, bb);
+    bool math_intersect_segment_bbox_test(const API &api) {
+        const auto segmentBBoxCases = [&api](const math::vector3f &o) {
+            const math::bound3f bb = {o.x, o.y, o.z, o.x + 1.0f, o.y + 1.0f, o.z + 1.0f};
+            const auto hit = [&](const math::vector3f &start, const math::vector3f &dir) {
+                return math::intersectSegmentBBox(o + start, dir, bb);
+            };
+
+            EXPECT_TRUE(hit({-1.0f, 0.5f, 0.5f}, {2.0f, 0.0f, 0.0f}));
+            EXPECT_FALSE(hit({-1.0f, 0.5f, 0.5f}, {0.5f, 0.0f, 0.0f}));
+            EXPECT_TRUE(hit({-1.0f, 0.5f, 0.5f}, {1.0f, 0.0f, 0.0f}));
+            EXPECT_TRUE(hit({0.5f, 0.5f, 0.5f}, {5.0f, -3.0f, 2.0f}));
+            EXPECT_TRUE(hit({0.5f, 0.5f, 0.5f}, {0.0f, 0.0f, 0.0f}));
+            EXPECT_FALSE(hit({1.5f, 0.5f, 0.5f}, {0.0f, 0.0f, 0.0f}));
+            EXPECT_FALSE(hit({2.0f, 0.5f, 0.5f}, {1.0f, 0.0f, 0.0f}));
+            EXPECT_TRUE(hit({2.0f, 0.5f, 0.5f}, {-3.0f, 0.0f, 0.0f}));
+            EXPECT_FALSE(hit({-1.0f, 2.0f, 0.5f}, {2.0f, 0.0f, 0.0f}));
+            EXPECT_TRUE(hit({-1.0f, 1.0f, 0.5f}, {2.0f, 0.0f, 0.0f}));
+            EXPECT_TRUE(hit({-1.0f, 0.0f, 0.5f}, {2.0f, 0.0f, 0.0f}));
+            EXPECT_FALSE(hit({-0.5f, 2.6f, 0.5f}, {3.0f, -3.0f, 0.0f}));
+            EXPECT_TRUE(hit({-0.5f, 2.4f, 0.5f}, {3.0f, -3.0f, 0.0f}));
+            return true;
         };
 
-        EXPECT_TRUE(hit({-1.0f, 0.5f, 0.5f}, {2.0f, 0.0f, 0.0f}));
-        EXPECT_FALSE(hit({-1.0f, 0.5f, 0.5f}, {0.5f, 0.0f, 0.0f}));
-        EXPECT_TRUE(hit({-1.0f, 0.5f, 0.5f}, {1.0f, 0.0f, 0.0f}));
-        EXPECT_TRUE(hit({0.5f, 0.5f, 0.5f}, {5.0f, -3.0f, 2.0f}));
-        EXPECT_TRUE(hit({0.5f, 0.5f, 0.5f}, {0.0f, 0.0f, 0.0f}));
-        EXPECT_FALSE(hit({1.5f, 0.5f, 0.5f}, {0.0f, 0.0f, 0.0f}));
-        EXPECT_FALSE(hit({2.0f, 0.5f, 0.5f}, {1.0f, 0.0f, 0.0f}));
-        EXPECT_TRUE(hit({2.0f, 0.5f, 0.5f}, {-3.0f, 0.0f, 0.0f}));
-        EXPECT_FALSE(hit({-1.0f, 2.0f, 0.5f}, {2.0f, 0.0f, 0.0f}));
-        EXPECT_TRUE(hit({-1.0f, 1.0f, 0.5f}, {2.0f, 0.0f, 0.0f}));
-        EXPECT_TRUE(hit({-1.0f, 0.0f, 0.5f}, {2.0f, 0.0f, 0.0f}));
-        EXPECT_FALSE(hit({-0.5f, 2.6f, 0.5f}, {3.0f, -3.0f, 0.0f}));
-        EXPECT_TRUE(hit({-0.5f, 2.4f, 0.5f}, {3.0f, -3.0f, 0.0f}));
-        return true;
-    }
-
-    bool math_intersect_segment_bbox_test(const API &api) {
-        EXPECT_TRUE(segmentBBoxCases(api, {0.0f, 0.0f, 0.0f}));
-        EXPECT_TRUE(segmentBBoxCases(api, {-2.0f, -1.0f, 3.0f}));
+        EXPECT_TRUE(segmentBBoxCases({0.0f, 0.0f, 0.0f}));
+        EXPECT_TRUE(segmentBBoxCases({-2.0f, -1.0f, 3.0f}));
         return true;
     }
 }

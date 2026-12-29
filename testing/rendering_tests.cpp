@@ -57,6 +57,7 @@ namespace test {
     }
 
     bool rendering_data_repeat_with_indexes_rejected_test(const API &api) {
+        api.platform->setSuppressOutput(false, true);
         const foundation::RenderingInterface::StatInfo before = api.rendering->getStatistics();
         const foundation::InputLayout repeat4 = { .repeat = 4, .attributes = {{"position", foundation::InputAttributeFormat::FLOAT2}} };
         const foundation::InputLayout repeat2 = { .repeat = 2, .attributes = {{"position", foundation::InputAttributeFormat::FLOAT2}} };

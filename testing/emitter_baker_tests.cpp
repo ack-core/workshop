@@ -930,24 +930,6 @@ namespace test {
     };
 }
 
-namespace {
-    // Cone lies along X: starts at x = 0, goes ~9 units along X, disks spread ~4.6 units in Y and Z
-    //
-    bool checkSidewaysBounds(const test::API &api, const core::EmitterBaker &baker) {
-        EXPECT_EQ_F(baker.getMinXYZ().x, 0.0f);
-        EXPECT_TRUE(baker.getMaxXYZ().x > 9.0f);
-        EXPECT_TRUE(baker.getMaxXYZ().y > 4.0f);
-        EXPECT_TRUE(baker.getMaxXYZ().y < 5.0f);
-        EXPECT_TRUE(baker.getMinXYZ().y < -4.0f);
-        EXPECT_TRUE(baker.getMinXYZ().y > -5.0f);
-        EXPECT_TRUE(baker.getMaxXYZ().z > 4.0f);
-        EXPECT_TRUE(baker.getMaxXYZ().z < 5.0f);
-        EXPECT_TRUE(baker.getMinXYZ().z < -4.0f);
-        EXPECT_TRUE(baker.getMinXYZ().z > -5.0f);
-        return true;
-    }
-}
-
 namespace test {
     class emitter_baker_expanding_sideways_from_disk_test : public ScreenshotTestInterface {
     public:
@@ -997,23 +979,25 @@ namespace test {
         }
 
     private:
+        // Cone lies along X: starts at x = 0, goes ~9 units along X, disks spread ~4.6 units in Y and Z
+        //
+        static bool checkSidewaysBounds(const API &api, const core::EmitterBaker &baker) {
+            EXPECT_EQ_F(baker.getMinXYZ().x, 0.0f);
+            EXPECT_TRUE(baker.getMaxXYZ().x > 9.0f);
+            EXPECT_TRUE(baker.getMaxXYZ().y > 4.0f);
+            EXPECT_TRUE(baker.getMaxXYZ().y < 5.0f);
+            EXPECT_TRUE(baker.getMinXYZ().y < -4.0f);
+            EXPECT_TRUE(baker.getMinXYZ().y > -5.0f);
+            EXPECT_TRUE(baker.getMaxXYZ().z > 4.0f);
+            EXPECT_TRUE(baker.getMaxXYZ().z < 5.0f);
+            EXPECT_TRUE(baker.getMinXYZ().z < -4.0f);
+            EXPECT_TRUE(baker.getMinXYZ().z > -5.0f);
+            return true;
+        }
+
         bool _boundsValid = false;
         core::SceneInterface::ParticlesPtr _particles;
     };
-}
-
-namespace {
-    // Cube 8x8x8 centered at origin: bounds are about -4/+4 on every axis
-    //
-    bool checkCubeBounds(const test::API &api, const core::EmitterBaker &baker) {
-        for (int i = 0; i < 3; i++) {
-            EXPECT_TRUE(baker.getMinXYZ().flat[i] > -4.01f);
-            EXPECT_TRUE(baker.getMinXYZ().flat[i] < -3.9f);
-            EXPECT_TRUE(baker.getMaxXYZ().flat[i] < 4.01f);
-            EXPECT_TRUE(baker.getMaxXYZ().flat[i] > 3.9f);
-        }
-        return true;
-    }
 }
 
 namespace test {
@@ -1070,6 +1054,18 @@ namespace test {
         }
 
     private:
+        // Cube 8x8x8 centered at origin: bounds are about -4/+4 on every axis
+        //
+        static bool checkCubeBounds(const API &api, const core::EmitterBaker &baker) {
+            for (int i = 0; i < 3; i++) {
+                EXPECT_TRUE(baker.getMinXYZ().flat[i] > -4.01f);
+                EXPECT_TRUE(baker.getMinXYZ().flat[i] < -3.9f);
+                EXPECT_TRUE(baker.getMaxXYZ().flat[i] < 4.01f);
+                EXPECT_TRUE(baker.getMaxXYZ().flat[i] > 3.9f);
+            }
+            return true;
+        }
+
         bool _boundsValid[2] = {};
         core::SceneInterface::ParticlesPtr _particles[2];
     };
@@ -1133,43 +1129,6 @@ namespace test {
     };
 }
 
-namespace {
-    // Particle lives 3 emission cycles: map keeps 3 cycles in row for 3 times more particles
-    //
-    core::EmitterBakerPtr makeLongLivedBaker(bool looped) {
-        util::Description desc;
-        desc.setInteger("emissionTimeMs", 500);
-        desc.setInteger("particleLifeTimeMs", 1500);
-        desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
-        desc.setInteger("particlesToEmit", 25);
-        desc.setBool("looped", looped);
-        desc.setInteger("randomSeed", 1);
-        desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
-        desc.setVector3f("startShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
-        desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
-        desc.setVector3f("endShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
-        desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
-        desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::RANDOM));
-        desc.setInteger("particleOrientation", 1);
-        desc.setString("emissionGraphData", "0 1 0");
-        desc.setString("widthGraphData", "0 0.5 0");
-        desc.setString("heightGraphData", "0 0.5 0");
-        desc.setString("speedGraphData", "0 10 0");
-        desc.setString("alphaGraphData", "0 1 0");
-
-        core::EmitterBakerPtr baker = core::makeEmitterBaker();
-        baker->setParameters(desc);
-        baker->refresh();
-        return baker;
-    }
-
-    bool checkLongLivedMap(const test::API &api, const core::EmitterBaker &baker) {
-        EXPECT_EQ(baker.getMapWidth(), 75u);
-        EXPECT_EQ(baker.getMapHeight(), core::VERTICAL_PIXELS_PER_PARTICLE * 25u * 3u);
-        return checkMapHistory(api, baker) && checkMapMasks(api, baker);
-    }
-}
-
 namespace test {
     class emitter_baker_long_lived_from_point_test : public ScreenshotTestInterface {
     public:
@@ -1209,6 +1168,41 @@ namespace test {
         }
 
     private:
+        // Particle lives 3 emission cycles: map keeps 3 cycles in row for 3 times more particles
+        //
+        static core::EmitterBakerPtr makeLongLivedBaker(bool looped) {
+            util::Description desc;
+            desc.setInteger("emissionTimeMs", 500);
+            desc.setInteger("particleLifeTimeMs", 1500);
+            desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+            desc.setInteger("particlesToEmit", 25);
+            desc.setBool("looped", looped);
+            desc.setInteger("randomSeed", 1);
+            desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+            desc.setVector3f("startShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+            desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+            desc.setVector3f("endShapeArgs", math::vector3f(0.0f, 0.0f, 0.0f));
+            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
+            desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::RANDOM));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("emissionGraphData", "0 1 0");
+            desc.setString("widthGraphData", "0 0.5 0");
+            desc.setString("heightGraphData", "0 0.5 0");
+            desc.setString("speedGraphData", "0 10 0");
+            desc.setString("alphaGraphData", "0 1 0");
+
+            core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->refresh();
+            return baker;
+        }
+
+        static bool checkLongLivedMap(const API &api, const core::EmitterBaker &baker) {
+            EXPECT_EQ(baker.getMapWidth(), 75u);
+            EXPECT_EQ(baker.getMapHeight(), core::VERTICAL_PIXELS_PER_PARTICLE * 25u * 3u);
+            return checkMapHistory(api, baker) && checkMapMasks(api, baker);
+        }
+
         bool _mapValid = false;
         core::SceneInterface::ParticlesPtr _looped;
         core::SceneInterface::ParticlesPtr _stopped;
@@ -1298,7 +1292,9 @@ namespace test {
     private:
         core::SceneInterface::ParticlesPtr _particles[2];
     };
+}
 
+namespace test {
     class emitter_baker_color_over_lifetime_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1358,7 +1354,9 @@ namespace test {
     private:
         core::SceneInterface::ParticlesPtr _particles[3];
     };
+}
 
+namespace test {
     class emitter_baker_texture_frames_strip_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -1414,61 +1412,6 @@ namespace test {
     };
 }
 
-namespace {
-    // Zero-volume emission graph: every particle of a cycle is born in the first frame of the cycle
-    // Particles move from disk outline (radius 4) to disk outline of 'endDiameter' 10 units above
-    //
-    core::EmitterBakerPtr makeBurstBaker(bool looped, float endDiameter, const char *emissionGraph) {
-        util::Description desc;
-        desc.setInteger("emissionTimeMs", 500);
-        desc.setInteger("particleLifeTimeMs", 1500);
-        desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
-        desc.setInteger("particlesToEmit", 40);
-        desc.setBool("looped", looped);
-        desc.setInteger("randomSeed", 1);
-        desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
-        desc.setVector3f("startShapeArgs", math::vector3f(8.0f, 0.0f, 0.0f));
-        desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
-        desc.setVector3f("endShapeArgs", math::vector3f(endDiameter, 0.0f, 0.0f));
-        desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
-        desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
-        desc.setInteger("particleOrientation", 1);
-        desc.setString("emissionGraphData", emissionGraph);
-        desc.setString("widthGraphData", "0 0.4 0");
-        desc.setString("heightGraphData", "0 0.4 0");
-        desc.setString("speedGraphData", "0 10 0");
-        desc.setString("alphaGraphData", "0 1 0");
-
-        core::EmitterBakerPtr baker = core::makeEmitterBaker();
-        baker->setParameters(desc);
-        baker->refresh();
-        return baker;
-    }
-
-    // Every particle has the only birth mark (129) in the first column of its cycle (25 columns per cycle)
-    //
-    bool checkBurstMap(const test::API &api, const core::EmitterBaker &baker) {
-        const std::uint32_t particles = baker.getMapHeight() / core::VERTICAL_PIXELS_PER_PARTICLE;
-
-        for (std::uint32_t p = 0; p < particles; p++) {
-            std::uint32_t births = 0;
-
-            for (std::uint32_t i = 0; i < baker.getMapWidth(); i++) {
-                const std::uint8_t mask = getMapPixel3(baker, p, i)[3];
-
-                if ((mask & 128) && (mask & 3)) {
-                    EXPECT_EQ(i, p / 40 * 25);
-                    EXPECT_EQ(mask, 129);
-                    births++;
-                }
-            }
-
-            EXPECT_EQ(births, 1u);
-        }
-        return true;
-    }
-}
-
 namespace test {
     class emitter_baker_burst_from_disk_test : public ScreenshotTestInterface {
     public:
@@ -1509,6 +1452,59 @@ namespace test {
         }
 
     private:
+        // Zero-volume emission graph: every particle of a cycle is born in the first frame of the cycle
+        // Particles move from disk outline (radius 4) to disk outline of 'endDiameter' 10 units above
+        //
+        static core::EmitterBakerPtr makeBurstBaker(bool looped, float endDiameter, const char *emissionGraph) {
+            util::Description desc;
+            desc.setInteger("emissionTimeMs", 500);
+            desc.setInteger("particleLifeTimeMs", 1500);
+            desc.setInteger("bakingFrameType", std::int64_t(core::EmitterBaker::BakingTime::BAKE20));
+            desc.setInteger("particlesToEmit", 40);
+            desc.setBool("looped", looped);
+            desc.setInteger("randomSeed", 1);
+            desc.setInteger("startShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+            desc.setVector3f("startShapeArgs", math::vector3f(8.0f, 0.0f, 0.0f));
+            desc.setInteger("endShapeType", std::int64_t(core::EmitterBaker::ShapeType::DISK));
+            desc.setVector3f("endShapeArgs", math::vector3f(endDiameter, 0.0f, 0.0f));
+            desc.setVector3f("endShapeOffset", math::vector3f(0.0f, 10.0f, 0.0f));
+            desc.setInteger("shapeDistributionType", std::int64_t(core::EmitterBaker::ShapeDistribution::LINEAR));
+            desc.setInteger("particleOrientation", 1);
+            desc.setString("emissionGraphData", emissionGraph);
+            desc.setString("widthGraphData", "0 0.4 0");
+            desc.setString("heightGraphData", "0 0.4 0");
+            desc.setString("speedGraphData", "0 10 0");
+            desc.setString("alphaGraphData", "0 1 0");
+
+            core::EmitterBakerPtr baker = core::makeEmitterBaker();
+            baker->setParameters(desc);
+            baker->refresh();
+            return baker;
+        }
+
+        // Every particle has the only birth mark (129) in the first column of its cycle (25 columns per cycle)
+        //
+        static bool checkBurstMap(const API &api, const core::EmitterBaker &baker) {
+            const std::uint32_t particles = baker.getMapHeight() / core::VERTICAL_PIXELS_PER_PARTICLE;
+
+            for (std::uint32_t p = 0; p < particles; p++) {
+                std::uint32_t births = 0;
+
+                for (std::uint32_t i = 0; i < baker.getMapWidth(); i++) {
+                    const std::uint8_t mask = getMapPixel3(baker, p, i)[3];
+
+                    if ((mask & 128) && (mask & 3)) {
+                        EXPECT_EQ(i, p / 40 * 25);
+                        EXPECT_EQ(mask, 129);
+                        births++;
+                    }
+                }
+
+                EXPECT_EQ(births, 1u);
+            }
+            return true;
+        }
+
         bool _mapValid = false;
         core::SceneInterface::ParticlesPtr _single;
         core::SceneInterface::ParticlesPtr _dead;
