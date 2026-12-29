@@ -107,6 +107,18 @@ if (EXISTS ${m_package_app_root})
 	file(COPY "${m_package_app_root}/" DESTINATION "${m_binary_root}" FILES_MATCHING PATTERN "*")
 endif()
 
+set(m_palette "${m_resources_root}/palette.png")
+if (NOT ENGINE_PALETTE AND NOT APPTYPE STREQUAL "IS_TESTS" AND EXISTS ${m_game_resources_root}/palette.png)
+	set(m_palette "${m_game_resources_root}/palette.png")
+endif()
+unset(ENGINE_PALETTE CACHE)
+
+message(STATUS "Generating palette...")
+execute_process(
+	COMMAND python ${m_tools_root}/palette2code.py -s ${m_palette} -d ${PROJECT_SOURCE_DIR}/core/palette.h
+	WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+)
+
 message(STATUS "Copying files from resources...")
 
 if (APPTYPE STREQUAL "IS_GAME" OR APPTYPE STREQUAL "IS_EDITOR")
@@ -129,14 +141,9 @@ if (APPTYPE STREQUAL "IS_GAME" OR APPTYPE STREQUAL "IS_EDITOR")
 		file(COPY "${m_game_resources_root}/base" DESTINATION "${m_binary_root}/data" FILES_MATCHING PATTERN "*.*" PATTERN "*")
 	endif()
 
-	message(STATUS "Generating palette...")
-	execute_process(
-		COMMAND python ${m_tools_root}/palette2code.py -s ${m_resources_root}/palette.png -d ${PROJECT_SOURCE_DIR}/core/palette.h
-		WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
-	)
 	message(STATUS "Generating grounds...")
 	execute_process(
-		COMMAND python ${m_tools_root}/gen_grounds.py -s ${m_resources_root}/grounds -d ${m_binary_root}/data/grounds -p ${m_resources_root}/palette.png
+		COMMAND python ${m_tools_root}/gen_grounds.py -s ${m_resources_root}/grounds -d ${m_binary_root}/data/grounds -p ${m_palette}
 		WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
 	)
 	message(STATUS "Generating optimized meshes...")
@@ -159,7 +166,7 @@ if (APPTYPE STREQUAL "IS_GAME")
 	message(STATUS "Generating game's grounds...")
 	if (EXISTS ${m_game_resources_root}/grounds)
 		execute_process(
-			COMMAND python ${m_tools_root}/gen_grounds.py -s ${m_game_resources_root}/grounds -d ${m_binary_root}/data/grounds -p ${m_resources_root}/palette.png
+			COMMAND python ${m_tools_root}/gen_grounds.py -s ${m_game_resources_root}/grounds -d ${m_binary_root}/data/grounds -p ${m_palette}
 			WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
 		)
 	endif()
