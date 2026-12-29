@@ -505,6 +505,9 @@
             },
             deleteResource: async function(e) {
                 let path = uiResourceList.value;
+                if (path.length && !confirm(`Delete resource '${path}'?`)) {
+                    return;
+                }
                 if (path.length) {
                     for (const [root, exts] of [[dirResources, resourcesExtMapping[uiInspectType]], [dirBinaryData, resourcesBinExtMapping[uiInspectType]]]) {
                         try {
