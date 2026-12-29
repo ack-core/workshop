@@ -1285,13 +1285,13 @@ namespace test {
                     return float4(0.0, 1.0, 0.0, _step(0.9, uv.y) * (1.0 - cover(uv)));
                 }
             )"));
-            addVoxel(api, NEAR_POSITION, {1.0f, 1.0f, 0.0f})->setEffect(1);
-            addVoxel(api, FAR_POSITION, {1.0f, 1.0f, 0.0f})->setEffect(1);
+            addVoxel(api, _nearPosition, {1.0f, 1.0f, 0.0f})->setEffect(1);
+            addVoxel(api, _farPosition, {1.0f, 1.0f, 0.0f})->setEffect(1);
             addVoxel(api, {0.0f, 0.0f, 0.0f}, {20.0f, 20.0f, 20.0f})->setEffect(3);
         }
         bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
-            const std::uint8_t *nearArea = framePixel(api, frame, NEAR_POSITION + math::vector3f(0.0f, 0.75f, 0.0f));
-            const std::uint8_t *farArea = framePixel(api, frame, FAR_POSITION + math::vector3f(0.0f, 0.75f, 0.0f));
+            const std::uint8_t *nearArea = framePixel(api, frame, _nearPosition + math::vector3f(0.0f, 0.75f, 0.0f));
+            const std::uint8_t *farArea = framePixel(api, frame, _farPosition + math::vector3f(0.0f, 0.75f, 0.0f));
             const std::uint8_t *background = frame;
             const std::uint8_t *bottomLeft = frame + (foundation::TESTING_RENDER_HEIGHT - 1) * foundation::TESTING_RENDER_WIDTH * 4;
             const std::uint8_t *bottomRight = bottomLeft + (foundation::TESTING_RENDER_WIDTH - 1) * 4;
@@ -1301,8 +1301,8 @@ namespace test {
             };
             EXPECT_LT(8, farArea[0]);                                                            // far: args.w is positive
             EXPECT_LT(std::abs(int(nearArea[0]) - 2 * int(farArea[0])), 5);                      // far: args.w is half of near
-            EXPECT_TRUE(uvCenterIs(nearArea, NEAR_POSITION));                                    // near: uvCenter
-            EXPECT_TRUE(uvCenterIs(farArea, FAR_POSITION));                                      // far: uvCenter
+            EXPECT_TRUE(uvCenterIs(nearArea, _nearPosition));                                    // near: uvCenter
+            EXPECT_TRUE(uvCenterIs(farArea, _farPosition));                                      // far: uvCenter
             EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.0f, 1.5f, 0.0f}), background));        // outside bboxes
             EXPECT_TRUE(pixelIs(bottomLeft, 0, 255, 0));                                         // camera inside bbox: full screen
             EXPECT_TRUE(pixelIs(bottomRight, 0, 255, 0));
@@ -1311,8 +1311,8 @@ namespace test {
         }
 
     private:
-        inline static const math::vector3f NEAR_POSITION = {-2.0f, 0.0f, 0.0f};
-        inline static const math::vector3f FAR_POSITION = {2.0f, 0.0f, -10.0f};
+        const math::vector3f _nearPosition = {-2.0f, 0.0f, 0.0f};
+        const math::vector3f _farPosition = {2.0f, 0.0f, -10.0f};
     };
 }
 
