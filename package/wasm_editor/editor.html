@@ -91,6 +91,9 @@
                 if (event.key != "Enter") {
                     event.stopPropagation();
                 }
+                else if (event.target.tagName == "INPUT") {
+                    event.target.blur();
+                }
                 return false;
             });
             document.getElementById(name).addEventListener("keyup", (event) => {
