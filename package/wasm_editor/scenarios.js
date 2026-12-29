@@ -288,6 +288,22 @@ module.exports = {
         await EXPECT_TRUE(page, () => testing_scene_stat().enabledVoxelMeshesCount == 2);
         await EXPECT_TRUE(page, `() => (${nodeState})('root.new1') == 'on'`);
     },
+    scenario_node_is_selected_by_row_click: async page => {
+        await addVoxelMesh(page);
+        await addVoxelMesh(page);
+        await ACTION(page, 'inspect_node_name', 'new0.new1');
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0.new1');
+        const row = page.locator('.editor_nodes_item[data-id="new0"] > .editor_nodes_row');
+        await row.locator('.editor_nodes_toggle').click();
+        await EXPECT_TRUE(page, () => utility.nodeTreeItem('new0').classList.contains('editor_nodes_closed'));
+        await row.locator('.editor_nodes_toggle').click();
+        await row.locator('input').click();
+        await EXPECT_TRUE(page, `() => (${nodeState})('new0') == 'off dimmed'`);
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0.new1');
+        const box = await row.boundingBox();
+        await row.click({ position: { x: box.width - 4, y: box.height / 2 } });
+        await EXPECT_TRUE(page, () => testing_value('inspect_node_name') == 'new0');
+    },
     scenario_prefab_disabled_node_is_saved_and_loaded: async page => {
         await addVoxelMesh(page);
         await addVoxelMesh(page);
