@@ -451,6 +451,13 @@ module.exports = {
         await EXPECT_TRUE(page, () => testing_value('inspect_mesh_frame') == '9');
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 1);
     },
+    scenario_ground_vegetation_is_added: async page => {
+        await ACTION(page, 'button_node_new');
+        await ACTION(page, 'new_node_12');
+        await ACTION(page, 'node_resource_list', 'grounds/vegetation');
+        await EXPECT_TRUE(page, () => testing_scene_stat().groundMeshesCount == 1);
+        await EXPECT_TRUE(page, () => testing_scene_stat().vegetationsCount > 0);
+    },
     scenario_particles_emission_time: async page => {
         const slide = value => page.evaluate(value => {
             const slider = document.getElementById('inspect_ptc_time_offset');

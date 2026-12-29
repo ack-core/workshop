@@ -10,7 +10,8 @@
 namespace game {
     struct EditorNodeGround : public EditorNode {
         core::SceneInterface::GroundMeshPtr mesh;
-        
+        std::vector<core::SceneInterface::VegetationPtr> vegetation;
+
         EditorNodeGround(std::size_t typeIndex) : EditorNode(typeIndex) {}
         ~EditorNodeGround() override {}
         

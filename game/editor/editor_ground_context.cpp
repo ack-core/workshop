@@ -8,18 +8,34 @@ namespace game {
         if (mesh) {
             mesh->setTransform(worldTransform);
         }
+        for (const auto &vg : vegetation) {
+            vg->setTransform(worldTransform);
+        }
     }
     void EditorNodeGround::setResourcePath(const API &api, const std::string &path) {
         if (path.empty()) {
             resourcePath = EDITOR_EMPTY_RESOURCE_PATH;
             mesh = nullptr;
+            vegetation.clear();
         }
         else {
             resourcePath = path;
             api.resources->getOrLoadGround(path.c_str(), [this, weak = weak_from_this(), &api](const foundation::RenderDataPtr &msh, const foundation::RenderTexturePtr &t, const resource::GroundMapDescription &desc) {
                 if (auto self = weak.lock()) {
                     mesh = api.scene->addGroundMesh(msh, t);
-                    mesh->setEnabled(isEnabled());
+                    vegetation.clear();
+
+                    const math::vector2i msize = math::vector2i(t->getWidth() + 1, t->getHeight() + 1);
+                    for (const auto &vg : desc.vegetation) {
+                        const math::vector3i margs = math::vector3i(msize.x, msize.y, vg.mapIndex);
+                        if (vg.texture) {
+                            vegetation.emplace_back(api.scene->addVegetation(desc.map, margs, vg.description, vg.texture));
+                        }
+                        else if (vg.voxmesh.size()) {
+                            vegetation.emplace_back(api.scene->addVegetation(desc.map, margs, vg.description, vg.voxmesh));
+                        }
+                    }
+                    setEnabled(isEnabled());
                     api.platform->sendEditorMsg("engine.refresh", EDITOR_REFRESH_PARAM);
                 }
             });
@@ -28,6 +44,9 @@ namespace game {
     void EditorNodeGround::setEnabled(bool value) {
         if (mesh) {
             mesh->setEnabled(value);
+        }
+        for (const auto &vg : vegetation) {
+            vg->setEnabled(value);
         }
     }
 
