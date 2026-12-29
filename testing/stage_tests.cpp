@@ -75,6 +75,15 @@ namespace {
                     type : string = "test_custom"
                 }
             )",
+            "stage_tests/wrapper", R"(
+                w {
+                    type : string = "pivot"
+                }
+                w.x {
+                    type : string = "test_wrapper"
+                    offsetAndSize : vector4f = 3.0 4.0 0.0 0.0
+                }
+            )",
         };
         std::vector<std::uint8_t> data = {'P', 'R', 'E', 'F', 'A', 'B', 'S', '!', std::uint8_t(std::size(strings) / 2), 0, 0, 0};
         for (const std::string str : strings) {
@@ -85,6 +94,27 @@ namespace {
         }
         api.resourceProvider->setPrefabsData(data.data(), data.size());
     }
+
+    struct StageTestWrapper : public ui::StageInterface::Element {
+        static inline int destroyed = 0;
+        StageTestWrapper(const ui::ElementPtr &base) : _base(base) {}
+        ~StageTestWrapper() override { destroyed++; }
+        using Element::getChildByName;
+
+        auto get() -> ui::ElementPtr override { return _base->get(); }
+        auto getPosition() const -> const math::vector2f & override { return _base->getPosition(); }
+        auto getSize() const -> const math::vector2f & override { return _base->getSize(); }
+        void setAnchor(const ui::ElementPtr &target, ui::Anchor anchor) override { _base->setAnchor(target, anchor); }
+        void setAnchorOffset(const math::vector2f &offset) override { _base->setAnchorOffset(offset); }
+        void setRotation(float angleDegrees) override { _base->setRotation(angleDegrees); }
+        auto getRotation() const -> float override { return _base->getRotation(); }
+        void setScale(float scale) override { _base->setScale(scale); }
+        auto getScale() const -> float override { return _base->getScale(); }
+        auto getChildByName(const char *name) -> ui::ElementPtr override { return _base->getChildByName(name); }
+        void clear() override { _base->clear(); }
+
+        ui::ElementPtr _base;
+    };
 }
 
 namespace test {
@@ -572,6 +602,47 @@ namespace test {
         api.stage->clear();
         return true;
     }
+
+    bool stage_register_wrapper_test(const API &api) {
+        stage_set_prefabs(api);
+        StageTestWrapper::destroyed = 0;
+        api.stage->uiElementMakers["test_wrapper"] = [](ui::StageInterface &stage, const ui::ElementPtr &parent, const util::Description &desc) -> ui::ElementPtr {
+            const ui::ElementPtr result = std::make_shared<StageTestWrapper>(stage.addPivot(parent, {.offsetAndSize = desc.getVector4f("offsetAndSize", math::vector4f(0.0f))}));
+            stage.registerWrapper(result);
+            return result;
+        };
+        api.stage->addTemplate(nullptr, "stage_tests/wrapper");
+        api.stage->updateAndDraw(0.0f);
+
+        ui::ElementPtr x = api.stage->getElementByName("w")->getChildByName("w.x");
+        EXPECT_NOT_EQ(std::dynamic_pointer_cast<StageTestWrapper>(x), nullptr);                 // child is the wrapper
+        EXPECT_EQ(api.stage->getElementByName("w.x"), x);                                       // wrapper kept by parent
+        EXPECT_EQ_F(x->getPosition().x, 3.0f);                                                  // inner layout
+        EXPECT_EQ_F(x->getPosition().y, 4.0f);                                                  // inner layout
+        EXPECT_EQ(StageTestWrapper::destroyed, 0);                                              // nothing released
+        x = nullptr;
+
+        api.stage->registerWrapper(std::make_shared<StageTestWrapper>(api.stage->addPivot(nullptr, {})));
+        api.stage->updateAndDraw(0.0f);
+        EXPECT_EQ(StageTestWrapper::destroyed, 1);                                              // top level wrapper not kept
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 2);                            // top level inner released
+
+        EXPECT_TRUE(api.stage->removeElementByName("w.x"));
+        api.stage->updateAndDraw(0.0f);
+        EXPECT_EQ(StageTestWrapper::destroyed, 2);                                              // removed wrapper released
+        EXPECT_EQ(api.stage->getElementByName("w")->getChildByName("w.x"), nullptr);            // removed from parent
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 1);                            // inner released
+
+        api.stage->addTemplate(nullptr, "stage_tests/wrapper", "w2");
+        api.stage->getElementByName("w2")->clear();
+        api.stage->updateAndDraw(0.0f);
+        EXPECT_EQ(StageTestWrapper::destroyed, 3);                                              // cleared wrapper released
+        EXPECT_EQ(api.stage->getStatistics().totalElementsCount, 2);                            // two roots left
+
+        api.stage->uiElementMakers.erase("test_wrapper");
+        api.stage->clear();
+        return true;
+    }
 }
 
 namespace test {
@@ -742,6 +813,7 @@ namespace test {
         REGISTER_UNIT_TEST(stage_template_lifetime_test);
         REGISTER_UNIT_TEST(stage_template_remove_test);
         REGISTER_UNIT_TEST(stage_template_override_root_name_test);
+        REGISTER_UNIT_TEST(stage_register_wrapper_test);
         REGISTER_STEP_TEST(stage_img_button_extension_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_draw_order_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_joystick_thumb_rendering_test);
