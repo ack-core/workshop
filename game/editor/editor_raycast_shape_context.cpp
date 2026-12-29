@@ -6,6 +6,23 @@ namespace {
         static std::uint32_t id = 10000000;
         return id++;
     }
+    void fillAsCylinder(core::SceneInterface::LineSet &lines, const math::vector3f &args) {
+        const std::uint32_t segCount = 24;
+        const math::color rgba = math::color(1.0f, 0.0f, 1.0f, 0.7f);
+        const math::vector3f h = math::vector3f(0.0f, args.y * 0.5f, 0.0f);
+        lines.clear();
+        for (std::uint32_t i = 0; i < segCount; i++) {
+            const float koeff0 = 2.0f * MATH_PI * float(i) / float(segCount);
+            const float koeff1 = 2.0f * MATH_PI * float(i + 1) / float(segCount);
+            const math::vector3f p0 = math::vector3f(args.x * std::cosf(koeff0), 0.0f, args.x * std::sinf(koeff0));
+            const math::vector3f p1 = math::vector3f(args.x * std::cosf(koeff1), 0.0f, args.x * std::sinf(koeff1));
+            lines.setLine(2 * i + 0, p0 - h, p1 - h, rgba);
+            lines.setLine(2 * i + 1, p0 + h, p1 + h, rgba);
+            if (i % 6 == 0) {
+                lines.setLine(2 * segCount + i / 6, p0 - h, p0 + h, rgba);
+            }
+        }
+    }
 }
 namespace game {
     void EditorNodeRaycastShape::update(float dtSec) {
@@ -49,6 +66,15 @@ namespace game {
                         });
                     }
                 }
+                else if (shapeType == core::RaycastInterface::ShapeType::CYLINDERS) {
+                    const std::vector<double> radiuses = description.getNumbers("radiuses");
+                    const std::vector<double> heights = description.getNumbers("heights");
+                    for (std::size_t i = 0; i < p.size(); i++) {
+                        const math::vector3f args = math::vector3f(float(radiuses[i]), float(heights[i]), 0);
+                        auto &point = points.emplace(getNextId(), Point { p[i], args, nullptr, nullptr, api.scene->addLineSet() }).first->second;
+                        fillAsCylinder(*point.cylinder, args);
+                    }
+                }
                 else {
                     api.platform->logError("[EditorNodeRaycastShape::setResourcePath] Unknown raycast shape type");
                 }
@@ -67,6 +93,9 @@ namespace game {
             else if (item.second.sphere) {
                 item.second.sphere->setEnabled(value);
             }
+            else if (item.second.cylinder) {
+                item.second.cylinder->setEnabled(value);
+            }
         }
     }
     void EditorNodeRaycastShape::updateVisual() {
@@ -80,6 +109,9 @@ namespace game {
             else if (item.second.sphere) {
                 item.second.sphere->setPosition(pos);
                 item.second.sphere->setRadius(item.second.args.x);
+            }
+            else if (item.second.cylinder) {
+                item.second.cylinder->setPosition(pos);
             }
         }
     }
@@ -222,6 +254,12 @@ namespace game {
                     node->description.setVector3f("extents", item.second.args * 0.5f, false);
                 }
             }
+            else if (node->shapeType == core::RaycastInterface::ShapeType::CYLINDERS) {
+                for (const auto &item : node->points) {
+                    node->description.setNumber("radiuses", item.second.args.x, false);
+                    node->description.setNumber("heights", item.second.args.y, false);
+                }
+            }
             const std::string extPath = node->resourcePath + ".txt";
             const std::string serialized = util::Description::serialize(node->description);
             _api.platform->saveFile(extPath.c_str(), reinterpret_cast<const std::uint8_t *>(serialized.data()), serialized.length(), [this, path = node->resourcePath](bool result) {
@@ -263,6 +301,13 @@ namespace game {
                 node->points.emplace(_currentPoint, EditorNodeRaycastShape::Point {
                     {0, 0, 0}, {1, 1, 1}, nullptr, _api.scene->addBoundingBox({0, 0, 0}, {-0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f}, math::color(1.0f, 0.0f, 1.0f, 0.7f))
                 });
+            }
+            else if (node->shapeType == core::RaycastInterface::ShapeType::CYLINDERS) {
+                _currentPoint = getNextId();
+                auto &point = node->points.emplace(_currentPoint, EditorNodeRaycastShape::Point {
+                    {0, 0, 0}, {1, 1, 0}, nullptr, nullptr, _api.scene->addLineSet()
+                }).first->second;
+                fillAsCylinder(*point.cylinder, point.args);
             }
             node->setEnabled(node->isEnabled());
             _sendCurrentPointParameters(*node, true);
@@ -314,6 +359,9 @@ namespace game {
                 if (index != node->points.end()) {
                     index->second.position = pos;
                     index->second.args = args;
+                    if (index->second.cylinder) {
+                        fillAsCylinder(*index->second.cylinder, args);
+                    }
                     _sendCurrentPointParameters(*node, false);
                 }
             }

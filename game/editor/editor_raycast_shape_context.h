@@ -18,6 +18,7 @@ namespace game {
             math::vector3f args;
             core::SceneInterface::BoundingSpherePtr sphere;
             core::SceneInterface::BoundingBoxPtr box;
+            core::SceneInterface::LineSetPtr cylinder;
         };
         std::unordered_map<std::uint32_t, Point> points;
         
