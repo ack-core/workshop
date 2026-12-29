@@ -9,6 +9,8 @@ import shutil
 binaryRoot = os.path.dirname(os.path.abspath(__file__))
 resourcesRoot = os.path.normpath(binaryRoot + "/../resources")
 toolsRoot = os.path.normpath(binaryRoot + "/../tools")
+gamePalette = os.path.normpath(binaryRoot + "/../game/resources/palette.png")
+palette = gamePalette if os.path.exists(gamePalette) else resourcesRoot + "/palette.png"
 
 print("Binary Root: ", binaryRoot)
 print("Resources Root: ", resourcesRoot)
@@ -44,7 +46,7 @@ class CustomRequestHandler (SimpleHTTPRequestHandler):
             gen_prefabs.main([resourcesRoot + "/prefabs", resourcesRoot + "/ui"], None, binaryRoot + "/data/prefabs.bin")
             gen_meshes.main(resourcesRoot + "/meshes", binaryRoot + "/data/meshes", 2)
             gen_emitters.main(resourcesRoot + "/emitters", binaryRoot + "/data/emitters")
-            gen_grounds.main(resourcesRoot + "/grounds", binaryRoot + "/data/grounds", resourcesRoot + "/palette.png")
+            gen_grounds.main(resourcesRoot + "/grounds", binaryRoot + "/data/grounds", palette)
             print("Copying raycast dir")
             shutil.copytree(resourcesRoot + "/raycast", binaryRoot + "/data/raycast", dirs_exist_ok = True)
             print("Copying collision dir")
