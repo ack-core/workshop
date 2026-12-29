@@ -20,6 +20,7 @@ namespace foundation {
     using EventHandlerToken = unsigned char *;
     const EventHandlerToken INVALID_EVENT_TOKEN = nullptr;
     const std::size_t INVALID_POINTER_ID = std::size_t(-1);
+    const float GAMEPAD_DEAD_ZONE = 0.15f;
     
     enum class Key : std::uint32_t {
         A = 0, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
@@ -66,9 +67,27 @@ namespace foundation {
         }
         flags;
     };
-  
-    // TODO:
-    struct PlatformGamepadEventArgs {};
+    struct PlatformGamepadEventArgs {
+        enum class EventType : std::uint32_t {
+            AXIS,
+            PRESSED,
+            RELEASED,
+            MENU
+        };
+        struct Buttons {
+            bool north = false;
+            bool east = false;
+            bool west = false;
+            bool south = false;
+        };
+
+        EventType type = EventType::AXIS;
+        std::size_t gamepadID = 0;
+        math::vector2f leftAxis = 0.0f;  // [-1, 1], y is up
+        math::vector2f rightAxis = 0.0f;
+        Buttons left;  // d-pad
+        Buttons right; // face buttons
+    };
     
     // Classes to control asynchronous work
     //

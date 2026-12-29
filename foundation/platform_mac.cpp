@@ -1,6 +1,5 @@
 
 // TODO:
-// + gamepad
 // + text input
 
 #ifdef PLATFORM_MAC
@@ -22,6 +21,7 @@
 #include <AppKit/AppKit.h>
 #include <MetalKit/MetalKit.h>
 #include <Carbon/Carbon.h>
+#include <GameController/GameController.h>
 #include <sys/sysctl.h>
 #include <unistd.h>
 
@@ -64,7 +64,15 @@ namespace {
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const std::string &, const std::string &)>>> g_editorHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformPointerEventArgs &)>>> g_pointerHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformKeyboardEventArgs &)>>> g_keyboardHandlers;
+    std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformGamepadEventArgs &)>>> g_gamepadHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<void()>>> g_resizeHandlers;
+
+    struct GamepadState {
+        foundation::PlatformGamepadEventArgs args;
+        bool menu = false;
+    };
+
+    std::vector<GamepadState> g_gamepads;
 
     std::vector<std::unique_ptr<foundation::AsyncTask>> g_foregroundQueue;
     std::mutex g_foregroundMutex;
@@ -172,6 +180,62 @@ namespace {
         }
     }
 
+    math::vector2f gamepadAxis(GCControllerDirectionPad *stick) {
+        const math::vector2f axis = math::vector2f(stick.xAxis.value, stick.yAxis.value);
+        return axis.length() > foundation::GAMEPAD_DEAD_ZONE ? axis : math::vector2f(0.0f);
+    }
+
+    void gamepadEvent(std::size_t id, GamepadState &state, const GamepadState &current) {
+        using Args = foundation::PlatformGamepadEventArgs;
+        Args args;
+        args.gamepadID = id;
+        args.leftAxis = current.args.leftAxis;
+        args.rightAxis = current.args.rightAxis;
+
+        if (current.args.leftAxis != state.args.leftAxis || current.args.rightAxis != state.args.rightAxis) {
+            args.type = Args::EventType::AXIS;
+            dispatchHandlers(g_gamepadHandlers, args);
+        }
+        for (Args::Buttons Args::*set : {&Args::left, &Args::right}) {
+            for (bool Args::Buttons::*button : {&Args::Buttons::north, &Args::Buttons::east, &Args::Buttons::west, &Args::Buttons::south}) {
+                if ((current.args.*set).*button != (state.args.*set).*button) {
+                    Args buttonArgs = args;
+                    buttonArgs.type = (current.args.*set).*button ? Args::EventType::PRESSED : Args::EventType::RELEASED;
+                    (buttonArgs.*set).*button = true;
+                    dispatchHandlers(g_gamepadHandlers, buttonArgs);
+                }
+            }
+        }
+        if (current.menu && !state.menu) {
+            args.type = Args::EventType::MENU;
+            dispatchHandlers(g_gamepadHandlers, args);
+        }
+
+        state = current;
+    }
+
+    void pollGamepads() {
+        NSArray<GCController *> *controllers = GCController.controllers;
+        g_gamepads.resize(std::max(g_gamepads.size(), std::size_t(controllers.count)));
+
+        for (std::size_t i = 0; i < g_gamepads.size(); i++) {
+            GCExtendedGamepad *pad = i < controllers.count ? controllers[i].extendedGamepad : nil;
+            const auto pressed = [](GCControllerButtonInput *button) -> bool { return button.pressed; };
+            GamepadState current;
+
+            if (pad != nil) {
+                current.menu = pressed(pad.buttonMenu);
+                current.args.leftAxis = gamepadAxis(pad.leftThumbstick);
+                current.args.rightAxis = gamepadAxis(pad.rightThumbstick);
+                current.args.left = { pressed(pad.dpad.up), pressed(pad.dpad.right), pressed(pad.dpad.left), pressed(pad.dpad.down) };
+                current.args.right = { pressed(pad.buttonY), pressed(pad.buttonB), pressed(pad.buttonX), pressed(pad.buttonA) };
+            }
+            gamepadEvent(i, g_gamepads[i], current);
+        }
+
+        g_gamepads.resize(controllers.count);
+    }
+
     bool isDebuggerPresent() {
         kinfo_proc info = {};
         std::size_t size = sizeof(info);
@@ -200,11 +264,13 @@ namespace {
     auto curFrameTime = std::chrono::high_resolution_clock::now();
     float dt = float(std::chrono::duration_cast<std::chrono::milliseconds>(curFrameTime - prevFrameTime).count()) / 1000.0f;
 
+    pollGamepads();
+
     if (g_updateAndDraw) {
         g_updateAndDraw(dt);
     }
 
-    cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_resizeHandlers);
+    cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_gamepadHandlers, g_resizeHandlers);
     prevFrameTime = curFrameTime;
 }
 
@@ -501,7 +567,7 @@ namespace foundation {
         return addHandler(g_pointerHandlers, std::move(handler), setTop);
     }
     EventHandlerToken MacPlatform::addGamepadEventHandler(util::callback<bool(const PlatformGamepadEventArgs &)> &&handler, bool setTop) {
-        return nullptr;
+        return addHandler(g_gamepadHandlers, std::move(handler), setTop);
     }
     EventHandlerToken MacPlatform::addResizeHandler(util::callback<void()> &&handler) {
         return addHandler(g_resizeHandlers, std::move(handler), false);
@@ -511,6 +577,7 @@ namespace foundation {
         removeHandler(g_editorHandlers, token);
         removeHandler(g_pointerHandlers, token);
         removeHandler(g_keyboardHandlers, token);
+        removeHandler(g_gamepadHandlers, token);
         removeHandler(g_resizeHandlers, token);
     }
 
@@ -589,7 +656,7 @@ namespace foundation {
         const auto count = [](const auto &list) {
             return std::count_if(list.begin(), list.end(), [](const auto &item) { return item.first != INVALID_EVENT_TOKEN; });
         };
-        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers) + count(g_resizeHandlers);
+        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers) + count(g_gamepadHandlers) + count(g_resizeHandlers);
         return g_statistics;
     }
 }

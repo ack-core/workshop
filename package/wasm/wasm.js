@@ -56,6 +56,13 @@ const POINTER_UP = 4;
 const POINTER_CANCEL = 5;
 const KEYBOARD_PRESS = 0;
 const KEYBOARD_RELEASE = 1;
+const GAMEPAD_AXIS = 0;
+const GAMEPAD_PRESSED = 1;
+const GAMEPAD_RELEASED = 2;
+const GAMEPAD_MENU = 3;
+const GAMEPAD_BUTTONS = [12, 15, 14, 13, 3, 1, 2, 0]; // left (d-pad) and right north/east/west/south
+const GAMEPAD_MENU_BUTTON = 9;
+const GAMEPAD_DEAD_ZONE = 0.15;
 const IS_EDITOR = document.getElementById("editor") != null;
 
 class EventType {
@@ -106,6 +113,7 @@ const keyboardMap = {
     F1: 43, F2: 44, F3: 45, F4: 46, F5: 47, F6: 48, F7: 49, F8: 50, F9: 51, F10: 52
 }
 const keyboardActiveKeys = {}
+const gamepadStates = [];
 
 const vertexAttribFunctions = [
     (index, stride, offset) => { glcontext.vertexAttribPointer(index,  2, glcontext.HALF_FLOAT, false, stride, offset); return 4; },
@@ -759,6 +767,43 @@ worker.onmessage = (msg) => {
             const y = (event.clientY - rect.top) * window.devicePixelRatio;
             return [x, y];
         }
+        function readGamepad(pad) {
+            const pressed = (index) => pad?.buttons[index]?.pressed ?? false;
+            const stick = (x, y) => {
+                if (pad == null || Math.hypot(pad.axes[x], pad.axes[y]) <= GAMEPAD_DEAD_ZONE) {
+                    return [0, 0];
+                }
+                return [pad.axes[x], -pad.axes[y]];
+            };
+            return {
+                axes: [...stick(0, 1), ...stick(2, 3)],
+                buttons: GAMEPAD_BUTTONS.map(pressed),
+                menu: pressed(GAMEPAD_MENU_BUTTON)
+            };
+        }
+        function pollGamepads() {
+            const pads = navigator.getGamepads?.() ?? [];
+            const count = Math.max(pads.length, gamepadStates.length);
+
+            for (let i = 0; i < count; i++) {
+                const prev = gamepadStates[i] ?? readGamepad(null);
+                const curr = readGamepad(pads[i]);
+                const send = (type, button) => instance.exports.gamepadEvent(i, type, ...curr.axes, button);
+
+                if (curr.axes.some((value, k) => value != prev.axes[k])) {
+                    send(GAMEPAD_AXIS, -1);
+                }
+                curr.buttons.forEach((value, k) => {
+                    if (value != prev.buttons[k]) {
+                        send(value ? GAMEPAD_PRESSED : GAMEPAD_RELEASED, k);
+                    }
+                });
+                if (curr.menu && !prev.menu) {
+                    send(GAMEPAD_MENU, -1);
+                }
+                gamepadStates[i] = curr;
+            }
+        }
         function onFrame(timestamp) {
             const interval = 1000.0 / 30.0;
             
@@ -771,6 +816,7 @@ worker.onmessage = (msg) => {
             if (dt > interval) {
                 prevFrameTimeStamp = timestamp;
                 glcontext.viewport(0, 0, targetWidth, targetHeight);
+                pollGamepads();
                 instance.exports.updateFrame(dt / 1000.0);
 
                 glcontext.bindFramebuffer(glcontext.READ_FRAMEBUFFER, glframebuffers[0].fb);

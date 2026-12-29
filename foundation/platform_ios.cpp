@@ -11,6 +11,7 @@
 
 #include <UIKit/UIKit.h>
 #include <MetalKit/MetalKit.h>
+#include <GameController/GameController.h>
 
 namespace {
     const unsigned BUFFER_SIZE = 65536;
@@ -30,6 +31,14 @@ namespace {
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const std::string &, const std::string &)>>> g_editorHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformPointerEventArgs &)>>> g_pointerHandlers;
     std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformKeyboardEventArgs &)>>> g_keyboardHandlers;
+    std::list<std::pair<foundation::EventHandlerToken, util::callback<bool(const foundation::PlatformGamepadEventArgs &)>>> g_gamepadHandlers;
+
+    struct GamepadState {
+        foundation::PlatformGamepadEventArgs args;
+        bool menu = false;
+    };
+
+    std::vector<GamepadState> g_gamepads;
 
     template <typename L> void removeHandler(L &list, foundation::EventHandlerToken token) {
         for (auto index = list.begin(); index != list.end(); ++index) {
@@ -48,6 +57,62 @@ namespace {
     }
     template <typename... L> void cleanupHandlers(L &...lists) {
         (lists.remove_if([](const auto &item) { return item.first == foundation::INVALID_EVENT_TOKEN; }), ...);
+    }
+
+    math::vector2f gamepadAxis(GCControllerDirectionPad *stick) {
+        const math::vector2f axis = math::vector2f(stick.xAxis.value, stick.yAxis.value);
+        return axis.length() > foundation::GAMEPAD_DEAD_ZONE ? axis : math::vector2f(0.0f);
+    }
+
+    void gamepadEvent(std::size_t id, GamepadState &state, const GamepadState &current) {
+        using Args = foundation::PlatformGamepadEventArgs;
+        Args args;
+        args.gamepadID = id;
+        args.leftAxis = current.args.leftAxis;
+        args.rightAxis = current.args.rightAxis;
+
+        if (current.args.leftAxis != state.args.leftAxis || current.args.rightAxis != state.args.rightAxis) {
+            args.type = Args::EventType::AXIS;
+            dispatchHandlers(g_gamepadHandlers, args);
+        }
+        for (Args::Buttons Args::*set : {&Args::left, &Args::right}) {
+            for (bool Args::Buttons::*button : {&Args::Buttons::north, &Args::Buttons::east, &Args::Buttons::west, &Args::Buttons::south}) {
+                if ((current.args.*set).*button != (state.args.*set).*button) {
+                    Args buttonArgs = args;
+                    buttonArgs.type = (current.args.*set).*button ? Args::EventType::PRESSED : Args::EventType::RELEASED;
+                    (buttonArgs.*set).*button = true;
+                    dispatchHandlers(g_gamepadHandlers, buttonArgs);
+                }
+            }
+        }
+        if (current.menu && !state.menu) {
+            args.type = Args::EventType::MENU;
+            dispatchHandlers(g_gamepadHandlers, args);
+        }
+
+        state = current;
+    }
+
+    void pollGamepads() {
+        NSArray<GCController *> *controllers = GCController.controllers;
+        g_gamepads.resize(std::max(g_gamepads.size(), std::size_t(controllers.count)));
+
+        for (std::size_t i = 0; i < g_gamepads.size(); i++) {
+            GCExtendedGamepad *pad = i < controllers.count ? controllers[i].extendedGamepad : nil;
+            const auto pressed = [](GCControllerButtonInput *button) -> bool { return button.pressed; };
+            GamepadState current;
+
+            if (pad != nil) {
+                current.menu = pressed(pad.buttonMenu);
+                current.args.leftAxis = gamepadAxis(pad.leftThumbstick);
+                current.args.rightAxis = gamepadAxis(pad.rightThumbstick);
+                current.args.left = { pressed(pad.dpad.up), pressed(pad.dpad.right), pressed(pad.dpad.left), pressed(pad.dpad.down) };
+                current.args.right = { pressed(pad.buttonY), pressed(pad.buttonB), pressed(pad.buttonX), pressed(pad.buttonA) };
+            }
+            gamepadEvent(i, g_gamepads[i], current);
+        }
+
+        g_gamepads.resize(controllers.count);
     }
 
     std::vector<std::unique_ptr<foundation::AsyncTask>> g_foregroundQueue;
@@ -172,14 +237,15 @@ namespace {
         g_asyncWorkCount--;
     }
     foregroundQueue.clear();
-    
+    pollGamepads();
+
     if (g_updateAndDraw) {
         @autoreleasepool {
             g_updateAndDraw(dt);
         }
     }
 
-    cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers);
+    cleanupHandlers(g_editorHandlers, g_pointerHandlers, g_keyboardHandlers, g_gamepadHandlers);
     prevFrameTime = curFrameTime;
 }
 
@@ -483,7 +549,14 @@ namespace foundation {
     }
     
     EventHandlerToken IOSPlatform::addGamepadEventHandler(util::callback<bool(const PlatformGamepadEventArgs &)> &&handler, bool setTop) {
-        return nullptr;
+        EventHandlerToken token = g_tokenCounter++;
+        if (setTop) {
+            g_gamepadHandlers.emplace_front(std::make_pair(token, std::move(handler)));
+        }
+        else {
+            g_gamepadHandlers.emplace_back(std::make_pair(token, std::move(handler)));
+        }
+        return token;
     }
     
     EventHandlerToken IOSPlatform::addResizeHandler(util::callback<void()> &&handler) {
@@ -493,6 +566,7 @@ namespace foundation {
     void IOSPlatform::removeEventHandler(EventHandlerToken token) {
         removeHandler(g_pointerHandlers, token);
         removeHandler(g_keyboardHandlers, token);
+        removeHandler(g_gamepadHandlers, token);
         removeHandler(g_editorHandlers, token);
     }
 
@@ -559,7 +633,7 @@ namespace foundation {
         const auto count = [](const auto &list) {
             return std::count_if(list.begin(), list.end(), [](const auto &item) { return item.first != INVALID_EVENT_TOKEN; });
         };
-        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers);
+        g_statistics.eventHandlersCount = count(g_editorHandlers) + count(g_pointerHandlers) + count(g_keyboardHandlers) + count(g_gamepadHandlers);
         return g_statistics;
     }
 }
