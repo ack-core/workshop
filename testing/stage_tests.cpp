@@ -271,10 +271,10 @@ namespace test {
         const auto addImage = [&](const ui::ElementPtr &parent) {
             return api.stage->addImage(parent, {.offsetAndSize = math::vector4f(parent ? math::vector2f(0.0f, 0.0f) : math::vector2f(10.0f, 20.0f), 0.0f, 0.0f), .texture = "stage_tests/stage_texture"});
         };
+        ui::ImagePtr bottom = addImage(nullptr);
         ui::ImagePtr parent = addImage(nullptr);
         ui::ImagePtr child = addImage(parent);
         ui::ImagePtr passive = addImage(nullptr);
-        ui::ImagePtr last = addImage(nullptr);
 
         const auto setHandler = [&](const ui::ImagePtr &image, const char *name) {
             image->setActionHandler([&presses, name](ui::Action action, float x, float y) {
@@ -285,7 +285,7 @@ namespace test {
         };
         setHandler(parent, "P");
         setHandler(child, "C");
-        setHandler(last, "L");
+        setHandler(bottom, "L");
         api.stage->updateAndDraw(0.0f);
 
         const float cx = 10.0f + 0.5f * child->getSize().x;

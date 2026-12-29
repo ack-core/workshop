@@ -199,8 +199,8 @@ namespace ui {
             return math::vector2f(x, y).transformed(_inverseTransform, true);
         }
         virtual bool onInteraction(ui::Action action, std::size_t id, float x, float y) {
-            for (auto &item : _attachedElements) {
-                if (item.impl->onInteraction(action, id, x, y)) {
+            for (auto item = _attachedElements.rbegin(); item != _attachedElements.rend(); ++item) {
+                if (item->impl->onInteraction(action, id, x, y)) {
                     return true;
                 }
             }
@@ -1094,8 +1094,8 @@ namespace ui {
                 action = ui::Action::MOVE;
             }
             
-            for (const auto &topLevelElement : _topLevelElements) {
-                if (topLevelElement->onInteraction(action, args.pointerID, args.coordinateX / _platform->getScreenScale(), args.coordinateY / _platform->getScreenScale())) {
+            for (auto topLevelElement = _topLevelElements.rbegin(); topLevelElement != _topLevelElements.rend(); ++topLevelElement) {
+                if ((*topLevelElement)->onInteraction(action, args.pointerID, args.coordinateX / _platform->getScreenScale(), args.coordinateY / _platform->getScreenScale())) {
                     return true;
                 }
             }
