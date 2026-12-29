@@ -679,6 +679,72 @@ namespace test {
 }
 
 namespace test {
+    class stage_overlapping_dispatch_matches_draw_order_test : public PixelTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<stage_overlapping_dispatch_matches_draw_order_test>();
+        }
+        void init(const API &api) override {
+            api.platform->setSuppressOutput(true, false);
+            _a = addImage(api, nullptr, {8.0f, 8.0f}, RED, "A");
+            _b = addImage(api, nullptr, {16.0f, 16.0f}, BLUE, "B");
+            _pivot = api.stage->addPivot(nullptr, {.offsetAndSize = {48.0f, 0.0f, 0.0f, 0.0f}});
+            _c = addImage(api, _pivot, {8.0f, 8.0f}, RED, "C");
+            _d = addImage(api, _pivot, {16.0f, 16.0f}, BLUE, "D");
+            _cover = addImage(api, nullptr, {26.0f, 26.0f}, BLUE, nullptr);
+        }
+        void updateAndDraw(const API &api) override {}
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const float s = api.platform->getScreenScale();
+            auto isBlue = [&](float x, float y) {
+                const std::uint8_t *p = frame + (std::size_t(y * s) * foundation::TESTING_RENDER_WIDTH + std::size_t(x * s)) * 4;
+                return p[0] <= 16 && p[1] <= 16 && p[2] >= 239;
+            };
+            auto tap = [&](float x, float y) {
+                _presses.clear();
+                stage_send_pointer(api, EventType::START, x, y);
+                stage_send_pointer(api, EventType::FINISH, x, y);
+                return _presses;
+            };
+
+            EXPECT_TRUE(isBlue(24.0f, 24.0f));      // B drawn over A
+            EXPECT_TRUE(isBlue(72.0f, 24.0f));      // D drawn over C
+            EXPECT_EQ(tap(24.0f, 24.0f), "B");      // top-level on top takes press
+            EXPECT_EQ(tap(72.0f, 24.0f), "D");      // sibling on top takes press
+            EXPECT_EQ(tap(12.0f, 12.0f), "A");      // uncovered part of A
+            EXPECT_EQ(tap(60.0f, 12.0f), "C");      // uncovered part of C
+            EXPECT_EQ(tap(28.0f, 28.0f), "B");      // passive cover lets press through
+            _b->setLocked(true);
+            _d->setLocked(true);
+            EXPECT_EQ(tap(24.0f, 24.0f), "A");      // locked B passes to A
+            EXPECT_EQ(tap(72.0f, 24.0f), "C");      // locked D passes to C
+            return true;
+        }
+
+    private:
+        using EventType = foundation::PlatformPointerEventArgs::EventType;
+        static constexpr const char *RED = "stage_tests/stage_image_rendering_test_red";
+        static constexpr const char *BLUE = "stage_tests/stage_image_rendering_test_blue";
+
+        ui::ImagePtr addImage(const API &api, const ui::ElementPtr &parent, math::vector2f offset, const char *texture, const char *name) {
+            ui::ImagePtr image = api.stage->addImage(parent, {.offsetAndSize = {offset.x, offset.y, 0.0f, 0.0f}, .texture = texture});
+            if (name) {
+                image->setActionHandler([this, name](ui::Action action, float x, float y) {
+                    if (action == ui::Action::PRESS) {
+                        _presses += name;
+                    }
+                });
+            }
+            return image;
+        }
+
+        ui::ImagePtr _a, _b, _c, _d, _cover;
+        ui::PivotPtr _pivot;
+        std::string _presses;
+    };
+}
+
+namespace test {
     class stage_joystick_thumb_rendering_test : public PixelTestInterface {
     public:
         static auto make() -> std::unique_ptr<PixelTestInterface> {
@@ -744,6 +810,7 @@ namespace test {
         REGISTER_UNIT_TEST(stage_template_override_root_name_test);
         REGISTER_STEP_TEST(stage_img_button_extension_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_draw_order_test);
+        REGISTER_PIXEL_TEST("stage_tests", stage_overlapping_dispatch_matches_draw_order_test);
         REGISTER_PIXEL_TEST("stage_tests", stage_joystick_thumb_rendering_test);
     }
 }
