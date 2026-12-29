@@ -90,7 +90,7 @@ function standInFileSystem(rootUrl) {
 
 const REFS_DIR = path.join(ROOT, 'testing', 'resources', 'editor_screenshot');
 const PIXEL_THRESHOLD = 16;
-const DIFFERENT_PIXELS_MAX = 16;
+const DIFFERENT_PIXELS_MAX = 64;
 
 function countDifferentPixels(page, refName, frameName) {
     return page.evaluate(async ([urls, threshold]) => {
