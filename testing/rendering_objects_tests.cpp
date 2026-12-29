@@ -51,6 +51,27 @@ namespace test {
         EXPECT_EQ(withConst->getConstBufferLength(), 48);
         return true;
     }
+
+    bool rendering_vertex_attribute_stride_test(const API &api) {
+        using F = foundation::InputAttributeFormat;
+        auto stride = [](std::initializer_list<F> formats) {
+            foundation::InputLayout layout;
+            for (F format : formats) {
+                layout.attributes.push_back({"attribute", format});
+            }
+            return layout.getStride();
+        };
+
+        EXPECT_EQ(stride({}), 0);
+        EXPECT_EQ(stride({F::HALF2, F::HALF4}), 12);
+        EXPECT_EQ(stride({F::FLOAT1, F::FLOAT2, F::FLOAT3, F::FLOAT4}), 40);
+        EXPECT_EQ(stride({F::SHORT2, F::SHORT4, F::USHORT2, F::USHORT4}), 24);
+        EXPECT_EQ(stride({F::SHORT2_NRM, F::SHORT4_NRM, F::USHORT2_NRM, F::USHORT4_NRM}), 24);
+        EXPECT_EQ(stride({F::BYTE4, F::BYTE4_NRM}), 8);
+        EXPECT_EQ(stride({F::INT1, F::INT2, F::INT3, F::INT4}), 40);
+        EXPECT_EQ(stride({F::UINT1, F::UINT2, F::UINT3, F::UINT4}), 40);
+        return true;
+    }
 }
 
 namespace test {
@@ -1446,29 +1467,6 @@ namespace test {
         foundation::RenderShaderPtr _shader;
         foundation::RenderDataPtr _data;
     };
-}
-
-namespace test {
-    bool rendering_vertex_attribute_stride_test(const API &api) {
-        using F = foundation::InputAttributeFormat;
-        auto stride = [](std::initializer_list<F> formats) {
-            foundation::InputLayout layout;
-            for (F format : formats) {
-                layout.attributes.push_back({"attribute", format});
-            }
-            return layout.getStride();
-        };
-
-        EXPECT_EQ(stride({}), 0);
-        EXPECT_EQ(stride({F::HALF2, F::HALF4}), 12);
-        EXPECT_EQ(stride({F::FLOAT1, F::FLOAT2, F::FLOAT3, F::FLOAT4}), 40);
-        EXPECT_EQ(stride({F::SHORT2, F::SHORT4, F::USHORT2, F::USHORT4}), 24);
-        EXPECT_EQ(stride({F::SHORT2_NRM, F::SHORT4_NRM, F::USHORT2_NRM, F::USHORT4_NRM}), 24);
-        EXPECT_EQ(stride({F::BYTE4, F::BYTE4_NRM}), 8);
-        EXPECT_EQ(stride({F::INT1, F::INT2, F::INT3, F::INT4}), 40);
-        EXPECT_EQ(stride({F::UINT1, F::UINT2, F::UINT3, F::UINT4}), 40);
-        return true;
-    }
 }
 
 namespace test {
