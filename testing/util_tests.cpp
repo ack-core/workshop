@@ -1977,6 +1977,68 @@ namespace test {
         return true;
     }
 
+    bool util_random_source_default_and_distribution_test(const API &api) {
+        util::RandomSource da, db;
+        EXPECT_EQ(da.getNextRandom(), 0u);
+        EXPECT_EQ(da.getNextRandom(), 0u);
+        EXPECT_EQ(db.getNextRandom(), 0u);
+        EXPECT_EQ(db.getNextRandom(), 0u);
+        std::uint32_t prev = 0;
+        for (int i = 0; i < 100; i++) {
+            const std::uint32_t value = da.getNextRandom();
+            EXPECT_EQ(value, db.getNextRandom());
+            EXPECT_NOT_EQ(value, 0u);
+            EXPECT_NOT_EQ(value, prev);
+            prev = value;
+        }
+
+        util::GaussRandomSource dg;
+        const float first = dg.getNextRandomF();
+        EXPECT_TRUE(std::isfinite(first));
+        EXPECT_LT(std::abs(first - std::sqrt(-2.0f * std::log(std::numeric_limits<float>::min()))), 1e-3f);
+        for (int i = 0; i < 1000; i++) {
+            EXPECT_TRUE(std::isfinite(dg.getNextRandomF()));
+        }
+
+        const int count = 100000;
+        util::RandomSource rnd (11, 3);
+        int buckets[20] = {};
+        int bits[32] = {};
+        double sum = 0.0;
+        for (int i = 0; i < count; i++) {
+            const float value = rnd.getNextRandomF();
+            sum += value;
+            buckets[std::min(int((value + 1.0f) * 10.0f), 19)]++;
+        }
+        for (int i = 0; i < count; i++) {
+            const std::uint32_t value = rnd.getNextRandom();
+            for (int b = 0; b < 32; b++) {
+                bits[b] += (value >> b) & 1u;
+            }
+        }
+        EXPECT_LT(std::abs(sum / count), 0.01);
+        for (int b = 0; b < 20; b++) {
+            EXPECT_LT(std::abs(float(buckets[b]) / count - 0.05f), 0.005f);
+        }
+        for (int b = 0; b < 32; b++) {
+            EXPECT_LT(std::abs(float(bits[b]) / count - 0.5f), 0.01f);
+        }
+
+        util::GaussRandomSource gauss (11, 3);
+        int negative = 0, below = 0, above = 0;
+        for (int i = 0; i < count; i++) {
+            const float value = gauss.getNextRandomF();
+            negative += value < 0.0f;
+            below += value < -1.0f;
+            above += value > 1.0f;
+        }
+        EXPECT_LT(std::abs(float(negative) / count - 0.5f), 0.01f);
+        EXPECT_LT(std::abs(float(below) / count - 0.1587f), 0.01f);
+        EXPECT_LT(std::abs(float(above) / count - 0.1587f), 0.01f);
+
+        return true;
+    }
+
     bool util_cleanup_unused_test(const API &api) {
         std::vector<std::shared_ptr<int>> emptyVector;
         std::list<std::shared_ptr<int>> emptyList;
@@ -2133,6 +2195,7 @@ namespace test {
         REGISTER_UNIT_TEST(util_space_map_ray_elongated_and_far_boxes_test);
         REGISTER_UNIT_TEST(util_space_map_ray_growing_box_test);
         REGISTER_UNIT_TEST(util_random_source_test);
+        REGISTER_UNIT_TEST(util_random_source_default_and_distribution_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_test);
         REGISTER_UNIT_TEST(util_cleanup_unused_on_remove_test);
         REGISTER_UNIT_TEST(util_write_tga_test);
