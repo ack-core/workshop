@@ -351,6 +351,72 @@ namespace test {
         return true;
     }
 
+    bool emitter_baker_defaults_and_partial_parameters_test(const API &api) {
+        // Fresh baker has default parameters and bakes with them, partial parameters keep the omitted ones
+        //
+        core::EmitterBakerPtr baker = core::makeEmitterBaker();
+        const util::Description &result = baker->getDescription();
+        EXPECT_EQ(result.getInteger("emissionTimeMs", 0), 1000);
+        EXPECT_EQ(result.getInteger("particleLifeTimeMs", 0), 1000);
+        EXPECT_EQ(result.getInteger("bakingFrameType", 0), std::int64_t(core::EmitterBaker::BakingTime::BAKE10));
+        EXPECT_EQ(result.getInteger("particlesToEmit", 0), 5);
+        EXPECT_TRUE(result.getBool("looped", false));
+        EXPECT_EQ(result.getInteger("randomSeed", -1), 0);
+        EXPECT_EQ(result.getInteger("startShapeType", 0), std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        EXPECT_EQ(result.getInteger("endShapeType", 0), std::int64_t(core::EmitterBaker::ShapeType::DISK));
+        EXPECT_FALSE(result.getBool("startShapeFill", true));
+        EXPECT_FALSE(result.getBool("endShapeFill", true));
+        EXPECT_EQ_F(result.getVector3f("startShapeArgs", {1, 1, 1}).max(), 0.0f);
+        EXPECT_EQ_F(result.getVector3f("endShapeArgs", {1, 1, 1}).max(), 0.0f);
+        EXPECT_EQ_F(result.getVector3f("endShapeOffset", {}).y, 10.0f);
+        EXPECT_EQ(result.getInteger("shapeDistributionType", 0), std::int64_t(core::EmitterBaker::ShapeDistribution::RANDOM));
+        EXPECT_EQ(result.getString("widthGraphData"), nullptr);
+        EXPECT_EQ(result.getString("colorGraphData"), nullptr);
+
+        baker->refresh();
+        EXPECT_EQ(baker->getMapWidth(), 100u);
+        EXPECT_EQ(baker->getMapHeight(), core::VERTICAL_PIXELS_PER_PARTICLE * 5u);
+        EXPECT_EQ_F(baker->getMaxSize().x, 1.0f);
+        EXPECT_EQ_F(baker->getMaxSize().y, 1.0f);
+        EXPECT_EQ_F(baker->getMinXYZ().y, 0.0f);
+        EXPECT_TRUE(std::fabs(baker->getMaxXYZ().y - 9.9f) < 0.01f);
+        EXPECT_TRUE(std::fabs(baker->getMaxXYZ().x) < 0.001f);
+        EXPECT_TRUE(std::fabs(baker->getMaxXYZ().z) < 0.001f);
+        EXPECT_EQ(getMapPixel(*baker, 0, 0, 3)[0], 255);
+        EXPECT_EQ(getMapPixel(*baker, 0, 0, 4)[1], 255);
+        EXPECT_EQ(baker->getMap(api.rendering)->getWidth(), 100u);
+
+        util::Description desc;
+        desc.setInteger("particlesToEmit", 8);
+        baker->setParameters(desc);
+        baker->refresh();
+        EXPECT_EQ(baker->getMapWidth(), 100u);
+        EXPECT_EQ(baker->getMapHeight(), core::VERTICAL_PIXELS_PER_PARTICLE * 8u);
+
+        desc = {};
+        desc.setBool("looped", false);
+        baker->setParameters(desc);
+        baker->refresh();
+        EXPECT_EQ(baker->getMapWidth(), 200u);
+        EXPECT_EQ(baker->getMapHeight(), core::VERTICAL_PIXELS_PER_PARTICLE * 8u);
+
+        desc = {};
+        desc.setString("widthGraphData", "0 3 0");
+        desc.setString("colorGraphData", "0 0xff0000");
+        baker->setParameters(desc);
+        baker->setParameters({});
+        baker->refresh();
+        EXPECT_EQ(result.getString("widthGraphData", ""), "0 3 0");
+        EXPECT_EQ(result.getString("colorGraphData", ""), "0 0xff0000");
+        EXPECT_EQ_F(baker->getMaxSize().x, 3.0f);
+        EXPECT_EQ(getMapPixel(*baker, 0, 0, 4)[1], 0);
+        EXPECT_EQ(result.getInteger("textureFrames", 0), 1);
+        EXPECT_EQ(result.getInteger("particleOrientation", -1), 0);
+        EXPECT_FALSE(result.getBool("additiveBlend", true));
+        EXPECT_EQ(result.getString("texture", "x"), "");
+        return true;
+    }
+
     bool emitter_baker_texture_index_graph_test(const API &api) {
         // Map pixel 3 keeps rounded texture frame index, 0 without index graph, rising from 0 to 3 over 10 frames lifetime
         //
@@ -1701,6 +1767,7 @@ namespace test {
         REGISTER_UNIT_TEST(emitter_baker_graph_values_test);
         REGISTER_UNIT_TEST(emitter_baker_angle_graph_test);
         REGISTER_UNIT_TEST(emitter_baker_color_graph_test);
+        REGISTER_UNIT_TEST(emitter_baker_defaults_and_partial_parameters_test);
         REGISTER_UNIT_TEST(emitter_baker_texture_index_graph_test);
         REGISTER_UNIT_TEST(emitter_baker_map_position_size_encoding_test);
         REGISTER_UNIT_TEST(emitter_baker_sphere_shape_test);
