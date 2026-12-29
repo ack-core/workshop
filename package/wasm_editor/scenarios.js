@@ -216,6 +216,11 @@ module.exports = {
         await loaded.then(response => response.finished());
         await page.evaluate(() => utility.selectNode('new0'));
         await EXPECT_TRUE(page, () => document.getElementById('node_resource_list').value == 'meshes/knight_clone');
+        page.once('dialog', dialog => dialog.dismiss());
+        await ACTION(page, 'button_resource_delete');
+        await EXPECT_TRUE(page, () => testing_value('node_resource_list').includes("'meshes/knight_clone'"));
+        await EXPECT_FILES_EXIST(...clone);
+        page.once('dialog', dialog => dialog.accept());
         await ACTION(page, 'button_resource_delete');
         await EXPECT_TRUE(page, () => !testing_value('node_resource_list').includes("'meshes/knight_clone'"));
         await EXPECT_TRUE(page, () => testing_scene_stat().voxelMeshesCount == 0);
