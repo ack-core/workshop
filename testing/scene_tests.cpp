@@ -1211,15 +1211,15 @@ namespace test {
         }
 
     protected:
-        auto addVoxel(const API &api, const math::vector3f &position) -> const core::SceneInterface::VoxelMeshPtr & {
+        auto addVoxel(const API &api, const math::vector3f &position, const math::vector3f &bbmax = {0.5f, 0.5f, 0.5f}) -> const core::SceneInterface::VoxelMeshPtr & {
             struct Voxel {
                 std::int16_t positionX, positionY, positionZ;
                 std::uint8_t colorIndex, mask, scaleX, scaleY, scaleZ, reserved;
             };
             const Voxel voxel = {0, 0, 0, 40, 0x3f, 1, 1, 1, 0};
             util::Description desc;
-            desc.setVector3f("bbmin", {-0.5f, -0.5f, -0.5f});
-            desc.setVector3f("bbmax", {0.5f, 0.5f, 0.5f});
+            desc.setVector3f("bbmin", -1.0f * bbmax);
+            desc.setVector3f("bbmax", bbmax);
             const core::SceneInterface::VoxelMeshPtr &result = _voxelMeshes.emplace_back(api.scene->addVoxelMesh(api.rendering->createData(layouts::VTXMVOX, &voxel, 1), {0}, desc));
             result->setPosition(position);
             return result;
@@ -1268,6 +1268,55 @@ namespace test {
 }
 
 namespace test {
+    class scene_mesh_effect_camera_depth_test : public scene_mesh_effect_routing_test {
+    public:
+        static auto make() -> std::unique_ptr<PixelTestInterface> {
+            return std::make_unique<scene_mesh_effect_camera_depth_test>();
+        }
+        void init(const API &api) override {
+            api.scene->setCameraLookAt({0.0f, 0.0f, 10.0f}, {0.0f, 0.0f, 0.0f});
+            _effects.push_back(api.scene->addMeshEffect(1, R"(
+                fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
+                    return _lerp(float4(args.w * 0.1, uvCenter, 1.0), float4(1.0, 0.0, 0.0, 1.0), cover(uv));
+                }
+            )"));
+            _effects.push_back(api.scene->addMeshEffect(3, R"(
+                fndef effect(float4 color, float2 uv, float2 uvCenter, float4 args) -> float4 {
+                    return _lerp(color, float4(0.0, 1.0, 0.0, 1.0), _step(0.9, uv.y) * (1.0 - cover(uv)));
+                }
+            )"));
+            addVoxel(api, NEAR_POSITION, {1.0f, 1.0f, 0.0f})->setEffect(1);
+            addVoxel(api, FAR_POSITION, {1.0f, 1.0f, 0.0f})->setEffect(1);
+            addVoxel(api, {0.0f, 0.0f, 0.0f}, {20.0f, 20.0f, 20.0f})->setEffect(3);
+        }
+        bool testResult(const API &api, const std::uint8_t *ref, const std::uint8_t *frame) override {
+            const std::uint8_t *nearArea = framePixel(api, frame, NEAR_POSITION + math::vector3f(0.0f, 0.75f, 0.0f));
+            const std::uint8_t *farArea = framePixel(api, frame, FAR_POSITION + math::vector3f(0.0f, 0.75f, 0.0f));
+            const std::uint8_t *background = frame;
+            const std::uint8_t *bottomLeft = frame + (foundation::TESTING_RENDER_HEIGHT - 1) * foundation::TESTING_RENDER_WIDTH * 4;
+            const std::uint8_t *bottomRight = bottomLeft + (foundation::TESTING_RENDER_WIDTH - 1) * 4;
+            const auto uvCenterIs = [&](const std::uint8_t *p, const math::vector3f &position) {
+                const math::vector2f uv = api.scene->getScreenCoordinates(position) / math::vector2f(api.platform->getScreenWidth(), api.platform->getScreenHeight());
+                return std::abs(p[1] - uv.x * 255.0f) <= 2.0f && std::abs(p[2] - uv.y * 255.0f) <= 2.0f;
+            };
+            EXPECT_LT(8, farArea[0]);                                                            // far: args.w is positive
+            EXPECT_LT(std::abs(int(nearArea[0]) - 2 * int(farArea[0])), 5);                      // far: args.w is half of near
+            EXPECT_TRUE(uvCenterIs(nearArea, NEAR_POSITION));                                    // near: uvCenter
+            EXPECT_TRUE(uvCenterIs(farArea, FAR_POSITION));                                      // far: uvCenter
+            EXPECT_TRUE(pixelIs(framePixel(api, frame, {0.0f, 1.5f, 0.0f}), background));        // outside bboxes
+            EXPECT_TRUE(pixelIs(bottomLeft, 0, 255, 0));                                         // camera inside bbox: full screen
+            EXPECT_TRUE(pixelIs(bottomRight, 0, 255, 0));
+            EXPECT_FALSE(pixelIs(background, 0, 255, 0));
+            return true;
+        }
+
+    private:
+        inline static const math::vector3f NEAR_POSITION = {-2.0f, 0.0f, 0.0f};
+        inline static const math::vector3f FAR_POSITION = {2.0f, 0.0f, -10.0f};
+    };
+}
+
+namespace test {
     void registerSceneTests(TestRunner &runner) {
         REGISTER_UNIT_TEST(scene_statistics_test);
         REGISTER_UNIT_TEST(scene_render_objects_statistics_test);
@@ -1290,6 +1339,7 @@ namespace test {
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_bb_extend_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_routing_test);
         REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_helpers_test);
+        REGISTER_PIXEL_TEST("scene_tests", scene_mesh_effect_camera_depth_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_object_types_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_voxel_mesh_merge_castle_test);
         REGISTER_SCREENSHOT_TEST("scene_tests", scene_wireframe_disabled_object_types_test);
