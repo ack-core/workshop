@@ -203,6 +203,7 @@ namespace core {
             math::color color;
             math::vector4f min;
             math::vector4f max;
+            math::vector4f mode = {0.0f, 0.0f, 0.0f, 0.0f};
         }
         bboxData;
         bool enabled = true;
@@ -226,7 +227,10 @@ namespace core {
         void setColor(const math::color &rgba) override {
             bboxData.color = rgba;
         }
-        
+        void setDrawingMode(DrawingMode mode) override {
+            bboxData.mode.x = float(mode);
+        }
+
     public:
         BoundingBoxImpl(const math::vector3f &position, const math::bound3f &bbox, const math::color &rgba) {
             setPosition(position);
@@ -923,12 +927,27 @@ namespace {
             color : float4
             bbmin : float4
             bbmax : float4
+            mode : float4
+        }
+        inout {
+            edge : float2
         }
         vssrc {
-            float4 position = _lerp(const_bbmin, const_bbmax, float4(fixed_lines[repeat_ID], 0.0));
-            output_position = _transform(_transform(position, const_transform), frame_plmVPMatrix);
+            int start = repeat_ID - repeat_ID % 2;
+            float4 a = _transform(_lerp(const_bbmin, const_bbmax, float4(fixed_lines[start], 0.0)), const_transform);
+            float4 b = _transform(_lerp(const_bbmin, const_bbmax, float4(fixed_lines[start + 1], 0.0)), const_transform);
+            float  k = float(repeat_ID - start);
+            float  len = _len(b.xyz - a.xyz);
+            output_edge = float2(k * len, len);
+            output_position = _transform(_lerp(a, b, k), frame_plmVPMatrix);
         }
         fssrc {
+            if (const_mode.x > 0.5 && const_mode.x < 1.5 && _min(input_edge.x, input_edge.y - input_edge.x) > 0.25 * input_edge.y) {
+                _discard();
+            }
+            if (const_mode.x > 1.5 && _frac(input_edge.x * 5.0) > 0.5) {
+                _discard();
+            }
             output_color[0] = const_color;
         }
     )";
