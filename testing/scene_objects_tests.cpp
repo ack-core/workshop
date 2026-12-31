@@ -482,6 +482,41 @@ namespace test {
 }
 
 namespace test {
+    class scene_bounding_box_drawing_modes_test : public ScreenshotTestInterface {
+    public:
+        static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
+            return std::make_unique<scene_bounding_box_drawing_modes_test>();
+        }
+        void init(const API &api) override {
+            api.scene->setLinesDrawingEnabled(true);
+            api.scene->setCameraLookAt({0.0f, 0.0f, 6.0f}, {0.0f, 0.0f, 0.0f});
+
+            for (std::size_t i = 0; i < 3; i++) {
+                _boxes[i] = api.scene->addBoundingBox({float(i) * 1.6f - 1.6f, 0.0f, 0.0f}, {-0.6f, -1.0f, -0.6f, 0.6f, 1.0f, 0.6f}, {0.0f, 1.0f, 0.0f, 1.0f});
+                _boxes[i]->setDrawingMode(DrawingMode::DOTTED);
+            }
+        }
+        void updateAndDraw(const API &api) override {
+            _boxes[0]->setDrawingMode(DrawingMode::CONTINUOUS);
+            _boxes[1]->setDrawingMode(DrawingMode::CORNERS);
+            _boxes[2]->setDrawingMode(DrawingMode::DOTTED);
+            api.scene->updateAndDraw(0.0f);
+        }
+        std::uint8_t getThreshold() const override {
+            return 4;
+        }
+
+        bool testResult(const API &api, std::size_t outOfThresholdPixelCount) override {
+            return outOfThresholdPixelCount <= 128;
+        }
+
+    private:
+        using DrawingMode = core::SceneInterface::BoundingBox::DrawingMode;
+        core::SceneInterface::BoundingBoxPtr _boxes[3];
+    };
+}
+
+namespace test {
     class scene_mesh_effect_flame_test : public ScreenshotTestInterface {
     public:
         static auto make() -> std::unique_ptr<ScreenshotTestInterface> {
@@ -1459,6 +1494,7 @@ namespace test {
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_voxel_mesh_wireframe_test);
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_voxel_mesh_face_mask_test);
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_bounding_shapes_test);
+        REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_bounding_box_drawing_modes_test);
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_mesh_effect_flame_test);
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_arrows_and_line_set_test);
         REGISTER_SCREENSHOT_TEST("scene_objects_tests", scene_line_set_indexing_test);
