@@ -48,11 +48,14 @@ namespace core {
             virtual ~BoundingSphere() = default;
         };
         struct BoundingBox {
+            enum class DrawingMode { CONTINUOUS, CORNERS, DOTTED };
+
             virtual void setEnabled(bool enabled) = 0;
             virtual void setTransform(const math::transform3f &trfm) = 0;
             virtual void setPosition(const math::vector3f &pos) = 0;
             virtual void setBBox(const math::bound3f &bbox) = 0;
             virtual void setColor(const math::color &rgba) = 0;
+            virtual void setDrawingMode(DrawingMode mode) = 0;
             virtual ~BoundingBox() = default;
         };
         struct VoxelMesh {
